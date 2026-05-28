@@ -1,0 +1,22 @@
+# Claude Code
+.claude/
+CLAUDE.md
+
+# Qt Creator — venv and IDE state
+.qtcreator/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Compiled Qt translations (regenerate with release_translations.sh)
+translations/*.qm
+
+# Models — MVC→Pipeline evolution, not active in current pipeline
+ppc/models/
+
+# Internal development notes
+docs/

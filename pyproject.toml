@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "plot-process-control"
+version = "0.1.0"
+description = "PySide6 desktop application for live MQTT monitoring and setpoint control"
+authors = [{ name = "Sascha Schödl" }]
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.6",
+    "pyqtgraph>=0.13",
+    "paho-mqtt>=2.1",
+    "pyserial>=3.5",
+]
+
+[tool.pyside6-project]
+files = [
+    "main.py",
+    "ppc/controllers/connections/mqtt.py",
+    "ppc/controllers/connectors/mqtt_connector.py",
+    "ppc/controllers/filters/Qt_data_filter.py",
+    "ppc/controllers/filters/Qt_input_filter.py",
+    "ppc/controllers/log_controller.py",
+    "ppc/controllers/modul_manager.py",
+    "ppc/controllers/parsers/influx_parser.py",
+    "ppc/controllers/serializers/influx_builder.py",
+    "ppc/fileIO/influx_csv_writer.py",
+    "ppc/controllers/filters/signal_filter.py",
+    "ppc/controllers/connections/serial.py",
+    "ppc/controllers/connectors/serial_connector.py",
+    "ppc/ui/dialogs/mqtt_config_dialog.py",
+    "ppc/ui/dialogs/serial_config_dialog.py",
+    "ppc/ui/widgets/input.py",
+    "ppc/ui/widgets/plot.py",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

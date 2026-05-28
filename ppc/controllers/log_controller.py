@@ -1,0 +1,64 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Singleton logger. Configures the ppc root logger with JSON file output and console WARNING stream.
+
+import logging
+import json
+import datetime
+from pathlib import Path
+
+## @brief Extends logging.Formatter to produce JSON output for the file handler
+class JsonFormatter(logging.Formatter):
+
+    def format(self, record):
+        entry = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        return json.dumps(entry)
+
+## @brief Singleton logger. Configures the 'ppc' root logger once; keeps the last two session log files.
+class LogController:
+
+    def __new__(cls):
+        if not hasattr(cls, 'inst'):
+            cls.inst = super().__new__(cls)
+        return cls.inst
+
+    def __init__(self):
+        if hasattr(self, '_initialized'):
+            return
+
+        self._log_dir = Path.home() / "ppc" / "log"
+        self._log_dir.mkdir(parents=True, exist_ok=True)
+
+        self._session_name = datetime.datetime.now().strftime("%Y-%m-%d_%Hh%Mm%Ss")
+        self._cleanup_logs()
+
+        self._logger = logging.getLogger('ppc')
+        self._logger.setLevel(logging.DEBUG)
+
+        self._stream_handler = logging.StreamHandler()
+        self._stream_handler.setLevel(logging.WARNING)
+
+        self._file_handler = logging.FileHandler(self._log_dir / (self._session_name + ".log"))
+        self._file_handler.setLevel(logging.DEBUG)
+
+        self._file_handler.setFormatter(JsonFormatter())
+
+        self._logger.addHandler(self._stream_handler)
+        self._logger.addHandler(self._file_handler)
+
+        self._initialized = True
+
+    ## @brief Delete all log files except the two most recent ones.
+    ## @note Called once during __init__; do not call manually.
+    def _cleanup_logs(self):
+        loglist = sorted(self._log_dir.glob("*.log"))
+        if len(loglist) > 2:
+            for old in loglist[:-2]:
+                old.unlink()
