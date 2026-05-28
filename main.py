@@ -21,8 +21,8 @@ from PySide6.QtWidgets import (
 
 from ppc.ui.widgets.input import InputTemplate
 from ppc.ui.widgets.plot import PlotTemplate
-from ppc.controllers.log_controller import LogController
-from ppc.controllers.modul_manager import ModuleManager
+from ppc.core.log_controller import LogController
+from ppc.core.module_manager import ModuleManager
 
 
 log_logic = LogController()
