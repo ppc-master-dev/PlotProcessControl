@@ -4,7 +4,7 @@
 ## @file
 ## @brief Qt-facing MQTT connector: wires mqttController, parser and builder into one unit.
 
-from PySide6.QtCore import QObject, Signal
+from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.mqtt import MqttController
 from ppc.controllers.parsers.influx_parser import InfluxParser
 from ppc.controllers.serializers.influx_builder import InfluxBuilder
@@ -13,10 +13,7 @@ import logging
 ## @brief Qt-facing connector unit: composes MqttController, InfluxParser and InfluxBuilder.
 ## Receives raw MQTT payloads, parses them, and emits typed dicts via dataReady.
 ## Outgoing values are serialized to InfluxDB Line Protocol and published via send().
-class MqttConnector(QObject):
-
-    dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming message.
-    statusChanged = Signal(str, bool)  ##< (connector_name, connected)
+class MqttConnector(Connector):
 
     ## @param topic  Publish topic for outgoing messages.
     ## @param parent Qt parent object.
@@ -44,11 +41,11 @@ class MqttConnector(QObject):
         self.statusChanged.emit(name, connected)
 
     ## @brief Start the MQTT connection.
-    def connect_broker(self):
+    def connect(self) -> None:
         self._mqtt.start_connection()
 
     ## @brief Stop the MQTT connection.
-    def disconnect_broker(self):
+    def disconnect(self) -> None:
         self._mqtt.stop_connection()
 
     ## @brief Serialize tag/value and publish to the connector's topic.

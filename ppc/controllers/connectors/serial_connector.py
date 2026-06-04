@@ -4,7 +4,7 @@
 ## @file
 ## @brief Qt-facing Serial connector: wires SerialController and InfluxParser into one unit.
 
-from PySide6.QtCore import QObject, Signal
+from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.serial import SerialController
 from ppc.controllers.parsers.influx_parser import InfluxParser
 import logging
@@ -12,10 +12,7 @@ import logging
 
 ## @brief Qt-facing connector unit: composes SerialController and InfluxParser.
 ## Receives raw serial payloads, parses them, and emits typed dicts via dataReady.
-class SerialConnector(QObject):
-
-    dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming line.
-    statusChanged = Signal(str, bool)  ##< (connector_name, connected)
+class SerialConnector(Connector):
 
     ## @param parent Qt parent object.
     def __init__(self, parent=None):
@@ -37,11 +34,11 @@ class SerialConnector(QObject):
         self.statusChanged.emit(name, connected)
 
     ## @brief Open the serial port.
-    def connect_port(self):
+    def connect(self) -> None:
         self._serial.start_connection()
 
     ## @brief Close the serial port.
-    def disconnect_port(self):
+    def disconnect(self) -> None:
         self._serial.stop_connection()
 
     ## @brief Return current serial settings as a dict.

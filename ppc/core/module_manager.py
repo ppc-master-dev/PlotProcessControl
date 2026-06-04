@@ -56,11 +56,12 @@ class ModuleManager(QObject):
             self.connect()
 
     def connect(self):
-        self._connectors[0].connect_broker()
+        for c in self._connectors:
+            c.connect()
 
     def disconnect(self):
-        self._connectors[0].disconnect_broker()
-        self._connectors[1].disconnect_port()
+        for c in self._connectors:
+            c.disconnect()
 
     def send(self, tag: str, value: float):
         self._connectors[0].send(tag, value)
