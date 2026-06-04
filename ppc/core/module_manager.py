@@ -23,7 +23,7 @@ class ModuleManager(QObject):
         super().__init__(parent)
 
         self._connectors = [MqttConnector("espresso/settings"), SerialConnector()]
-        self._filter = QtDataFilter("temperature", 0.0, 130.0)
+        self._filter = QtDataFilter("t_act", 0.0, 130.0)
         self.csv_writer = InfluxCsvWriter()
         self._wire()
         self._load_settings()

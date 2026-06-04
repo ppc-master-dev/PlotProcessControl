@@ -4,6 +4,12 @@ CLAUDE.md
 
 # Qt Creator — venv and IDE state
 .qtcreator/
+*.creator
+*.config
+*.files
+*.includes
+*.cflags
+*.cxxflags
 
 # Python
 __pycache__/

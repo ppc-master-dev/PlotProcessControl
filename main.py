@@ -52,7 +52,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(400,300)
 
         # Plot Widget
-        self.myGraph = PlotTemplate(["temperature"])
+        self.myGraph = PlotTemplate(["t_act"])
 
         # Input
         self.inputlane1 = InputTemplate()
