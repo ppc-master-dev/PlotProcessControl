@@ -6,13 +6,14 @@
 
 from PySide6.QtCore import (QObject, Signal)
 from ppc.controllers.filters.signal_filter import SignalFilter
+from ppc.core.processor import Processor
 import logging
 
 ## @brief Qt filter: extracts one numeric field from a parsed data dict, gates it by range,
 ## and conditions it through a SignalFilter (outlier rejection + moving average).
 ## Emits filterOutput(field, timestamp, value) when the value passes all checks.
 ## The internal SignalFilter is configured via `window` and `max_delta` constructor parameters.
-class QtDataFilter(QObject):
+class QtDataFilter(QObject, Processor):
 
     filterOutput = Signal(str, float, float)  ##< (field: str, timestamp: float, value: float)
 

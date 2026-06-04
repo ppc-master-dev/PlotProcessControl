@@ -6,10 +6,11 @@
 
 import csv, datetime
 from pathlib import Path
+from ppc.core.processor import Processor
 
 ## @brief Appends incoming data dicts to a per-session CSV file.
 ## Creates a new file on the first write of the day, appends on all subsequent calls.
-class InfluxCsvWriter:
+class InfluxCsvWriter(Processor):
     def __init__(self):
         self.DataHistory = Path.home() / "ppc" / "DataHistory"
         self.DataHistory.mkdir(parents=True, exist_ok=True) # candidate for LogFile
@@ -18,9 +19,10 @@ class InfluxCsvWriter:
     ## @brief Write one record to today's CSV file.
     ## @param data Dict with field names as keys; 'time' must be a Unix timestamp float.
     ## @note Mutates data['time'] — converts the float timestamp to a human-readable string in place.
-    def write_to_csv(self, data: dict):
+    def process(self, data: dict):
+        data = data.copy()
         now = datetime.datetime.now()
-        currentDate=now.strftime("%Y-%m-%dd")
+        currentDate=now.strftime("%Y-%m-%d")
         today = self.DataHistory / currentDate
         today.mkdir(parents=True, exist_ok=True)
 

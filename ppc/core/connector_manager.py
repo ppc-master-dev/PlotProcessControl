@@ -1,0 +1,62 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Manages all Connectors left of the internal dict contract.
+
+from PySide6.QtCore import QObject, Signal, QSettings
+
+from ppc.controllers.connectors.mqtt_connector import MqttConnector
+from ppc.controllers.connectors.serial_connector import SerialConnector
+
+
+## @brief Owns and manages all active Connectors.
+## Aggregates dataReady and connectionStatus from each Connector and re-emits them.
+class ConnectorManager(QObject):
+
+    dataReady        = Signal(dict)       ##< Aggregated from all connectors.
+    connectionStatus = Signal(str, bool)  ##< Forwarded from each connector: (name, connected)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._connectors = [MqttConnector("diyPressoOne/settings"), SerialConnector()]
+        for c in self._connectors:
+            c.dataReady.connect(self.dataReady)
+            c.statusChanged.connect(self.connectionStatus)
+
+    def load_settings(self):
+        s = QSettings("PlotProcessControl", "DiyPresso")
+
+        s.beginGroup("mqtt")
+        self._connectors[0].set_settings(
+            broker=s.value("broker", "127.0.0.1"),
+            port=int(s.value("port", 1883)),
+            topic=s.value("topic", "diyPressoOne"),
+            keep_alive_time=int(s.value("keep_alive", 60)),
+        )
+        s.endGroup()
+
+        s.beginGroup("serial")
+        self._connectors[1].set_settings(
+            port=s.value("port", "/dev/ttyACM0"),
+            baudrate=int(s.value("baudrate", 115200)),
+        )
+        s.endGroup()
+
+        if s.contains("mqtt/broker"):
+            self._connectors[0].connect()
+
+    def connect(self):
+        for c in self._connectors:
+            c.connect()
+
+    def disconnect(self):
+        for c in self._connectors:
+            c.disconnect()
+
+    def send(self, tag: str, value: float):
+        self._connectors[0].send(tag, value)
+
+    def open_config_dialog(self, parent=None):
+        for c in self._connectors:
+            c.open_config_dialog(parent)

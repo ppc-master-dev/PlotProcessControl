@@ -15,7 +15,7 @@ class MqttController(mqtt.Client):
         self._broker = "127.0.0.1"
         self._port = 1883
         self._test_topic = "Echotest"
-        self._topic = "espresso"
+        self._topic = "diyPressoOne"
         self._message = ""
         self._keep_alive_time = 60
         self._sub_qos = 2
