@@ -42,6 +42,14 @@ class ModuleManager(QObject):
     def open_connector_config(self, parent=None):
         self._connectors.open_config_dialog(parent)
 
+    ## @brief Collect QMenu contributions from all active modules.
+    def collect_menus(self) -> list:
+        return self._connectors.collect_menus() + self._processing.collect_menus()
+
+    ## @brief Add each connector's status widget to the given QStatusBar.
+    def contribute_to_statusbar(self, statusbar) -> None:
+        self._connectors.contribute_to_statusbar(statusbar)
+
     ## @brief Teardown hook — called before a connector is unloaded. Implement when T012b is active.
     def unload(self):
         pass

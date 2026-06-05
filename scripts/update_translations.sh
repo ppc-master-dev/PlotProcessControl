@@ -2,8 +2,9 @@
 # Liest alle Projektdateien aus pyproject.toml und führt pyside6-lupdate aus.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VENV_LUPDATE="$SCRIPT_DIR/.qtcreator/Python_3_12_3venv/bin/pyside6-lupdate"
-PYPROJECT="$SCRIPT_DIR/pyproject.toml"
+PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+VENV_LUPDATE="$PROJECT_DIR/.qtcreator/Python_3_12_3venv/bin/pyside6-lupdate"
+PYPROJECT="$PROJECT_DIR/pyproject.toml"
 
 # Dateien aus [tool.pyside6-project] files = [...] extrahieren
 FILES=$(python3 -c "
@@ -14,7 +15,7 @@ files = data['tool']['pyside6-project']['files']
 print(' '.join(files))
 ")
 
-cd "$SCRIPT_DIR"
+cd "$PROJECT_DIR"
 "$VENV_LUPDATE" $FILES \
     -ts translations/de.ts \
        translations/en.ts \

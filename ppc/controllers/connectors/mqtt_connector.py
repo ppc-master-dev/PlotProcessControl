@@ -4,6 +4,8 @@
 ## @file
 ## @brief Qt-facing MQTT connector: wires MqttPipeline and InfluxBuilder into one unit.
 
+from PySide6.QtWidgets import QMenu
+from PySide6.QtGui import QAction
 from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.mqtt_pipeline import MqttPipeline
 from ppc.controllers.serializers.influx_builder import InfluxBuilder
@@ -17,7 +19,7 @@ class MqttConnector(Connector):
     ## @param topic  Publish topic for outgoing messages.
     ## @param parent Qt parent object.
     def __init__(self, topic: str, parent=None):
-        super().__init__(parent)
+        super().__init__("MQTT", parent)
         self._pipeline = MqttPipeline()
         self._builder  = InfluxBuilder()
         self._topic    = topic
@@ -47,6 +49,20 @@ class MqttConnector(Connector):
     ## @brief Apply new MQTT settings.
     def set_settings(self, **kwargs):
         self._pipeline.set_settings(**kwargs)
+
+    def get_menu(self) -> QMenu:
+        menu = QMenu("MQTT")
+        act_connect    = QAction("Connect",      menu)
+        act_disconnect = QAction("Disconnect",   menu)
+        act_configure  = QAction("Configure...", menu)
+        act_connect.triggered.connect(self.connect)
+        act_disconnect.triggered.connect(self.disconnect)
+        act_configure.triggered.connect(lambda: self.open_config_dialog())
+        menu.addAction(act_connect)
+        menu.addAction(act_disconnect)
+        menu.addSeparator()
+        menu.addAction(act_configure)
+        return menu
 
     ## @brief Open the MQTT configuration dialog; apply and persist settings on accept.
     def open_config_dialog(self, parent=None) -> bool:

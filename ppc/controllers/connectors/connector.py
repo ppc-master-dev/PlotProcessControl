@@ -5,24 +5,44 @@
 ## @brief Abstract base class for all Qt-facing connectors.
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QLabel
 
 
 ## @brief Interface contract for all connectors.
 ## Each connector must implement connect(), disconnect() and open_config_dialog().
-## dataReady and statusChanged are inherited and must not be redefined.
+## get_menu() and get_status_widget() are optional hooks for dynamic UI contribution.
 class Connector(QObject):
 
     dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming message.
     statusChanged = Signal(str, bool)  ##< (connector_name, connected)
 
-    def __init__(self, parent=None):
+    def __init__(self, name: str = "?", parent=None):
         super().__init__(parent)
         for m in ('connect', 'disconnect', 'open_config_dialog'):
             if getattr(type(self), m) is getattr(Connector, m):
                 raise TypeError(f"{type(self).__name__} must implement '{m}'")
+        self._status_label = QLabel(f"{name} ○")
+        self._status_label.setStyleSheet("color: red;")
+        self.statusChanged.connect(self._update_status)
 
     def connect(self) -> None: ...
 
     def disconnect(self) -> None: ...
 
     def open_config_dialog(self, parent=None) -> bool: ...
+
+    ## @brief Return this connector's QMenu contribution, or None.
+    def get_menu(self):
+        return None
+
+    ## @brief Return the QLabel that reflects connection status.
+    def get_status_widget(self) -> QLabel:
+        return self._status_label
+
+    def _update_status(self, name: str, connected: bool):
+        if connected:
+            self._status_label.setText(f"{name} ●")
+            self._status_label.setStyleSheet("color: green;")
+        else:
+            self._status_label.setText(f"{name} ○")
+            self._status_label.setStyleSheet("color: red;")

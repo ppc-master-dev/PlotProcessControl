@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QVBoxLayout,
     QWidget,
-    QLabel
     )
 
 
@@ -57,27 +56,10 @@ class MainWindow(QMainWindow):
         # Input
         self.inputlane1 = InputTemplate()
 
-        # Connectors Menu
-        self._menu_connectors = QMenu(self.tr("Connectors"), self)
-        self._action_connect = QAction(self.tr("Connect"), self)
-        self._action_disconnect = QAction(self.tr("Disconnect"), self)
-        self._action_configure = QAction(self.tr("Configure..."), self)
-
-        self._action_connect.triggered.connect(
-            self.modul_manager.connect
-        )
-        self._action_disconnect.triggered.connect(
-            self.modul_manager.disconnect
-        )
-        self._action_configure.triggered.connect(
-            lambda: self.modul_manager.open_connector_config(self)
-        )
-
-        self._menu_connectors.addAction(self._action_connect)
-        self._menu_connectors.addAction(self._action_disconnect)
-        self._menu_connectors.addSeparator()
-        self._menu_connectors.addAction(self._action_configure)
-        self.menuBar().addMenu(self._menu_connectors)
+        # Dynamic module menus
+        self._module_menus = self.modul_manager.collect_menus()
+        for menu in self._module_menus:
+            self.menuBar().addMenu(menu)
 
         # Language Menu
         self._menu_language = QMenu(self.tr("Language"), self)
@@ -90,10 +72,8 @@ class MainWindow(QMainWindow):
         self.menuBar().addMenu(self._menu_language)
         # /Menus
 
-        # Status Bar
-        self._status_label = QLabel()
-        self.statusBar().addPermanentWidget(self._status_label)
-        self._on_connection_status("MQTT", False)
+        # Status Bar — each connector contributes its own label
+        self.modul_manager.contribute_to_statusbar(self.statusBar())
 
         # Layouting
         self._masterLayout = QHBoxLayout()
@@ -114,7 +94,6 @@ class MainWindow(QMainWindow):
         # Signal switch
         self.modul_manager.filterOutput.connect(self.myGraph.replot)
         self.inputlane1.valueOutput.connect(self.modul_manager.send)
-        self.modul_manager.connectionStatus.connect(self._on_connection_status)
 
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
@@ -123,19 +102,7 @@ class MainWindow(QMainWindow):
 
     def _retranslate(self):
         self.setWindowTitle(self.tr("Plot, Process & Control"))
-        self._menu_connectors.setTitle(self.tr("Connectors"))
-        self._action_connect.setText(self.tr("Connect"))
-        self._action_disconnect.setText(self.tr("Disconnect"))
-        self._action_configure.setText(self.tr("Configure..."))
         self._menu_language.setTitle(self.tr("Language"))
-
-    def _on_connection_status(self, name: str, connected: bool):
-        if connected:
-            self._status_label.setText(f"{name} ●")
-            self._status_label.setStyleSheet("color: green;")
-        else:
-            self._status_label.setText(f"{name} ○")
-            self._status_label.setStyleSheet("color: red;")
 
     def closeEvent(self, event):
         self.modul_manager.disconnect()

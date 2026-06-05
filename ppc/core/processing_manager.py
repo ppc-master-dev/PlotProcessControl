@@ -33,3 +33,10 @@ class ProcessingManager(QObject):
     def process(self, data: dict):
         for p in self._stage1:
             p.process(data)
+
+    def collect_menus(self) -> list:
+        menus = []
+        for p in self._stage1 + self._stage2:
+            if hasattr(p, 'get_menu') and (m := p.get_menu()) is not None:
+                menus.append(m)
+        return menus

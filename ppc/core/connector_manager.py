@@ -60,3 +60,12 @@ class ConnectorManager(QObject):
     def open_config_dialog(self, parent=None):
         for c in self._connectors:
             c.open_config_dialog(parent)
+
+    def collect_menus(self) -> list:
+        return [m for c in self._connectors if (m := c.get_menu()) is not None]
+
+    def contribute_to_statusbar(self, statusbar) -> None:
+        for c in self._connectors:
+            w = c.get_status_widget()
+            if w is not None:
+                statusbar.addPermanentWidget(w)

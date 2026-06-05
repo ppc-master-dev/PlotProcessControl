@@ -4,6 +4,8 @@
 ## @file
 ## @brief Qt-facing Serial connector: wires SerialController and InfluxParser into one unit.
 
+from PySide6.QtWidgets import QMenu
+from PySide6.QtGui import QAction
 from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.serial import SerialController
 from ppc.controllers.parsers.influx_parser import InfluxParser
@@ -16,7 +18,7 @@ class SerialConnector(Connector):
 
     ## @param parent Qt parent object.
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__("Serial", parent)
         self._serial = SerialController()
         self._parser = InfluxParser()
         self._log    = logging.getLogger('ppc.connector.serial')
@@ -48,6 +50,20 @@ class SerialConnector(Connector):
     ## @brief Apply new serial settings.
     def set_settings(self, **kwargs):
         self._serial.set_settings(**kwargs)
+
+    def get_menu(self) -> QMenu:
+        menu = QMenu("Serial")
+        act_connect    = QAction("Connect",      menu)
+        act_disconnect = QAction("Disconnect",   menu)
+        act_configure  = QAction("Configure...", menu)
+        act_connect.triggered.connect(self.connect)
+        act_disconnect.triggered.connect(self.disconnect)
+        act_configure.triggered.connect(lambda: self.open_config_dialog())
+        menu.addAction(act_connect)
+        menu.addAction(act_disconnect)
+        menu.addSeparator()
+        menu.addAction(act_configure)
+        return menu
 
     ## @brief Open the serial configuration dialog; apply and persist settings on accept.
     ## @param parent Qt parent widget.
