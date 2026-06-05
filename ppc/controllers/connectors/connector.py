@@ -15,12 +15,11 @@ class Connector(QObject):
     dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming message.
     statusChanged = Signal(str, bool)  ##< (connector_name, connected)
 
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-        required = {'connect', 'disconnect', 'open_config_dialog'}
-        missing = required - set(cls.__dict__)
-        if missing:
-            raise TypeError(f"{cls.__name__} must implement: {missing}")
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        for m in ('connect', 'disconnect', 'open_config_dialog'):
+            if getattr(type(self), m) is getattr(Connector, m):
+                raise TypeError(f"{type(self).__name__} must implement '{m}'")
 
     def connect(self) -> None: ...
 

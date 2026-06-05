@@ -11,7 +11,7 @@ class Processor:
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
-        if 'process' not in cls.__dict__:
+        if getattr(cls, 'process') is Processor.process:
             raise TypeError(f"{cls.__name__} must implement: process")
 
     def process(self, data) -> None: ...

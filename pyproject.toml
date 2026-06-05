@@ -20,6 +20,7 @@ dependencies = [
 files = [
     "main.py",
     "ppc/controllers/connections/mqtt.py",
+    "ppc/controllers/connections/mqtt_pipeline.py",
     "ppc/controllers/connectors/connector.py",
     "ppc/controllers/connectors/mqtt_connector.py",
     "ppc/controllers/filters/Qt_data_filter.py",

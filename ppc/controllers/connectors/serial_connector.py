@@ -62,11 +62,12 @@ class SerialConnector(Connector):
             parent=parent
         )
         if dialog.exec():
-            self.set_settings(**dialog.get_settings())
+            new_settings = dialog.get_settings()
+            self.set_settings(**new_settings)
             s = QSettings("PlotProcessControl", "DiyPresso")
             s.beginGroup("serial")
-            s.setValue("port",     self._serial.get_settings()["port"])
-            s.setValue("baudrate", self._serial.get_settings()["baudrate"])
+            s.setValue("port",     new_settings["port"])
+            s.setValue("baudrate", new_settings["baudrate"])
             s.endGroup()
             return True
         return False

@@ -21,8 +21,8 @@ __pycache__/
 # Compiled Qt translations (regenerate with release_translations.sh)
 translations/*.qm
 
-# Models — MVC→Pipeline evolution, not active in current pipeline
-ppc/models/
+# Local-only legacy reference code — not part of the package
+_legacy/
 
 # Internal development notes
 docs/
