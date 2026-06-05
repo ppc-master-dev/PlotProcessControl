@@ -50,4 +50,4 @@ class MqttPipeline:
             if self._output_callback:
                 self._output_callback(result)
         else:
-            self._log.error("Empty parse result: %s", payload)
+            self._log.error("Parse failed: %s", payload)

@@ -16,7 +16,7 @@ class Connector(QObject):
     dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming message.
     statusChanged = Signal(str, bool)  ##< (connector_name, connected)
 
-    def __init__(self, name: str = "?", parent=None):
+    def __init__(self, parent=None, *, name: str = "?"):
         super().__init__(parent)
         for m in ('connect', 'disconnect', 'open_config_dialog'):
             if getattr(type(self), m) is getattr(Connector, m):

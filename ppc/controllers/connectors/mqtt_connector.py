@@ -19,7 +19,7 @@ class MqttConnector(Connector):
     ## @param topic  Publish topic for outgoing messages.
     ## @param parent Qt parent object.
     def __init__(self, topic: str, parent=None):
-        super().__init__("MQTT", parent)
+        super().__init__(parent, name="MQTT")
         self._pipeline = MqttPipeline()
         self._builder  = InfluxBuilder()
         self._topic    = topic

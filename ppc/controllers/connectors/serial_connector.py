@@ -18,7 +18,7 @@ class SerialConnector(Connector):
 
     ## @param parent Qt parent object.
     def __init__(self, parent=None):
-        super().__init__("Serial", parent)
+        super().__init__(parent, name="Serial")
         self._serial = SerialController()
         self._parser = InfluxParser()
         self._log    = logging.getLogger('ppc.connector.serial')

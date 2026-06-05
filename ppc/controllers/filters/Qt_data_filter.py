@@ -52,7 +52,7 @@ class QtDataFilter(QObject, Processor):
 
         result = self._signal_filter.update(float(value))
         if result is None:
-            self._log.warning("outlier rejected for '%s': %s", self._field, value)
+            self._log.debug("outlier rejected for '%s': %s", self._field, value)
             return
 
         self.filterOutput.emit(self._field, float(data['time']), result)
