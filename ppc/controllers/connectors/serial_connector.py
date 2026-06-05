@@ -30,7 +30,7 @@ class SerialConnector(Connector):
         if result:
             self.dataReady.emit(result)
         else:
-            self._log.error("Empty parse result for payload: %s", payload)
+            self._log.error("Parse failed for payload: %s", payload)
 
     def _on_status_changed(self, name: str, connected: bool):
         self.statusChanged.emit(name, connected)

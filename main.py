@@ -48,12 +48,10 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self.tr("Plot, Process & Control"))
         self.setMinimumSize(400,300)
 
-        # Dynamic module menus
         self._module_menus = self.modul_manager.collect_menus()
         for menu in self._module_menus:
             self.menuBar().addMenu(menu)
 
-        # Language Menu
         self._menu_language = QMenu(self.tr("Language"), self)
 
         for code, label in [("de", "Deutsch"), ("en", "English"), ("nl", "Nederlands")]:
@@ -62,12 +60,9 @@ class MainWindow(QMainWindow):
             self._menu_language.addAction(action)
 
         self.menuBar().addMenu(self._menu_language)
-        # /Menus
 
-        # Status Bar — each connector contributes its own label
         self.modul_manager.contribute_to_statusbar(self.statusBar())
 
-        # Layouting
         self._masterLayout = QHBoxLayout()
         self._numericLayout = QVBoxLayout()
         for w in self.modul_manager.get_input_widgets():
