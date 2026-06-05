@@ -2,41 +2,33 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief Atomic CSV writer for InfluxDB-parsed data dicts. No Qt dependency.
+## @brief Session-aware CSV processor for InfluxDB-parsed data dicts. No Qt dependency.
 
-import csv, datetime
+import datetime
 from pathlib import Path
 from ppc.core.processor import Processor
+from ppc.fileIO.csv_writer import CsvWriter
 
-## @brief Appends incoming data dicts to a per-session CSV file.
-## Creates a new file on the first write of the day, appends on all subsequent calls.
+
+## @brief Manages the per-session CSV file and enriches each record with a wall-clock timestamp.
+## Delegates the actual file write to CsvWriter.
 class InfluxCsvWriter(Processor):
-    def __init__(self):
-        self.DataHistory = Path.home() / "ppc" / "DataHistory"
-        self.DataHistory.mkdir(parents=True, exist_ok=True) # candidate for LogFile
 
+    def __init__(self, data_history: Path = None):
+        self._data_history = data_history or Path.home() / "ppc" / "DataHistory"
+        self._data_history.mkdir(parents=True, exist_ok=True)
+        self._writer = CsvWriter()
 
-    ## @brief Write one record to today's CSV file.
-    ## @param data Dict with field names as keys; 'time' must be a Unix timestamp float.
-    ## @note Mutates data['time'] — converts the float timestamp to a human-readable string in place.
+    ## @brief Enrich one record with wall-clock time and append it to today's session file.
+    ## @param data Dict with field names as keys; 'time' is kept as the raw device timestamp.
     def process(self, data: dict):
-        data = data.copy()
         now = datetime.datetime.now()
-        currentDate=now.strftime("%Y-%m-%d")
-        today = self.DataHistory / currentDate
+        enriched = {'time_str': now.strftime("%Y-%m-%d %H:%M:%S"), **data}
+
+        today = self._data_history / now.strftime("%Y-%m-%d")
         today.mkdir(parents=True, exist_ok=True)
 
-        data['time'] = datetime.datetime.fromtimestamp(data['time']).strftime("%Y-%m-%d %H:%M:%S")
+        existing = next(today.glob("*.csv"), None)
+        filepath = existing if existing else today / now.strftime("%Hh%Mm%Ss.csv")
 
-        if not any(today.iterdir()):
-            filename = now.strftime("%Hh%Mm%Ss")
-            filepath = today / (filename + ".csv")
-            with open(filepath, "w", newline="") as csvFile:
-                writer = csv.DictWriter(csvFile, fieldnames=data.keys())
-                writer.writeheader()
-                writer.writerow(data)
-        else:
-            filepath = next(today.glob("*.csv"))
-            with open(filepath, "a", newline="") as csvFile:
-                writer = csv.DictWriter(csvFile, fieldnames=data.keys())
-                writer.writerow(data)
+        self._writer.write(filepath, enriched)

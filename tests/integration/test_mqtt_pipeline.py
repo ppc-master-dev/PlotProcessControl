@@ -6,8 +6,10 @@
 
 import threading
 import pytest
+from ppc.controllers.connections.mqtt import MqttController
 from ppc.controllers.parsers.influx_parser import InfluxParser
 from ppc.controllers.filters.signal_filter import SignalFilter
+from tests.integration.mqtt_simulator import MqttSimulator
 
 
 def _latch(results: list, event: threading.Event, target_count: int = 1):
@@ -70,3 +72,24 @@ def test_signal_filter_in_pipeline(mqtt_simulator, mqtt_ctrl):
     assert done.wait(timeout=3.0), "Did not receive both messages within timeout"
     assert results[0] == pytest.approx(90.0)
     assert results[1] is None
+
+
+def test_wrong_topic_not_received(mqtt_broker, test_port):
+    arrived  = threading.Event()
+    connected = threading.Event()
+
+    ctrl = MqttController()
+    ctrl.set_settings(port=test_port, topic="espresso")
+    ctrl.set_output_callback(lambda _: arrived.set())
+    ctrl.set_status_callback(lambda _name, ok: connected.set() if ok else None)
+    ctrl.start_connection()
+    assert connected.wait(timeout=3.0), "Controller did not connect"
+
+    sim = MqttSimulator(broker="127.0.0.1", port=test_port, topic="other_topic")
+    sim.connect()
+    sim.publish({"temperature": 99.0})
+
+    assert not arrived.wait(timeout=1.0), "Message on wrong topic must not be received"
+
+    sim.disconnect()
+    ctrl.stop_connection()

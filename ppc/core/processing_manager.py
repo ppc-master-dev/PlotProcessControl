@@ -7,7 +7,7 @@
 from PySide6.QtCore import QObject, Signal
 
 from ppc.controllers.filters.Qt_data_filter import QtDataFilter
-from ppc.fileIO.influx_csv_writer import InfluxCsvWriter
+from ppc.fileIO.Qt_csv_writer import QtCsvWriter
 
 
 ## @brief Owns and manages all active Processors in two stages.
@@ -19,7 +19,7 @@ class ProcessingManager(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._stage1 = [InfluxCsvWriter(), QtDataFilter("t_act", 0.0, 130.0)]
+        self._stage1 = [QtCsvWriter(), QtDataFilter("t_act", 0.0, 130.0)]
         self._stage2 = []
         self._wire()
 
