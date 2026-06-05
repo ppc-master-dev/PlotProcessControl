@@ -18,8 +18,6 @@ from PySide6.QtWidgets import (
     )
 
 
-from ppc.ui.widgets.input import InputTemplate
-from ppc.ui.widgets.plot import PlotTemplate
 from ppc.core.log_controller import LogController
 from ppc.core.module_manager import ModuleManager
 
@@ -50,12 +48,6 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self.tr("Plot, Process & Control"))
         self.setMinimumSize(400,300)
 
-        # Plot Widget
-        self.myGraph = PlotTemplate(["t_act"])
-
-        # Input
-        self.inputlane1 = InputTemplate()
-
         # Dynamic module menus
         self._module_menus = self.modul_manager.collect_menus()
         for menu in self._module_menus:
@@ -78,11 +70,13 @@ class MainWindow(QMainWindow):
         # Layouting
         self._masterLayout = QHBoxLayout()
         self._numericLayout = QVBoxLayout()
-        self._numericLayout.addWidget(self.inputlane1)
+        for w in self.modul_manager.get_input_widgets():
+            self._numericLayout.addWidget(w)
         self._numericLayout.addStretch()
 
         self._plotLayout = QVBoxLayout()
-        self._plotLayout.addWidget(self.myGraph)
+        for w in self.modul_manager.get_plot_widgets():
+            self._plotLayout.addWidget(w)
 
         self._masterLayout.addLayout(self._numericLayout)
         self._masterLayout.addLayout(self._plotLayout)
@@ -90,10 +84,6 @@ class MainWindow(QMainWindow):
         self._mainWidget = QWidget()
         self._mainWidget.setLayout(self._masterLayout)
         self.setCentralWidget(self._mainWidget)
-
-        # Signal switch
-        self.modul_manager.filterOutput.connect(self.myGraph.replot)
-        self.inputlane1.valueOutput.connect(self.modul_manager.send)
 
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
