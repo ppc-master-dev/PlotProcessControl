@@ -5,6 +5,7 @@
 ## @brief Manages all processing modules right of the internal dict contract.
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QMenu
 
 from ppc.controllers.filters.Qt_data_filter import QtDataFilter
 from ppc.fileIO.Qt_csv_writer import QtCsvWriter
@@ -35,8 +36,8 @@ class ProcessingManager(QObject):
             p.process(data)
 
     def collect_menus(self) -> list:
-        menus = []
+        parent = QMenu("Processing")
         for p in self._stage1 + self._stage2:
             if hasattr(p, 'get_menu') and (m := p.get_menu()) is not None:
-                menus.append(m)
-        return menus
+                parent.addMenu(m)
+        return [parent] if not parent.isEmpty() else []

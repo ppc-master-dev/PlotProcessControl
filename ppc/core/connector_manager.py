@@ -5,6 +5,7 @@
 ## @brief Manages all Connectors left of the internal dict contract.
 
 from PySide6.QtCore import QObject, Signal, QSettings
+from PySide6.QtWidgets import QMenu
 
 from ppc.controllers.connectors.mqtt_connector import MqttConnector
 from ppc.controllers.connectors.serial_connector import SerialConnector
@@ -62,7 +63,12 @@ class ConnectorManager(QObject):
             c.open_config_dialog(parent)
 
     def collect_menus(self) -> list:
-        return [m for c in self._connectors if (m := c.get_menu()) is not None]
+        parent = QMenu("Connection")
+        for c in self._connectors:
+            m = c.get_menu()
+            if m is not None:
+                parent.addMenu(m)
+        return [parent] if not parent.isEmpty() else []
 
     def contribute_to_statusbar(self, statusbar) -> None:
         for c in self._connectors:

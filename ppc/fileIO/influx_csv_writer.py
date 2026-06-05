@@ -19,6 +19,10 @@ class InfluxCsvWriter(Processor):
         self._data_history.mkdir(parents=True, exist_ok=True)
         self._writer = CsvWriter()
 
+    @property
+    def data_history(self):
+        return self._data_history
+
     ## @brief Enrich one record with wall-clock time and append it to today's session file.
     ## @param data Dict with field names as keys; 'time' is kept as the raw device timestamp.
     def process(self, data: dict):

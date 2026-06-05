@@ -6,6 +6,8 @@
 
 from collections import deque
 from PySide6.QtCore import QDateTime, QEvent, QTimer
+from PySide6.QtWidgets import QMenu, QInputDialog
+from PySide6.QtGui import QAction
 import pyqtgraph as pg
 
 _COLORS = [
@@ -17,14 +19,23 @@ _COLORS = [
 
 ## @brief Scrolling time-series plot widget. Displays one curve per field over a rolling time window.
 class PlotTemplate(pg.PlotWidget):
-    ## @param fields     List of field names; one curve per field.
+    ## @param fields         List of field names; one curve per field.
+    ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
     ## @param window_minutes Width of the visible time window in minutes.
     ## @param buffer_size    Samples to keep per field. Defaults to window_minutes * 60 (1 Hz assumption).
-    def __init__(self, fields: list[str], window_minutes: int = 10, buffer_size: int = None):
+    def __init__(self, fields: list[str], name: str = "Plotmenu",
+                 window_minutes: int = 10, buffer_size: int = None):
         super().__init__()
+        self._fields     = fields
+        self._plot_name  = name
         self._window_sec = window_minutes * 60
         if buffer_size is None:
             buffer_size = self._window_sec  # assumes at most 1 sample/sec
+
+        self._y_label    = ' / '.join(fields)
+        self._auto_range = True
+        self._y_min      = 0.0
+        self._y_max      = 100.0
 
         self.setBackground('w')
         self.setStyleSheet("border: 1px solid #888888; border-radius: 4px;")
@@ -33,9 +44,11 @@ class PlotTemplate(pg.PlotWidget):
         self._dateAxis = pg.DateAxisItem()
         self._dateAxis.setLabel(self.tr('Time'))
         self.setAxisItems({'bottom': self._dateAxis})
-        self.setLabel('left', ' / '.join(fields))
-        self.setYRange(0, 120)
+        self.setLabel('left', self._y_label)
+        self.enableAutoRange('y')
         self.disableAutoRange('x')
+
+        self._menu = self._build_menu()
 
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
         self.setXRange(now - self._window_sec, now, padding=0)
@@ -80,6 +93,66 @@ class PlotTemplate(pg.PlotWidget):
             list(self._value_buffers[field]),
         )
         self.setXRange(timestamp - self._window_sec, timestamp, padding=0)
+
+    def get_menu(self) -> QMenu:
+        return self._menu
+
+    def _build_menu(self) -> QMenu:
+        menu = QMenu(self._plot_name, self)
+
+        act_rename = QAction("Rename...", menu)
+        act_rename.triggered.connect(self._open_rename_dialog)
+
+        self._act_auto = QAction("Auto Range", menu)
+        self._act_auto.setCheckable(True)
+        self._act_auto.setChecked(True)
+        self._act_auto.toggled.connect(self._on_auto_range)
+
+        self._act_range = QAction("Set Range...", menu)
+        self._act_range.setEnabled(False)
+        self._act_range.triggered.connect(self._open_range_dialog)
+
+        act_label = QAction("Set Label...", menu)
+        act_label.triggered.connect(self._open_label_dialog)
+
+        menu.addAction(act_rename)
+        menu.addSeparator()
+        menu.addAction(self._act_auto)
+        menu.addAction(self._act_range)
+        menu.addSeparator()
+        menu.addAction(act_label)
+        return menu
+
+    def _open_rename_dialog(self):
+        text, ok = QInputDialog.getText(self, "Rename", "Name:", text=self._plot_name)
+        if ok and text:
+            self._plot_name = text
+            self._menu.setTitle(text)
+
+    def _on_auto_range(self, checked: bool):
+        self._auto_range = checked
+        self._act_range.setEnabled(not checked)
+        if checked:
+            self.enableAutoRange('y')
+        else:
+            self.setYRange(self._y_min, self._y_max)
+
+    def _open_range_dialog(self):
+        y_min, ok = QInputDialog.getDouble(self, "Y Range", "Min:", self._y_min, -1e6, 1e6, 1)
+        if not ok:
+            return
+        y_max, ok = QInputDialog.getDouble(self, "Y Range", "Max:", self._y_max, -1e6, 1e6, 1)
+        if not ok:
+            return
+        self._y_min = y_min
+        self._y_max = y_max
+        self.setYRange(y_min, y_max)
+
+    def _open_label_dialog(self):
+        text, ok = QInputDialog.getText(self, "Y Label", "Label:", text=self._y_label)
+        if ok and text:
+            self._y_label = text
+            self.setLabel('left', text)
 
     def _inject_nan(self):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()

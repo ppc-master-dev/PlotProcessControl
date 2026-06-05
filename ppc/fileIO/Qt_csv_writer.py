@@ -5,7 +5,9 @@
 ## @brief Qt wrapper for InfluxCsvWriter. Provides the process() slot and get_menu() interface.
 
 import logging
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QUrl
+from PySide6.QtGui import QDesktopServices, QAction
+from PySide6.QtWidgets import QMenu
 from ppc.core.processor import Processor
 from ppc.fileIO.influx_csv_writer import InfluxCsvWriter
 
@@ -25,5 +27,13 @@ class QtCsvWriter(QObject, Processor):
         except Exception as e:
             self._log.error("csv write failed: %s", e)
 
-    def get_menu(self):
-        return None
+    def get_menu(self) -> QMenu:
+        menu = QMenu("CSV Writer")
+        act = QAction("Open Output Folder", menu)
+        act.triggered.connect(
+            lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(self._writer.data_history))
+            )
+        )
+        menu.addAction(act)
+        return menu

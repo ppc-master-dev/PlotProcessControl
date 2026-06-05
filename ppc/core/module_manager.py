@@ -68,7 +68,11 @@ class ModuleManager(QObject):
 
     ## @brief Collect QMenu contributions from all active modules.
     def collect_menus(self) -> list:
-        return self._connectors.collect_menus() + self._processing.collect_menus()
+        menus = self._connectors.collect_menus() + self._processing.collect_menus()
+        for w in self._plot_widgets:
+            if hasattr(w, 'get_menu') and (m := w.get_menu()) is not None:
+                menus.append(m)
+        return menus
 
     ## @brief Add each connector's status widget to the given QStatusBar.
     def contribute_to_statusbar(self, statusbar) -> None:

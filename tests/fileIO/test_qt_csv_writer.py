@@ -17,8 +17,9 @@ def writer(qtbot):
     return QtCsvWriter()
 
 
-def test_get_menu_returns_none(writer):
-    assert writer.get_menu() is None
+def test_get_menu_returns_menu(writer):
+    from PySide6.QtWidgets import QMenu
+    assert isinstance(writer.get_menu(), QMenu)
 
 
 def test_is_processor(writer):

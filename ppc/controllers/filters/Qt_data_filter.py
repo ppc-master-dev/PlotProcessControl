@@ -4,7 +4,9 @@
 ## @file
 ## @brief Qt data filter: extracts and range-validates a single numeric field from parsed data dicts.
 
-from PySide6.QtCore import (QObject, Signal)
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QMenu
+from PySide6.QtGui import QAction
 from ppc.controllers.filters.signal_filter import SignalFilter
 from ppc.core.processor import Processor
 import logging
@@ -31,6 +33,13 @@ class QtDataFilter(QObject, Processor):
         self._max_val = max_val
         self._signal_filter = SignalFilter(window=window, max_delta=max_delta)
         self._log = logging.getLogger('ppc.data_filter')
+
+    def get_menu(self) -> QMenu:
+        menu = QMenu(f"Filter ({self._field})")
+        act_reset = QAction("Reset", menu)
+        act_reset.triggered.connect(self._signal_filter.reset)
+        menu.addAction(act_reset)
+        return menu
 
     ## @brief Validate and forward one data record.
     ## @param data Parsed dict from InfluxParser — must contain the configured field key and 'time'.
