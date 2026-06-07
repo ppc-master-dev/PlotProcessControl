@@ -21,6 +21,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends mosquitto libgl1 libegl1
 
+      - name: Upgrade pip
+        run: pip install --upgrade pip
+
       - name: Install Python dependencies
         run: pip install -e ".[dev]"
 
