@@ -60,20 +60,36 @@ espresso temperature=93.5,pressure=9.1 1778061600000000000
 ## Architecture
 
 ```
-MQTT broker
-    │  InfluxDB Line Protocol (str)
-    ▼
-MqttConnector ── dataReady(dict) ──► QtDataFilter ── filterOutput ──► PlotWidget
-                                          │                        └──► CsvWriter
-                                     SignalFilter
-                                  (outlier rejection
-                                   + moving average)
+MQTT broker        Serial port
+     │                  │
+     ▼                  ▼
+MqttConnector    SerialConnector       ← Connector layer (protocol + parse)
+     └────────────┬───────────┘
+                  │  dataReady(dict)   ← internal contract
+                  ▼
+          ConnectorManager
+                  │
+                  ▼
+         ModuleManager (Facade) ◄──── main.py
+                  │
+                  ▼
+         ProcessingManager
+           ├── QtDataFilter ──► PlotTemplate  (scrolling trend per field)
+           └── QtCsvWriter  ──► CSV file
+
+Both processors receive the raw dict from the contract boundary.
+QtDataFilter additionally applies SignalFilter (outlier rejection + moving average)
+before emitting to the plot.
+
+Send path:
+InputTemplate ──► ModuleManager ──► ConnectorManager ──► MqttConnector ──► MQTT broker
 ```
 
-- **Connector** — protocol boundary; owns transport + parser + serializer
-- **Filter** — field extraction, range validation, signal conditioning
+- **Connector** — protocol boundary; owns transport + parser; thread-safe handoff via `QueuedConnection`
+- **ConnectorManager** — aggregates connectors left of the dict contract
+- **ProcessingManager** — distributes the dict to all registered processors (filter, CSV writer, ...)
 - **Facade** — `ModuleManager` is the only interface `main.py` touches
-- **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable), Qt wrapper layer on top
+- **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable), thin Qt wrapper on top
 
 ## Tests
 
