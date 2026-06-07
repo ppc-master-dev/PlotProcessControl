@@ -3,6 +3,11 @@ from ppc.controllers.parsers.influx_parser import InfluxParser
 
 Testclass = InfluxParser()
 
+
+@pytest.fixture
+def parser():
+    return InfluxParser()
+
 def test_valid():
 
     happy_path = "measurments temperature=97.5,level=99i,state=\"active\" 1778061600000000000"
@@ -44,3 +49,28 @@ def test_invalid_payload():
 
     result = Testclass.parse(payload_empty)
     assert result == {}
+
+
+# ── Bool detection ─────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("token", ["t", "T", "true", "True", "TRUE"])
+def test_bool_true_variants(parser, token):
+    result = parser.parse(f"m pump={token} 1000000000000000000")
+    assert result["pump"] is True
+    assert isinstance(result["pump"], bool)
+
+
+@pytest.mark.parametrize("token", ["f", "F", "false", "False", "FALSE"])
+def test_bool_false_variants(parser, token):
+    result = parser.parse(f"m pump={token} 1000000000000000000")
+    assert result["pump"] is False
+    assert isinstance(result["pump"], bool)
+
+
+def test_bool_mixed_with_other_types(parser):
+    result = parser.parse("m active=t,temperature=93.5,shots=3i 1000000000000000000")
+    assert result["active"] is True
+    assert isinstance(result["active"], bool)
+    assert result["temperature"] == pytest.approx(93.5)
+    assert result["shots"] == 3
+    assert isinstance(result["shots"], int)
