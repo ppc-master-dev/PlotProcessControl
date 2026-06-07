@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "plot-process-control"
 version = "0.1.0"
 description = "PySide6 desktop application for live MQTT monitoring and setpoint control"
 authors = [{ name = "Sascha Schödl" }]
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "PySide6>=6.6",
@@ -49,6 +49,9 @@ files = [
     "ppc/ui/widgets/input.py",
     "ppc/ui/widgets/plot.py",
 ]
+
+[tool.setuptools.packages.find]
+include = ["ppc*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
