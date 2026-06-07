@@ -5,7 +5,6 @@
 ## @brief Integration tests: Serial receive → InfluxParser pipeline (no Qt, no hardware required).
 
 import threading
-import time
 from unittest.mock import patch, MagicMock
 import pytest
 from ppc.controllers.connections.serial import SerialController
@@ -68,12 +67,19 @@ def test_parse_pipeline():
 
 def test_status_callback_on_connect():
     statuses = []
+    connected_event = threading.Event()
+
+    def on_status(name, connected):
+        statuses.append((name, connected))
+        if connected:
+            connected_event.set()
+
     ctrl = SerialController()
-    ctrl.set_status_callback(lambda name, connected: statuses.append((name, connected)))
+    ctrl.set_status_callback(on_status)
 
     with patch("serial.Serial", return_value=_make_serial_mock([])):
         ctrl.start_connection()
-        time.sleep(0.1)
+        assert connected_event.wait(timeout=2.0), "Connected status not received within timeout"
         ctrl.stop_connection()
 
     assert ("Serial", True)  in statuses

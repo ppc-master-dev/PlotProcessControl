@@ -4,6 +4,7 @@
 ## @file
 ## @brief Qt-facing Serial connector: wires SerialController and InfluxParser into one unit.
 
+from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import QMenu
 from PySide6.QtGui import QAction
 from ppc.controllers.connectors.connector import Connector
@@ -16,24 +17,26 @@ import logging
 ## Receives raw serial payloads, parses them, and emits typed dicts via dataReady.
 class SerialConnector(Connector):
 
+    _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
+    _raw_status = Signal(str, bool)  # thread handoff: serial-thread → main thread
+
     ## @param parent Qt parent object.
     def __init__(self, parent=None):
         super().__init__(parent, name="Serial")
         self._serial = SerialController()
         self._parser = InfluxParser()
         self._log    = logging.getLogger('ppc.connector.serial')
+        self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)
+        self._raw_status.connect(self.statusChanged, Qt.ConnectionType.QueuedConnection)
         self._serial.set_output_callback(self._on_message)
-        self._serial.set_status_callback(self._on_status_changed)
+        self._serial.set_status_callback(self._raw_status.emit)
 
     def _on_message(self, payload: str):
         result = self._parser.parse(payload)
         if result:
-            self.dataReady.emit(result)
+            self._raw_data.emit(result)
         else:
             self._log.error("Parse failed for payload: %s", payload)
-
-    def _on_status_changed(self, name: str, connected: bool):
-        self.statusChanged.emit(name, connected)
 
     ## @brief Open the serial port.
     def connect(self) -> None:

@@ -56,7 +56,8 @@ class ConnectorManager(QObject):
             c.disconnect()
 
     def send(self, tag: str, value: float):
-        self._connectors[0].send(tag, value)
+        for c in self._connectors:
+            c.send(tag, value)
 
     def open_config_dialog(self, parent=None):
         for c in self._connectors:

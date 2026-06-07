@@ -74,3 +74,35 @@ def test_bool_mixed_with_other_types(parser):
     assert result["temperature"] == pytest.approx(93.5)
     assert result["shots"] == 3
     assert isinstance(result["shots"], int)
+
+
+# ── Measurement name and tags ──────────────────────────────────────────────────
+
+def test_measurement_name(parser):
+    parser.parse("espresso temp=91.5 1000000000000000000")
+    assert parser.get_measurement_name() == {'name': 'espresso'}
+
+
+def test_tags_not_in_data_dict(parser):
+    result = parser.parse("espresso,host=rpi,sensor=1 temp=91.5 1000000000000000000")
+    assert "host"   not in result
+    assert "sensor" not in result
+    assert result["temp"] == pytest.approx(91.5)
+
+
+def test_tags_in_measurement_name(parser):
+    parser.parse("espresso,host=rpi temp=91.5 1000000000000000000")
+    name = parser.get_measurement_name()
+    assert name['name'] == 'espresso'
+    assert name['host'] == 'rpi'
+
+
+# ── Timestamp handling ─────────────────────────────────────────────────────────
+
+def test_no_timestamp_uses_wall_clock(parser):
+    import time
+    before = time.time()
+    result = parser.parse("espresso temp=91.5")
+    after = time.time()
+    assert before <= result["time"] <= after
+    assert result["temp"] == pytest.approx(91.5)

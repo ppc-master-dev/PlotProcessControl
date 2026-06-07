@@ -4,6 +4,7 @@
 ## @file
 ## @brief Qt-facing MQTT connector: wires MqttPipeline and InfluxBuilder into one unit.
 
+from PySide6.QtCore import Signal, Slot, Qt
 from PySide6.QtWidgets import QMenu
 from PySide6.QtGui import QAction
 from ppc.controllers.connectors.connector import Connector
@@ -16,6 +17,9 @@ import logging
 ## Parsed incoming dicts are emitted via dataReady; outgoing values are serialized and published.
 class MqttConnector(Connector):
 
+    _raw_data   = Signal(dict)       # thread handoff: paho-thread → main thread
+    _raw_status = Signal(str, bool)  # thread handoff: paho-thread → main thread
+
     ## @param topic  Publish topic for outgoing messages.
     ## @param parent Qt parent object.
     def __init__(self, topic: str, parent=None):
@@ -24,10 +28,10 @@ class MqttConnector(Connector):
         self._builder  = InfluxBuilder()
         self._topic    = topic
         self._log      = logging.getLogger('ppc.connector.mqtt')
-        self._pipeline.set_output_callback(self.dataReady.emit)
-        self._pipeline.set_status_callback(
-            lambda name, ok: self.statusChanged.emit(name, ok)
-        )
+        self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)
+        self._raw_status.connect(self.statusChanged, Qt.ConnectionType.QueuedConnection)
+        self._pipeline.set_output_callback(self._raw_data.emit)
+        self._pipeline.set_status_callback(self._raw_status.emit)
 
     def connect(self) -> None:
         self._pipeline.start_connection()

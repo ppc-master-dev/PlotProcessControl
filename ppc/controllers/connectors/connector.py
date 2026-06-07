@@ -31,6 +31,9 @@ class Connector(QObject):
 
     def open_config_dialog(self, parent=None) -> bool: ...
 
+    ## @brief Send a tag/value pair. No-op by default; override to add send capability.
+    def send(self, tag: str, value: float) -> None: ...
+
     ## @brief Return this connector's QMenu contribution, or None.
     def get_menu(self):
         return None
