@@ -19,8 +19,7 @@ class MqttController:
         self._client.on_message    = self._on_message
         self._broker          = "127.0.0.1"
         self._port            = 1883
-        self._topic           = "diyPressoOne"
-        self._message         = ""
+        self._topic           = None
         self._keep_alive_time = 60
         self._sub_qos         = 2
         self._pub_qos         = 1
@@ -38,7 +37,7 @@ class MqttController:
 
     ## @brief Start the MQTT connection.
     def start_connection(self):
-        if self._topic != "Empty":  # "Empty" = sentinel written by QSettings when no topic is configured yet
+        if self._topic:
             try:
                 self._client.connect(self._broker, self._port, self._keep_alive_time)
                 self._client.loop_start()

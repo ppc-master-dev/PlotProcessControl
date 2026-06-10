@@ -5,6 +5,7 @@
 ## @brief Manages all Connectors left of the internal dict contract.
 
 from PySide6.QtCore import QObject, Signal, QSettings
+from ppc.core.settings import QSETTINGS_ORG, QSETTINGS_APP
 from PySide6.QtWidgets import QMenu
 
 from ppc.controllers.connectors.mqtt_connector import MqttConnector
@@ -26,26 +27,30 @@ class ConnectorManager(QObject):
             c.statusChanged.connect(self.connectionStatus)
 
     def load_settings(self):
-        s = QSettings("PlotProcessControl", "DiyPresso")
+        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
 
-        s.beginGroup("mqtt")
-        self._connectors[0].set_settings(
-            broker=s.value("broker", "127.0.0.1"),
-            port=int(s.value("port", 1883)),
-            topic=s.value("topic", "diyPressoOne"),
-            keep_alive_time=int(s.value("keep_alive", 60)),
-        )
-        s.endGroup()
-
-        s.beginGroup("serial")
-        self._connectors[1].set_settings(
-            port=s.value("port", "/dev/ttyACM0"),
-            baudrate=int(s.value("baudrate", 115200)),
-        )
-        s.endGroup()
+        for c in self._connectors:
+            if c._name == "MQTT":
+                s.beginGroup("mqtt")
+                c.set_settings(
+                    broker=s.value("broker", "127.0.0.1"),
+                    port=int(s.value("port", 1883)),
+                    topic=s.value("topic", "diyPressoOne"),
+                    keep_alive_time=int(s.value("keep_alive", 60)),
+                )
+                s.endGroup()
+            elif c._name == "Serial":
+                s.beginGroup("serial")
+                c.set_settings(
+                    port=s.value("port", "/dev/ttyACM0"),
+                    baudrate=int(s.value("baudrate", 115200)),
+                )
+                s.endGroup()
 
         if s.contains("mqtt/broker"):
-            self._connectors[0].connect()
+            mqtt = next((c for c in self._connectors if c._name == "MQTT"), None)
+            if mqtt:
+                mqtt.connect()
 
     def connect(self):
         for c in self._connectors:
@@ -65,6 +70,7 @@ class ConnectorManager(QObject):
 
     def collect_menus(self) -> list:
         parent = QMenu("Connection")
+        parent.setObjectName("ppc_connection")
         for c in self._connectors:
             m = c.get_menu()
             if m is not None:

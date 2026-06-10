@@ -32,7 +32,7 @@ def test_time_str_added(writer, tmp_path):
 def test_time_str_format(writer, tmp_path):
     writer.process(DATA.copy())
     time_str = _read_rows(tmp_path)[0]["time_str"]
-    datetime.datetime.strptime(time_str, "%Y-%m-%d %H:%M:%S")
+    datetime.datetime.strptime(time_str, "%Y-%m-%dT%H:%M:%S")
 
 
 def test_raw_time_preserved(writer, tmp_path):

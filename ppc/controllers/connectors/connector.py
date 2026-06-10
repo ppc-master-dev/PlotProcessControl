@@ -5,7 +5,8 @@
 ## @brief Abstract base class for all Qt-facing connectors.
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QMenu
+from PySide6.QtGui import QAction
 
 
 ## @brief Interface contract for all connectors.
@@ -21,6 +22,7 @@ class Connector(QObject):
         for m in ('connect', 'disconnect', 'open_config_dialog'):
             if getattr(type(self), m) is getattr(Connector, m):
                 raise TypeError(f"{type(self).__name__} must implement '{m}'")
+        self._name = name
         self._status_label = QLabel(f"{name} ○")
         self._status_label.setStyleSheet("color: red;")
         self.statusChanged.connect(self._update_status)
@@ -34,9 +36,20 @@ class Connector(QObject):
     ## @brief Send a tag/value pair. No-op by default; override to add send capability.
     def send(self, tag: str, value: float) -> None: ...
 
-    ## @brief Return this connector's QMenu contribution, or None.
-    def get_menu(self):
-        return None
+    ## @brief Return a QMenu with Connect, Disconnect and Configure actions.
+    def get_menu(self) -> QMenu:
+        menu = QMenu(self._name)
+        act_connect    = QAction("Connect",      menu)
+        act_disconnect = QAction("Disconnect",   menu)
+        act_configure  = QAction("Configure...", menu)
+        act_connect.triggered.connect(self.connect)
+        act_disconnect.triggered.connect(self.disconnect)
+        act_configure.triggered.connect(lambda: self.open_config_dialog())
+        menu.addAction(act_connect)
+        menu.addAction(act_disconnect)
+        menu.addSeparator()
+        menu.addAction(act_configure)
+        return menu
 
     ## @brief Return the QLabel that reflects connection status.
     def get_status_widget(self) -> QLabel:

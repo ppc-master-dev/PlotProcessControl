@@ -27,7 +27,7 @@ class InfluxCsvWriter(Processor):
     ## @param data Dict with field names as keys; 'time' is kept as the raw device timestamp.
     def process(self, data: dict):
         now = datetime.datetime.now()
-        enriched = {'time_str': now.strftime("%Y-%m-%d %H:%M:%S"), **data}
+        enriched = {'time_str': now.strftime("%Y-%m-%dT%H:%M:%S"), **data}
 
         today = self._data_history / now.strftime("%Y-%m-%d")
         today.mkdir(parents=True, exist_ok=True)

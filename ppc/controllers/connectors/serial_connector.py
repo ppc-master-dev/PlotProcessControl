@@ -4,12 +4,12 @@
 ## @file
 ## @brief Qt-facing Serial connector: wires SerialController and InfluxParser into one unit.
 
-from PySide6.QtCore import Signal, Qt
-from PySide6.QtWidgets import QMenu
-from PySide6.QtGui import QAction
+from PySide6.QtCore import Signal, Qt, QSettings
+from ppc.core.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.serial import SerialController
 from ppc.controllers.parsers.influx_parser import InfluxParser
+from ppc.ui.dialogs.serial_config_dialog import SerialConfigDialog
 import logging
 
 
@@ -54,26 +54,10 @@ class SerialConnector(Connector):
     def set_settings(self, **kwargs):
         self._serial.set_settings(**kwargs)
 
-    def get_menu(self) -> QMenu:
-        menu = QMenu("Serial")
-        act_connect    = QAction("Connect",      menu)
-        act_disconnect = QAction("Disconnect",   menu)
-        act_configure  = QAction("Configure...", menu)
-        act_connect.triggered.connect(self.connect)
-        act_disconnect.triggered.connect(self.disconnect)
-        act_configure.triggered.connect(lambda: self.open_config_dialog())
-        menu.addAction(act_connect)
-        menu.addAction(act_disconnect)
-        menu.addSeparator()
-        menu.addAction(act_configure)
-        return menu
-
     ## @brief Open the serial configuration dialog; apply and persist settings on accept.
     ## @param parent Qt parent widget.
     ## @return True if the user accepted the dialog.
     def open_config_dialog(self, parent=None) -> bool:
-        from ppc.ui.dialogs.serial_config_dialog import SerialConfigDialog
-        from PySide6.QtCore import QSettings
         settings = self.get_settings()
         dialog = SerialConfigDialog(
             port=settings["port"],
@@ -83,7 +67,7 @@ class SerialConnector(Connector):
         if dialog.exec():
             new_settings = dialog.get_settings()
             self.set_settings(**new_settings)
-            s = QSettings("PlotProcessControl", "DiyPresso")
+            s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
             s.beginGroup("serial")
             s.setValue("port",     new_settings["port"])
             s.setValue("baudrate", new_settings["baudrate"])

@@ -4,12 +4,12 @@
 ## @file
 ## @brief Qt-facing MQTT connector: wires MqttPipeline and InfluxBuilder into one unit.
 
-from PySide6.QtCore import Signal, Slot, Qt
-from PySide6.QtWidgets import QMenu
-from PySide6.QtGui import QAction
+from PySide6.QtCore import Signal, Slot, Qt, QSettings
+from ppc.core.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.mqtt_pipeline import MqttPipeline
 from ppc.controllers.serializers.influx_builder import InfluxBuilder
+from ppc.ui.dialogs.mqtt_config_dialog import MqttConfigDialog
 import logging
 
 
@@ -54,24 +54,8 @@ class MqttConnector(Connector):
     def set_settings(self, **kwargs):
         self._pipeline.set_settings(**kwargs)
 
-    def get_menu(self) -> QMenu:
-        menu = QMenu("MQTT")
-        act_connect    = QAction("Connect",      menu)
-        act_disconnect = QAction("Disconnect",   menu)
-        act_configure  = QAction("Configure...", menu)
-        act_connect.triggered.connect(self.connect)
-        act_disconnect.triggered.connect(self.disconnect)
-        act_configure.triggered.connect(lambda: self.open_config_dialog())
-        menu.addAction(act_connect)
-        menu.addAction(act_disconnect)
-        menu.addSeparator()
-        menu.addAction(act_configure)
-        return menu
-
     ## @brief Open the MQTT configuration dialog; apply and persist settings on accept.
     def open_config_dialog(self, parent=None) -> bool:
-        from ppc.ui.dialogs.mqtt_config_dialog import MqttConfigDialog
-        from PySide6.QtCore import QSettings
         settings = self.get_settings()
         dialog = MqttConfigDialog(
             broker=settings["broker"],
@@ -83,7 +67,7 @@ class MqttConnector(Connector):
         if dialog.exec():
             new_settings = dialog.get_settings()
             self.set_settings(**new_settings)
-            s = QSettings("PlotProcessControl", "DiyPresso")
+            s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
             s.beginGroup("mqtt")
             s.setValue("broker",     new_settings["broker"])
             s.setValue("port",       new_settings["port"])
