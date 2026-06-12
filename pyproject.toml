@@ -30,7 +30,6 @@ files = [
     "ppc/controllers/connectors/connector.py",
     "ppc/controllers/connectors/mqtt_connector.py",
     "ppc/controllers/filters/Qt_data_filter.py",
-    "ppc/controllers/filters/Qt_input_filter.py",
     "ppc/core/connector_manager.py",
     "ppc/core/log_controller.py",
     "ppc/core/module_manager.py",
@@ -46,8 +45,11 @@ files = [
     "ppc/controllers/connectors/serial_connector.py",
     "ppc/ui/dialogs/mqtt_config_dialog.py",
     "ppc/ui/dialogs/serial_config_dialog.py",
+    "ppc/ui/dialogs/module_setup_dialog.py",
     "ppc/ui/widgets/input.py",
     "ppc/ui/widgets/plot.py",
+    "ppc/core/module_loader.py",
+    "ppc/core/module_registry.py",
 ]
 
 [project.entry-points."ppc.connectors"]
