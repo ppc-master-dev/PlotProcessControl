@@ -1,0 +1,54 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief First-run dialog for selecting active Connector and Processor modules.
+
+from PySide6.QtWidgets import (
+    QDialog, QVBoxLayout, QGroupBox, QCheckBox, QDialogButtonBox
+)
+
+
+## @brief Presents available Entry Point modules as checkboxes.
+## Shown on first run when QSettings has no module selection yet.
+## All modules are pre-checked by default.
+class ModuleSetupDialog(QDialog):
+
+    def __init__(self, available_connectors: list[str],
+                 available_processors: list[str], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Module Setup")
+        self._conn_checks: dict[str, QCheckBox] = {}
+        self._proc_checks: dict[str, QCheckBox] = {}
+
+        layout = QVBoxLayout(self)
+
+        conn_group = QGroupBox("Connectors")
+        conn_layout = QVBoxLayout(conn_group)
+        for key in available_connectors:
+            cb = QCheckBox(key)
+            cb.setChecked(True)
+            self._conn_checks[key] = cb
+            conn_layout.addWidget(cb)
+        layout.addWidget(conn_group)
+
+        proc_group = QGroupBox("Processors")
+        proc_layout = QVBoxLayout(proc_group)
+        for key in available_processors:
+            cb = QCheckBox(key)
+            cb.setChecked(True)
+            self._proc_checks[key] = cb
+            proc_layout.addWidget(cb)
+        layout.addWidget(proc_group)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
+                                   QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def get_active_connectors(self) -> list[str]:
+        return [k for k, cb in self._conn_checks.items() if cb.isChecked()]
+
+    def get_active_processors(self) -> list[str]:
+        return [k for k, cb in self._proc_checks.items() if cb.isChecked()]

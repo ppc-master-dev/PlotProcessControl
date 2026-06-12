@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ppc.core.connector_manager import ConnectorManager
 from ppc.core.processing_manager import ProcessingManager
+from ppc.core.module_registry import ModuleRegistry
 from ppc.ui.widgets.plot import PlotTemplate
 from ppc.ui.widgets.input import InputTemplate
 
@@ -21,6 +22,8 @@ class ModuleManager(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._registry = ModuleRegistry(parent=self)
+        self._registry.check_first_run()
         self._connectors  = ConnectorManager(parent=self)
         self._processing  = ProcessingManager(parent=self)
         self._plot_widgets  = self._build_plot_widgets()
@@ -68,7 +71,8 @@ class ModuleManager(QObject):
 
     ## @brief Collect QMenu contributions from all active modules.
     def collect_menus(self) -> list:
-        menus = self._connectors.collect_menus() + self._processing.collect_menus()
+        menus = [self._registry.get_menu()]
+        menus += self._connectors.collect_menus() + self._processing.collect_menus()
         for w in self._plot_widgets:
             if hasattr(w, 'get_menu') and (m := w.get_menu()) is not None:
                 menus.append(m)

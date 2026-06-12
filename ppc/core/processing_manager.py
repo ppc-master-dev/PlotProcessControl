@@ -4,11 +4,13 @@
 ## @file
 ## @brief Manages all processing modules right of the internal dict contract.
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Signal, QSettings
+from ppc.core.settings import QSETTINGS_ORG, QSETTINGS_APP
+from ppc.core.module_loader import ModuleLoader
 from PySide6.QtWidgets import QMenu
 
-from ppc.controllers.filters.Qt_data_filter import QtDataFilter
-from ppc.fileIO.Qt_csv_writer import QtCsvWriter
+_PROCESSOR_DEFAULTS = ["csv_writer", "data_filter"]
+_PROCESSOR_CONFIG   = {"data_filter": {"field": "t_act", "min_val": 0.0, "max_val": 130.0}}
 
 
 ## @brief Owns and manages all active Processors in two stages.
@@ -20,7 +22,11 @@ class ProcessingManager(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._stage1 = [QtCsvWriter(), QtDataFilter("t_act", 0.0, 130.0)]
+        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        active = s.value("modules/processors", _PROCESSOR_DEFAULTS)
+        if isinstance(active, str):
+            active = [active]
+        self._stage1 = ModuleLoader.instantiate('ppc.processors', active, _PROCESSOR_CONFIG)
         self._stage2 = []
         self._wire()
 

@@ -50,6 +50,14 @@ files = [
     "ppc/ui/widgets/plot.py",
 ]
 
+[project.entry-points."ppc.connectors"]
+mqtt   = "ppc.controllers.connectors.mqtt_connector:MqttConnector"
+serial = "ppc.controllers.connectors.serial_connector:SerialConnector"
+
+[project.entry-points."ppc.processors"]
+data_filter = "ppc.controllers.filters.Qt_data_filter:QtDataFilter"
+csv_writer  = "ppc.fileIO.Qt_csv_writer:QtCsvWriter"
+
 [tool.setuptools.packages.find]
 include = ["ppc*"]
 

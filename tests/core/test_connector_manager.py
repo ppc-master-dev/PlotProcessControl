@@ -11,12 +11,10 @@ from ppc.core.connector_manager import ConnectorManager
 
 @pytest.fixture
 def manager(qtbot):
-    with patch('ppc.core.connector_manager.MqttConnector') as MockMqtt, \
-         patch('ppc.core.connector_manager.SerialConnector') as MockSerial:
-        mock_mqtt   = MagicMock()
-        mock_serial = MagicMock()
-        MockMqtt.return_value   = mock_mqtt
-        MockSerial.return_value = mock_serial
+    mock_mqtt   = MagicMock()
+    mock_serial = MagicMock()
+    with patch('ppc.core.connector_manager.ModuleLoader.instantiate',
+               return_value=[mock_mqtt, mock_serial]):
         mgr = ConnectorManager()
         yield mgr, mock_mqtt, mock_serial
 
