@@ -10,6 +10,10 @@ import logging
 
 ## @brief Manages the paho MQTT connection lifecycle, subscriptions and publish.
 ## Incoming messages are delivered via a registered output callback; no Qt dependency.
+## @note paho invokes _on_connect/_on_disconnect/_on_message on its own network thread, not the
+## caller's thread. Registered callbacks must hand off to the main/Qt thread themselves
+## (see MqttConnector's QueuedConnection signals).
+## @ingroup connectors
 class MqttController:
 
     def __init__(self):
@@ -21,8 +25,8 @@ class MqttController:
         self._port            = 1883
         self._topic           = None
         self._keep_alive_time = 60
-        self._sub_qos         = 2
-        self._pub_qos         = 1
+        self._sub_qos         = 2  ##< Requested only — effective QoS is min(pub_qos, sub_qos) per MQTT spec.
+        self._pub_qos         = 1  ##< Requested only — effective QoS is min(pub_qos, sub_qos) per MQTT spec.
         self._output_callback = None
         self._status_callback = None
         self._log = logging.getLogger('ppc.mqtt')
@@ -64,12 +68,16 @@ class MqttController:
         if pub_qos         is not None: self._pub_qos         = pub_qos
 
     ## @brief Return current settings as a dict.
+    ## @note sub_qos/pub_qos are the requested levels, not a guarantee — the broker negotiates
+    ## down to min(pub_qos, sub_qos) for actual delivery.
     def get_settings(self) -> dict:
         return {
             "broker":          self._broker,
             "port":            self._port,
             "topic":           self._topic,
             "keep_alive_time": self._keep_alive_time,
+            "sub_qos":         self._sub_qos,
+            "pub_qos":         self._pub_qos,
         }
 
     ## @brief Publish a payload string to the given topic.

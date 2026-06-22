@@ -9,12 +9,15 @@ from ppc.core.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.controllers.connectors.connector import Connector
 from ppc.controllers.connections.serial import SerialController
 from ppc.controllers.parsers.influx_parser import InfluxParser
+from ppc.controllers.serializers.influx_builder import InfluxBuilder
 from ppc.ui.dialogs.serial_config_dialog import SerialConfigDialog
 import logging
 
 
-## @brief Qt-facing connector unit: composes SerialController and InfluxParser.
+## @brief Qt-facing connector unit: composes SerialController, InfluxParser and InfluxBuilder.
 ## Receives raw serial payloads, parses them, and emits typed dicts via dataReady.
+## Outgoing values are serialized and written to the port.
+## @ingroup connectors
 class SerialConnector(Connector):
 
     _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
@@ -23,9 +26,10 @@ class SerialConnector(Connector):
     ## @param parent Qt parent object.
     def __init__(self, parent=None):
         super().__init__(parent, name="Serial")
-        self._serial = SerialController()
-        self._parser = InfluxParser()
-        self._log    = logging.getLogger('ppc.connector.serial')
+        self._serial  = SerialController()
+        self._parser  = InfluxParser()
+        self._builder = InfluxBuilder()
+        self._log     = logging.getLogger('ppc.connector.serial')
         self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)
         self._raw_status.connect(self.statusChanged, Qt.ConnectionType.QueuedConnection)
         self._serial.set_output_callback(self._on_message)
@@ -37,6 +41,13 @@ class SerialConnector(Connector):
             self._raw_data.emit(result)
         else:
             self._log.error("Parse failed for payload: %s", payload)
+
+    ## @brief Serialize tag/value and write it to the serial port.
+    def send(self, tag: str, value: float):
+        payload = self._builder.set(tag, value).build()
+        self._builder.reset()
+        self._log.debug("Sent: %s", payload)
+        self._serial.send(payload)
 
     ## @brief Open the serial port.
     def connect(self) -> None:

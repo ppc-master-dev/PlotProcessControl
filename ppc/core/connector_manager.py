@@ -15,22 +15,31 @@ _CONNECTOR_CONFIG   = {"mqtt": {"topic": "diyPressoOne/settings"}}
 
 ## @brief Owns and manages all active Connectors.
 ## Aggregates dataReady and connectionStatus from each Connector and re-emits them.
+## @ingroup managers
 class ConnectorManager(QObject):
 
     dataReady        = Signal(dict)       ##< Aggregated from all connectors.
     connectionStatus = Signal(str, bool)  ##< Forwarded from each connector: (name, connected)
 
+    ## @brief Instantiate the active connectors from QSettings (modules/connectors).
+    ## @note QSettings returns a plain str instead of a list when only one entry was saved; normalized to a list here.
     def __init__(self, parent=None):
         super().__init__(parent)
+
         s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
         active = s.value("modules/connectors", _CONNECTOR_DEFAULTS)
         if isinstance(active, str):
             active = [active]
+
         self._connectors = ModuleLoader.instantiate('ppc.connectors', active, _CONNECTOR_CONFIG)
+
         for c in self._connectors:
             c.dataReady.connect(self.dataReady)
             c.statusChanged.connect(self.connectionStatus)
 
+    ## @brief Push QSettings values into each connector, dispatched by connector name.
+    ## @note Side effect: auto-connects MQTT if "mqtt/broker" exists in QSettings, i.e. calling
+    ## load_settings() can implicitly open a network connection.
     def load_settings(self):
         s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
 
@@ -44,6 +53,7 @@ class ConnectorManager(QObject):
                     keep_alive_time=int(s.value("keep_alive", 60)),
                 )
                 s.endGroup()
+
             elif c._name == "Serial":
                 s.beginGroup("serial")
                 c.set_settings(
@@ -73,6 +83,8 @@ class ConnectorManager(QObject):
         for c in self._connectors:
             c.open_config_dialog(parent)
 
+    ## @brief Wrap each connector's QMenu under a parent "Connection" menu.
+    ## @return [] if no connector contributed a menu, to avoid an empty menu bar entry.
     def collect_menus(self) -> list:
         parent = QMenu("Connection")
         parent.setObjectName("ppc_connection")

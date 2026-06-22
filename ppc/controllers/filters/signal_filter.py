@@ -15,6 +15,7 @@ from collections import deque
 ## Dual purpose:
 ##   - Plot quality: suppresses sensor spikes before display.
 ##   - FMI readiness: produces a time-discrete, conditioned sample suitable for FMI master pull.
+## @ingroup processing
 class SignalFilter:
 
     ## @param window    Number of samples in the moving average window (>= 1).

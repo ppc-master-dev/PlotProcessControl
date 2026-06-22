@@ -16,10 +16,13 @@ _PROCESSOR_CONFIG   = {"data_filter": {"field": "t_act", "min_val": 0.0, "max_va
 ## @brief Owns and manages all active Processors in two stages.
 ## Stage 1 receives raw dicts; processors with filterOutput are wired to stage 2.
 ## Stage 2 receives conditioned data (e.g. plot). Currently empty — Plot lives in MainWindow.
+## @ingroup managers
 class ProcessingManager(QObject):
 
     filterOutput = Signal(str, float, float)  ##< Forwarded from stage-1 filter: (field, timestamp, value)
 
+    ## @brief Instantiate the active stage-1 processors from QSettings (modules/processors).
+    ## @note QSettings returns a plain str instead of a list when only one entry was saved; normalized to a list here.
     def __init__(self, parent=None):
         super().__init__(parent)
         s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
@@ -41,6 +44,15 @@ class ProcessingManager(QObject):
         for p in self._stage1:
             p.process(data)
 
+    ## @brief Return stage-1 processors that declare a single output field via get_field()
+    ## (i.e. Filters, not unconditional sinks like QtCsvWriter).
+    ## @note Used by ModuleManager to wire each Filter directly to the widgets that need its
+    ## field, instead of broadcasting filterOutput to every widget (T082).
+    def get_field_producers(self) -> list:
+        return [p for p in self._stage1 if hasattr(p, 'get_field')]
+
+    ## @brief Wrap each processor's QMenu under a parent "Processing" menu.
+    ## @return [] if no processor contributed a menu, to avoid an empty menu bar entry.
     def collect_menus(self) -> list:
         parent = QMenu("Processing")
         for p in self._stage1 + self._stage2:

@@ -15,6 +15,7 @@ import logging
 ## and conditions it through a SignalFilter (outlier rejection + moving average).
 ## Emits filterOutput(field, timestamp, value) when the value passes all checks.
 ## The internal SignalFilter is configured via `window` and `max_delta` constructor parameters.
+## @ingroup processing
 class QtDataFilter(QObject, Processor):
 
     filterOutput = Signal(str, float, float)  ##< (field: str, timestamp: float, value: float)
@@ -34,6 +35,12 @@ class QtDataFilter(QObject, Processor):
         self._signal_filter = SignalFilter(window=window, max_delta=max_delta)
         self._log = logging.getLogger('ppc.data_filter')
 
+    ## @brief Return the field this filter produces via filterOutput.
+    ## @note For the eventual Wiring/Broker (T082): the one declaration a consumer matches against.
+    def get_field(self) -> str:
+        return self._field
+
+    ## @brief Return a QMenu with a single "Reset" action that clears the internal SignalFilter state.
     def get_menu(self) -> QMenu:
         menu = QMenu(f"Filter ({self._field})")
         act_reset = QAction("Reset", menu)

@@ -6,6 +6,7 @@
 
 ## @brief Builds outgoing InfluxDB Line Protocol field strings (Python side, no measurement prefix).
 ## Fluent interface: call set() for each field, then build() to get the payload string.
+## @ingroup connectors
 class InfluxBuilder:
 
     def __init__(self):

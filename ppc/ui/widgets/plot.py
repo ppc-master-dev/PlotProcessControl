@@ -17,7 +17,16 @@ _COLORS = [
     (200, 150,  30),
 ]
 
+## @defgroup ui UI Elements
+## @brief How UI widgets are built — and the one thing missing: there is no UiElementManager.
+##
+## PlotTemplate and InputTemplate are plain Qt widgets instantiated directly by ModuleManager
+## (_build_plot_widgets()/_build_input_widgets(), see @ref managers), unlike Connectors and
+## Processors which go through Entry Points + a dedicated Manager. Field/range configuration is
+## hardcoded at the call site instead of QSettings-driven.
+
 ## @brief Scrolling time-series plot widget. Displays one curve per field over a rolling time window.
+## @ingroup ui
 class PlotTemplate(pg.PlotWidget):
     ## @param fields         List of field names; one curve per field.
     ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
@@ -67,6 +76,8 @@ class PlotTemplate(pg.PlotWidget):
                 name=field,
             )
 
+        ## @note OT-security relevant: surfaces silent data loss (e.g. a stalled connector that
+        ## never fires statusChanged) as a visible gap instead of a flatline that looks like valid data.
         self._watchdog = QTimer(self)
         self._watchdog.setInterval(10_000)
         self._watchdog.timeout.connect(self._inject_nan)
@@ -79,12 +90,11 @@ class PlotTemplate(pg.PlotWidget):
         super().changeEvent(event)
 
     ## @brief Append a data point and advance the rolling time window.
-    ## @param field     Must match one of the fields passed to __init__. Unknown fields are silently ignored.
+    ## @param field     Must match one of the fields passed to __init__ — ModuleManager only
+    ## connects Filters whose get_field() is in get_fields(), so a mismatch here can't happen (T082).
     ## @param timestamp Unix timestamp in seconds.
     ## @param value     Numeric value to plot.
     def replot(self, field: str, timestamp: float, value: float):
-        if field not in self._curves:
-            return
         self._watchdog.start()
         self._time_buffers[field].append(timestamp)
         self._value_buffers[field].append(value)
@@ -93,6 +103,12 @@ class PlotTemplate(pg.PlotWidget):
             list(self._value_buffers[field]),
         )
         self.setXRange(timestamp - self._window_sec, timestamp, padding=0)
+
+    ## @brief Return the fields this widget displays (one curve per field).
+    ## @note For the eventual Wiring/Broker (T082): the declaration a Broker matches against
+    ## the producing Filter's get_field().
+    def get_fields(self) -> list[str]:
+        return self._fields
 
     def get_menu(self) -> QMenu:
         return self._menu
@@ -154,6 +170,7 @@ class PlotTemplate(pg.PlotWidget):
             self._y_label = text
             self.setLabel('left', text)
 
+    ## @brief Append a NaN sample to every curve, breaking the line to mark a data gap.
     def _inject_nan(self):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
         nan = float('nan')

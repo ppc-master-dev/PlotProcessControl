@@ -15,6 +15,7 @@ import logging
 
 ## @brief Qt-facing connector unit: composes MqttPipeline and InfluxBuilder.
 ## Parsed incoming dicts are emitted via dataReady; outgoing values are serialized and published.
+## @ingroup connectors
 class MqttConnector(Connector):
 
     _raw_data   = Signal(dict)       # thread handoff: paho-thread → main thread

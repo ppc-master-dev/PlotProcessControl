@@ -17,16 +17,17 @@ from PySide6.QtWidgets import (
     QWidget,
     )
 
-
 from ppc.core.log_controller import LogController
 from ppc.core.module_manager import ModuleManager
-
 
 log_logic = LogController()
 logging.getLogger('ppc').debug("Logger init OK")
 
 _translator = QTranslator()
 
+## @brief Load and install a .qm translation file for the given locale, persisting the choice.
+## @param locale Two-letter locale code (e.g. "de", "en", "nl"); maps to `translations/{locale}.qm`.
+## @return True if the translation file was found and installed, False otherwise.
 def _load_language(locale: str) -> bool:
     path = f"translations/{locale}.qm"
     if _translator.load(path):
@@ -37,7 +38,8 @@ def _load_language(locale: str) -> bool:
 
 
 ## @brief Application main window. Owns the layout, menus, status bar and signal wiring.
-## Delegates all pipeline logic to ppc_modul_manager.
+## Delegates all pipeline logic to ModuleManager.
+## @ingroup managers
 class MainWindow(QMainWindow):
 
     def __init__(self):
@@ -63,6 +65,7 @@ class MainWindow(QMainWindow):
 
         self.modul_manager.contribute_to_statusbar(self.statusBar())
 
+        ## @todo Replace the fixed QHBoxLayout/QVBoxLayout split with a QDockWidget-based layout.
         self._masterLayout = QHBoxLayout()
         self._numericLayout = QVBoxLayout()
         for w in self.modul_manager.get_input_widgets():
@@ -80,6 +83,7 @@ class MainWindow(QMainWindow):
         self._mainWidget.setLayout(self._masterLayout)
         self.setCentralWidget(self._mainWidget)
 
+    ## @note Qt calls this automatically on QEvent.Type.LanguageChange (e.g. after installTranslator()).
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
             self._retranslate()
@@ -89,6 +93,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self.tr("Plot, Process & Control"))
         self._menu_language.setTitle(self.tr("Language"))
 
+    ## @note Qt calls this automatically when the window is closing; disconnects all connectors first.
     def closeEvent(self, event):
         self.modul_manager.disconnect()
         super().closeEvent(event)

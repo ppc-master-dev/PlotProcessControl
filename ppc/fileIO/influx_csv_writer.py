@@ -12,6 +12,7 @@ from ppc.fileIO.csv_writer import CsvWriter
 
 ## @brief Manages the per-session CSV file and enriches each record with a wall-clock timestamp.
 ## Delegates the actual file write to CsvWriter.
+## @ingroup processing
 class InfluxCsvWriter(Processor):
 
     def __init__(self, data_history: Path = None):
@@ -25,6 +26,8 @@ class InfluxCsvWriter(Processor):
 
     ## @brief Enrich one record with wall-clock time and append it to today's session file.
     ## @param data Dict with field names as keys; 'time' is kept as the raw device timestamp.
+    ## @note Picks the first *.csv found in today's folder via glob() if one exists — not
+    ## necessarily the file from the current session if multiple CSVs were left in the folder.
     def process(self, data: dict):
         now = datetime.datetime.now()
         enriched = {'time_str': now.strftime("%Y-%m-%dT%H:%M:%S"), **data}

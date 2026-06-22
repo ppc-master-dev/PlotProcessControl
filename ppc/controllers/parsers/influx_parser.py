@@ -9,12 +9,13 @@ import re, logging, time
 ## @brief Parses InfluxDB Line Protocol payloads into typed Python dicts.
 ## Returns a flat dict of field→value pairs plus a 'time' key (Unix seconds).
 ## Returns an empty dict on malformed input.
+## @ingroup connectors
 class InfluxParser:
     def __init__(self):
         self._measurement_name = None
         self._log = logging.getLogger('ppc.influx_parser')
 
-    ## @brief Returns the measurement name dict from the last successful parse() call.
+    ## @brief Returns the measurement name dict from the last parse() call, or None if it failed.
     def get_measurement_name(self):
         return self._measurement_name
 
@@ -22,6 +23,7 @@ class InfluxParser:
     ## @param payload Raw MQTT payload string.
     ## @return Dict of field→value pairs with 'time' key, or {} on error.
     def parse(self, payload:str):
+        self._measurement_name = None  # avoid returning a stale name from a previous successful parse
 
         if "=" not in payload:
             return {}

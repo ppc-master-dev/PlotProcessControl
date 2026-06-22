@@ -14,6 +14,7 @@ from ppc.fileIO.influx_csv_writer import InfluxCsvWriter
 
 ## @brief Qt-facing wrapper around InfluxCsvWriter.
 ## Owns the Processor instance, provides logging and the get_menu() hook for ModuleManager.
+## @ingroup processing
 class QtCsvWriter(QObject, Processor):
 
     def __init__(self, parent=None):
@@ -21,6 +22,8 @@ class QtCsvWriter(QObject, Processor):
         self._writer = InfluxCsvWriter()
         self._log = logging.getLogger('ppc.csv_writer')
 
+    ## @brief Forward one record to InfluxCsvWriter.
+    ## @note Never raises — write failures are logged and the record is dropped.
     def process(self, data: dict):
         try:
             self._writer.process(data)

@@ -12,10 +12,14 @@ from importlib.metadata import entry_points
 ## Active keys are typically read from QSettings by the caller.
 class ModuleLoader:
 
+    ## @brief List loadable entries for an Entry Point group.
+    ## @return Dict of name -> class (not instances).
     @staticmethod
     def available(group: str) -> dict[str, type]:
         return {ep.name: ep.load() for ep in entry_points(group=group)}
 
+    ## @brief Instantiate the given active keys, passing each key's config dict as kwargs.
+    ## @note Keys not found in available(group) are silently skipped, not an error.
     @staticmethod
     def instantiate(group: str, active: list[str], config: dict | None = None) -> list:
         available = ModuleLoader.available(group)

@@ -19,6 +19,7 @@ import logging
 
 ## @brief Labeled numeric input widget with configurable bounds and live setpoint display.
 ## Emits valueOutput(tag, value) on Enter when the input is valid and differs from the current setpoint.
+## @ingroup ui
 class InputTemplate(QWidget):
 
     valueOutput = Signal(str, float)  ##< (tag: str, value: float)
@@ -94,6 +95,12 @@ class InputTemplate(QWidget):
     ## @brief Set the field tag used to match incoming data and label outgoing signals.
     def setTag(self, tag: str):
         self._tag = tag
+
+    ## @brief Return the field tag this widget displays and sends under.
+    ## @note For the eventual Wiring/Broker (T082): the declaration a Broker matches against
+    ## the producing Filter's get_field() (incoming) and the sending Connector's subscription (outgoing).
+    def get_field(self) -> str:
+        return self._tag
 
     ## @brief Slot: update displayed value when the incoming tag matches this widget's tag.
     def onFieldReceived(self, tag:str, value: float):

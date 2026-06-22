@@ -11,6 +11,7 @@ from ppc.controllers.parsers.influx_parser import InfluxParser
 
 ## @brief Wires MqttController and InfluxParser into a single receive/send unit.
 ## Output callback delivers parsed dicts; no Qt dependency.
+## @ingroup connectors
 class MqttPipeline:
 
     def __init__(self):

@@ -11,6 +11,9 @@ import logging
 
 ## @brief Reads newline-delimited payloads from a serial port in a background thread.
 ## Delivers each line via a registerable output callback; no Qt dependency.
+## @note The output/status callbacks run on the reader thread, not the caller's thread. Registered
+## callbacks must hand off to the main/Qt thread themselves (see SerialConnector's QueuedConnection signals).
+## @ingroup connectors
 class SerialController:
     def __init__(self):
         self._port     = "/dev/ttyACM0"
@@ -55,6 +58,14 @@ class SerialController:
         self._log.info("Closed %s", self._port)
         if self._status_callback:
             self._status_callback("Serial", False)
+
+    ## @brief Write a payload line to the serial port. No-op if the port is not open.
+    ## @param payload Raw payload string; a newline is appended to match the reader's readline().
+    def send(self, payload: str):
+        if self._serial and self._serial.is_open:
+            self._serial.write((payload + "\n").encode("utf-8"))
+        else:
+            self._log.warning("Cannot send, port not open: %s", self._port)
 
     ## @brief Update connection settings. Omitted parameters are left unchanged.
     def set_settings(self, port=None, baudrate=None):
