@@ -1,0 +1,52 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Unit tests for MqttPipeline send()/receive() composition (MqttController mocked).
+
+import pytest
+from unittest.mock import MagicMock, patch
+from ppc.connectors.atomic.mqtt_pipeline import MqttPipeline
+
+
+@pytest.fixture
+def pipeline():
+    with patch('ppc.connectors.atomic.mqtt_pipeline.MqttController') as MockCtrl:
+        mock_ctrl = MagicMock()
+        MockCtrl.return_value = mock_ctrl
+        yield MqttPipeline(topic="diyPressoOne/settings"), mock_ctrl
+
+
+# ── send() ─────────────────────────────────────────────────────────────────────
+
+def test_send_builds_payload_and_publishes_to_topic(pipeline):
+    pl, mock_ctrl = pipeline
+    pl.send("pump", 1.0)
+    mock_ctrl.send.assert_called_once_with("diyPressoOne/settings", "pump=1.00")
+
+
+def test_send_resets_builder_between_calls(pipeline):
+    pl, mock_ctrl = pipeline
+    pl.send("pump", 1.0)
+    pl.send("valve", 2.0)
+    second_payload = mock_ctrl.send.call_args[0][1]
+    assert "pump" not in second_payload
+    assert "valve=2.00" in second_payload
+
+
+# ── receive path ────────────────────────────────────────────────────────────────
+
+def test_on_raw_valid_payload_invokes_output_callback(pipeline):
+    pl, _ = pipeline
+    received = []
+    pl.set_output_callback(received.append)
+    pl._on_raw("espresso temp=91.5 1000000000000000000")
+    assert received[0]["temp"] == pytest.approx(91.5)
+
+
+def test_on_raw_invalid_payload_no_callback(pipeline):
+    pl, _ = pipeline
+    received = []
+    pl.set_output_callback(received.append)
+    pl._on_raw("malformed")
+    assert received == []

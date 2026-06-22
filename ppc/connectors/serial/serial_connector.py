@@ -1,0 +1,73 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Qt-facing Serial connector: wires SerialController and InfluxParser into one unit.
+
+from PySide6.QtCore import Signal, Qt, QSettings
+from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from ppc.connectors.abc.connector import Connector
+from ppc.connectors.atomic.serial_pipeline import SerialPipeline
+from ppc.connectors.serial.serial_config_dialog import SerialConfigDialog
+import logging
+
+
+## @brief Qt-facing Serial connector: wires SerialPipeline into a Qt unit.
+## Receives parsed dicts from the pipeline and emits them via dataReady.
+## Outgoing values are forwarded to the pipeline for serialization.
+## @ingroup connectors
+class SerialConnector(Connector):
+
+    _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
+    _raw_status = Signal(str, bool)  # thread handoff: serial-thread → main thread
+
+    ## @param parent Qt parent object.
+    def __init__(self, parent=None):
+        super().__init__(parent, name="Serial")
+        self._pipeline = SerialPipeline()
+        self._log      = logging.getLogger('ppc.connector.serial')
+        self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)
+        self._raw_status.connect(self.statusChanged, Qt.ConnectionType.QueuedConnection)
+        self._pipeline.set_output_callback(self._raw_data.emit)
+        self._pipeline.set_status_callback(self._raw_status.emit)
+
+    ## @brief Forward a tag/value pair to the pipeline for serialization and write.
+    def send(self, tag: str, value: float):
+        self._pipeline.send(tag, value)
+
+    ## @brief Open the serial port.
+    def connect(self) -> None:
+        self._pipeline.start_connection()
+
+    ## @brief Close the serial port.
+    def disconnect(self) -> None:
+        self._pipeline.stop_connection()
+
+    ## @brief Return current serial settings as a dict.
+    def get_settings(self) -> dict:
+        return self._pipeline.get_settings()
+
+    ## @brief Apply new serial settings.
+    def set_settings(self, **kwargs):
+        self._pipeline.set_settings(**kwargs)
+
+    ## @brief Open the serial configuration dialog; apply and persist settings on accept.
+    ## @param parent Qt parent widget.
+    ## @return True if the user accepted the dialog.
+    def open_config_dialog(self, parent=None) -> bool:
+        settings = self.get_settings()
+        dialog = SerialConfigDialog(
+            port=settings["port"],
+            baudrate=settings["baudrate"],
+            parent=parent
+        )
+        if dialog.exec():
+            new_settings = dialog.get_settings()
+            self.set_settings(**new_settings)
+            s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+            s.beginGroup("serial")
+            s.setValue("port",     new_settings["port"])
+            s.setValue("baudrate", new_settings["baudrate"])
+            s.endGroup()
+            return True
+        return False

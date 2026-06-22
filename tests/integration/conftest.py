@@ -3,7 +3,7 @@ import subprocess
 import threading
 import time
 import pytest
-from ppc.controllers.connections.mqtt import MqttController
+from ppc.connectors.atomic.mqtt import MqttController
 from tests.integration.mqtt_simulator import MqttSimulator
 
 _TEST_PORT  = 1884

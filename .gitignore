@@ -17,6 +17,7 @@ __pycache__/
 *.pyo
 *.pyd
 .pytest_cache/
+*.egg-info/
 
 # Compiled Qt translations (regenerate with release_translations.sh)
 translations/*.qm

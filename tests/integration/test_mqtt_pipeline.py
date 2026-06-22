@@ -6,9 +6,9 @@
 
 import threading
 import pytest
-from ppc.controllers.connections.mqtt import MqttController
-from ppc.controllers.parsers.influx_parser import InfluxParser
-from ppc.controllers.filters.signal_filter import SignalFilter
+from ppc.connectors.atomic.mqtt import MqttController
+from ppc.connectors.atomic.influx_parser import InfluxParser
+from ppc.processors.atomic.signal_filter import SignalFilter
 from tests.integration.mqtt_simulator import MqttSimulator
 
 

@@ -25,40 +25,41 @@ dev = [
 [tool.pyside6-project]
 files = [
     "main.py",
-    "ppc/controllers/connections/mqtt.py",
-    "ppc/controllers/connections/mqtt_pipeline.py",
-    "ppc/controllers/connectors/connector.py",
-    "ppc/controllers/connectors/mqtt_connector.py",
-    "ppc/controllers/filters/Qt_data_filter.py",
-    "ppc/core/connector_manager.py",
-    "ppc/core/log_controller.py",
-    "ppc/core/module_manager.py",
-    "ppc/core/processing_manager.py",
-    "ppc/core/processor.py",
-    "ppc/controllers/parsers/influx_parser.py",
-    "ppc/controllers/serializers/influx_builder.py",
-    "ppc/fileIO/csv_writer.py",
-    "ppc/fileIO/influx_csv_writer.py",
-    "ppc/fileIO/Qt_csv_writer.py",
-    "ppc/controllers/filters/signal_filter.py",
-    "ppc/controllers/connections/serial.py",
-    "ppc/controllers/connectors/serial_connector.py",
-    "ppc/ui/dialogs/mqtt_config_dialog.py",
-    "ppc/ui/dialogs/serial_config_dialog.py",
-    "ppc/ui/dialogs/module_setup_dialog.py",
+    "ppc/connectors/abc/connector.py",
+    "ppc/connectors/atomic/mqtt.py",
+    "ppc/connectors/atomic/mqtt_pipeline.py",
+    "ppc/connectors/atomic/serial.py",
+    "ppc/connectors/atomic/serial_pipeline.py",
+    "ppc/connectors/atomic/influx_parser.py",
+    "ppc/connectors/atomic/influx_builder.py",
+    "ppc/connectors/mqtt/mqtt_connector.py",
+    "ppc/connectors/mqtt/mqtt_config_dialog.py",
+    "ppc/connectors/serial/serial_connector.py",
+    "ppc/connectors/serial/serial_config_dialog.py",
+    "ppc/processors/abc/processor.py",
+    "ppc/processors/atomic/signal_filter.py",
+    "ppc/processors/atomic/csv_writer.py",
+    "ppc/processors/atomic/influx_csv_writer.py",
+    "ppc/processors/filter/qt_data_filter.py",
+    "ppc/processors/csv_writer/qt_csv_writer.py",
+    "ppc/managers/connector_manager.py",
+    "ppc/managers/processing_manager.py",
+    "ppc/managers/module_manager.py",
+    "ppc/managers/module_loader.py",
+    "ppc/managers/module_registry.py",
+    "ppc/managers/log_controller.py",
+    "ppc/managers/module_setup_dialog.py",
     "ppc/ui/widgets/input.py",
     "ppc/ui/widgets/plot.py",
-    "ppc/core/module_loader.py",
-    "ppc/core/module_registry.py",
 ]
 
 [project.entry-points."ppc.connectors"]
-mqtt   = "ppc.controllers.connectors.mqtt_connector:MqttConnector"
-serial = "ppc.controllers.connectors.serial_connector:SerialConnector"
+mqtt   = "ppc.connectors.mqtt.mqtt_connector:MqttConnector"
+serial = "ppc.connectors.serial.serial_connector:SerialConnector"
 
 [project.entry-points."ppc.processors"]
-data_filter = "ppc.controllers.filters.Qt_data_filter:QtDataFilter"
-csv_writer  = "ppc.fileIO.Qt_csv_writer:QtCsvWriter"
+data_filter = "ppc.processors.filter.qt_data_filter:QtDataFilter"
+csv_writer  = "ppc.processors.csv_writer.qt_csv_writer:QtCsvWriter"
 
 [tool.setuptools.packages.find]
 include = ["ppc*"]

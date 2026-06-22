@@ -17,8 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
     )
 
-from ppc.core.log_controller import LogController
-from ppc.core.module_manager import ModuleManager
+from ppc.managers.log_controller import LogController
+from ppc.managers.module_manager import ModuleManager
 
 log_logic = LogController()
 logging.getLogger('ppc').debug("Logger init OK")

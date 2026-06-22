@@ -7,8 +7,8 @@
 import threading
 from unittest.mock import patch, MagicMock
 import pytest
-from ppc.controllers.connections.serial import SerialController
-from ppc.controllers.parsers.influx_parser import InfluxParser
+from ppc.connectors.atomic.serial import SerialController
+from ppc.connectors.atomic.influx_parser import InfluxParser
 
 
 def _make_serial_mock(lines: list[str]):
