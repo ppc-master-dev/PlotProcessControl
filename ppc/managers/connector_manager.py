@@ -94,6 +94,7 @@ class ConnectorManager(QObject):
                 parent.addMenu(m)
         return [parent] if not parent.isEmpty() else []
 
+    ## @brief Add each connector's status QLabel as a permanent widget on the given statusbar.
     def contribute_to_statusbar(self, statusbar) -> None:
         for c in self._connectors:
             w = c.get_status_widget()

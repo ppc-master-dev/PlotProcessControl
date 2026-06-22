@@ -84,6 +84,8 @@ class MqttController:
     def send(self, topic: str, payload: str):
         self._client.publish(topic, payload, self._pub_qos)
 
+    ## @brief paho connect callback. Subscribes here, not in start_connection() — paho only
+    ## allows subscribe() after the broker has acknowledged the connection.
     def _on_connect(self, client, userdata, connect_flags, reason_code, properties):
         if reason_code.is_failure:
             self._log.warning("Connection failed. Code: %s", reason_code)

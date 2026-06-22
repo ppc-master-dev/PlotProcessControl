@@ -83,6 +83,8 @@ class ModuleRegistry(QObject):
             active.remove(key)
         s.setValue(setting_key, active)
 
+    ## @note QSettings returns a plain str instead of a list when only one entry was saved;
+    ## normalized to a list here (same quirk as ConnectorManager/ProcessingManager).
     @staticmethod
     def _read_list(s: QSettings, key: str) -> list:
         value = s.value(key, [])

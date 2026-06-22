@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief Qt-facing MQTT connector: wires MqttPipeline and InfluxBuilder into one unit.
+## @brief Qt-facing MQTT connector: wires MqttPipeline into a Qt unit.
 
 from PySide6.QtCore import Signal, Slot, Qt, QSettings
 from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
@@ -12,8 +12,9 @@ from ppc.connectors.mqtt.mqtt_config_dialog import MqttConfigDialog
 import logging
 
 
-## @brief Qt-facing connector unit: composes MqttPipeline and InfluxBuilder.
-## Parsed incoming dicts are emitted via dataReady; outgoing values are serialized and published.
+## @brief Qt-facing connector unit: composes MqttPipeline.
+## Parsed incoming dicts are emitted via dataReady; outgoing tag/value pairs are forwarded
+## to the pipeline for serialization and publish.
 ## @ingroup connectors
 class MqttConnector(Connector):
 

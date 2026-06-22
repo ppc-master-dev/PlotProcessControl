@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief Qt-facing Serial connector: wires SerialController and InfluxParser into one unit.
+## @brief Qt-facing Serial connector: wires SerialPipeline into a Qt unit.
 
 from PySide6.QtCore import Signal, Qt, QSettings
 from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP

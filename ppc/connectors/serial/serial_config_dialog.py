@@ -57,6 +57,8 @@ class SerialConfigDialog(QDialog):
         layout.addWidget(buttons)
         self.setLayout(layout)
 
+    ## @brief Repopulate the port dropdown; preserves the current selection across rescans
+    ## if it's still present.
     def _scan_ports(self):
         current = self._port_combo.currentText()
         self._port_combo.clear()

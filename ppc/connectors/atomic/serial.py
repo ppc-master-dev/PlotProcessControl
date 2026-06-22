@@ -78,6 +78,8 @@ class SerialController:
     def get_settings(self) -> dict:
         return {"port": self._port, "baudrate": self._baudrate}
 
+    ## @brief Reader thread body. Runs until stop_connection() sets the stop event, or until
+    ## a SerialException ends the loop early (e.g. device unplugged).
     def _read_loop(self):
         while not self._stop.is_set():
             try:

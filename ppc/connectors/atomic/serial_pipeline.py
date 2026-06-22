@@ -51,6 +51,8 @@ class SerialPipeline:
         self._log.debug("Sent: %s", payload)
         self._serial.send(payload)
 
+    ## @brief Parse one raw payload; forward the result via the output callback on success,
+    ## log and drop it on parse failure.
     def _on_raw(self, payload: str):
         result = self._parser.parse(payload)
         if result:

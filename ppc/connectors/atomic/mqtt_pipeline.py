@@ -53,6 +53,8 @@ class MqttPipeline:
         self._log.debug("Sent: %s -> %s", self._topic, payload)
         self._ctrl.send(self._topic, payload)
 
+    ## @brief Parse one raw payload; forward the result via the output callback on success,
+    ## log and drop it on parse failure.
     def _on_raw(self, payload: str):
         result = self._parser.parse(payload)
         if result:

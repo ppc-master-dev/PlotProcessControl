@@ -33,6 +33,13 @@ class ProcessingManager(QObject):
         self._stage2 = []
         self._wire()
 
+    ## @brief Forward each stage-1 filter's output to ProcessingManager.filterOutput, and connect
+    ## it to every stage-2 processor's process().
+    ## @warning The stage1→stage2 connection is an unconditional broadcast — same smell T082
+    ## removed from Filter→Plot, just one level down. Currently inert because _stage2 is always
+    ## empty. Likely resolution is not a local fix: once T082's planned Wiring/Broker class takes
+    ## over routing generally, stage1/stage2 itself may be superseded rather than patched here —
+    ## see the T082 design sketch in the logbook before adding field-matching to this loop.
     def _wire(self):
         for p in self._stage1:
             if hasattr(p, 'filterOutput'):

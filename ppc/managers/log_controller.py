@@ -12,6 +12,8 @@ from pathlib import Path
 ## @brief Extends logging.Formatter to produce JSON output for the file handler
 class JsonFormatter(logging.Formatter):
 
+    ## @brief Override of logging.Formatter.format() — returns a JSON string instead of
+    ## plain text, for the file handler.
     def format(self, record):
         entry = {
             "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),

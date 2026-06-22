@@ -5,15 +5,17 @@
 ## @brief Abstract base class for all Qt-facing connectors.
 
 ## @defgroup connectors Connectors
-## @brief How Connectors are built: a Connector (ABC) composes one or more Qt-free Atomics
-## and exposes them through one interface.
+## @brief How Connectors are built: Atomic → Pipeline → Connector, one stack per protocol.
 ##
-## Each concrete Connector (MqttConnector, SerialConnector) wraps a transport Atomic
-## (MqttController, SerialController) and shares InfluxParser/InfluxBuilder for wire-format
-## parsing and serialization. The Connector ABC enforces connect()/disconnect()/
-## open_config_dialog() at subclass-definition time via __init_subclass__ (not abc.ABCMeta —
-## see Processor for why). Active Connectors are discovered via Entry Points
-## ("ppc.connectors") and owned by ConnectorManager (see @ref managers).
+## Each protocol's Qt-free stack (e.g. MqttController + InfluxParser + InfluxBuilder, composed
+## by MqttPipeline) lives under `atomic/`. The Connector (MqttConnector, SerialConnector) wraps
+## exactly one Pipeline and adds nothing protocol-specific of its own — it is a pure Qt boundary:
+## Signal handoff from background threads, the config dialog, and QSettings persistence. The
+## Connector ABC enforces connect()/disconnect()/open_config_dialog() via a check inside
+## __init__, not __init_subclass__ — that variant traverses the MRO correctly for Connector,
+## whereas Processor needs __init_subclass__ instead because Shiboken breaks the super() chain
+## on its Qt-facing multiple-inheritance subclasses (see Processor for why). Active Connectors
+## are discovered via Entry Points ("ppc.connectors") and owned by ConnectorManager (see @ref managers).
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QLabel, QMenu
@@ -72,6 +74,7 @@ class Connector(QObject):
     def get_status_widget(self) -> QLabel:
         return self._status_label
 
+    ## @brief Slot on statusChanged — updates the status label's text and color.
     def _update_status(self, name: str, connected: bool):
         if connected:
             self._status_label.setText(f"{name} ●")
