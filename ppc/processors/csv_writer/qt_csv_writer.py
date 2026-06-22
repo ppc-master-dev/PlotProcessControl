@@ -7,7 +7,7 @@
 import logging
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtGui import QDesktopServices, QAction
-from PySide6.QtWidgets import QMenu
+from PySide6.QtWidgets import QMenu, QInputDialog
 from ppc.processors.abc.processor import Processor
 from ppc.processors.atomic.influx_csv_writer import InfluxCsvWriter
 
@@ -17,9 +17,11 @@ from ppc.processors.atomic.influx_csv_writer import InfluxCsvWriter
 ## @ingroup processing
 class QtCsvWriter(QObject, Processor):
 
-    def __init__(self, parent=None):
+    ## @param parent Qt parent object.
+    ## @param fields Forwarded to InfluxCsvWriter — None writes every field, a list narrows it.
+    def __init__(self, parent=None, fields: list[str] | None = None):
         super().__init__(parent)
-        self._writer = InfluxCsvWriter()
+        self._writer = InfluxCsvWriter(fields=fields)
         self._log = logging.getLogger('ppc.csv_writer')
 
     ## @brief Forward one record to InfluxCsvWriter.
@@ -32,11 +34,38 @@ class QtCsvWriter(QObject, Processor):
 
     def get_menu(self) -> QMenu:
         menu = QMenu("CSV Writer")
-        act = QAction("Open Output Folder", menu)
-        act.triggered.connect(
+        act_open = QAction("Open Output Folder", menu)
+        act_open.triggered.connect(
             lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self._writer.data_history))
             )
         )
-        menu.addAction(act)
+        act_fields = QAction("Configure Fields...", menu)
+        act_fields.triggered.connect(self._open_fields_dialog)
+        menu.addAction(act_open)
+        menu.addAction(act_fields)
         return menu
+
+    ## @brief Prompt for a comma-separated field list, each entry either "field" or
+    ## "field=Label"; empty input means "write every field with its raw name".
+    def _open_fields_dialog(self):
+        fields = self._writer.get_fields() or []
+        labels = self._writer.get_labels()
+        current = ", ".join(f"{f}={labels[f]}" if f in labels else f for f in fields)
+        text, ok = QInputDialog.getText(
+            None, "CSV Fields",
+            "Fields (field or field=Label, comma-separated, empty = all):", text=current
+        )
+        if not ok:
+            return
+        new_fields, new_labels = [], {}
+        for entry in (e.strip() for e in text.split(",")):
+            if not entry:
+                continue
+            field, _, label = entry.partition("=")
+            field = field.strip()
+            new_fields.append(field)
+            if label.strip():
+                new_labels[field] = label.strip()
+        self._writer.set_fields(new_fields or None)
+        self._writer.set_labels(new_labels)
