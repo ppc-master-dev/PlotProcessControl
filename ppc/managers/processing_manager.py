@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, QSettings
 from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
+from ppc.contracts import FieldSample
 from PySide6.QtWidgets import QMenu
 
 
@@ -32,9 +33,9 @@ class ProcessingManager(QObject):
         for p in self._processors:
             p.process(data)
 
-    ## @brief Return processors that declare a single output field via get_field().
+    ## @brief Return processors that produce FieldSample output (output_type is FieldSample).
     def get_field_producers(self) -> list:
-        return [p for p in self._processors if hasattr(p, 'get_field')]
+        return [p for p in self._processors if p.output_type is FieldSample]
 
     ## @brief Return field producers keyed by their declared field name.
     ## Used by Wiring to look up a producer by field when resolving the connection table.

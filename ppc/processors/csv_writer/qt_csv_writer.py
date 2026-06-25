@@ -31,7 +31,7 @@ class QtCsvWriter(QObject, Processor):
 
     ## @brief Forward one record to InfluxCsvWriter.
     ## @note Never raises — write failures are logged and the record is dropped.
-    def process(self, data: dict):
+    def process(self, data: ContractDict):
         try:
             self._writer.process(data)
         except Exception as e:

@@ -10,6 +10,7 @@ import datetime
 from pathlib import Path
 
 ## @brief Extends logging.Formatter to produce JSON output for the file handler
+## @ingroup managers
 class JsonFormatter(logging.Formatter):
 
     ## @brief Override of logging.Formatter.format() — returns a JSON string instead of
@@ -24,6 +25,7 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry)
 
 ## @brief Singleton logger. Configures the 'ppc' root logger once; keeps the last two session log files.
+## @ingroup managers
 class LogController:
 
     def __new__(cls):

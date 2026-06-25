@@ -38,17 +38,17 @@ class Connector(QObject):
     dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming message.
     statusChanged = Signal(str, bool)  ##< (connector_name, connected)
 
-    output_type = ContractDict  ##< All connectors produce ContractDict via dataReady.
-    input_type  = None          ##< SetPoint if send() is implemented, else None.
-    capability  = None          ##< "out" or "inout" — set by each subclass.
+    output_type = ContractDict       ##< All connectors produce ContractDict via dataReady.
+    input_type  = None               ##< SetPoint if send() is implemented, else None.
+    capability  = None               ##< "out" or "inout" — set by each subclass.
+    _send_tags: list | None = None   ##< Tags accepted by send(); None = accept all. Override in subclass.
 
     def __init__(self, parent=None, *, name: str = "?"):
         super().__init__(parent)
         for m in ('connect', 'disconnect', 'open_config_dialog'):
             if getattr(type(self), m) is getattr(Connector, m):
                 raise TypeError(f"{type(self).__name__} must implement '{m}'")
-        self._name      = name
-        self._send_tags = None  # None = accept all; set by subclass from config
+        self._name         = name
         self._status_label = QLabel(f"{name} ○")
         self._status_label.setStyleSheet("color: red;")
         self.statusChanged.connect(self._update_status)

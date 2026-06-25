@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 ## @brief Appends one row to a CSV file. Creates the file with a header if it does not exist yet.
+## @ingroup processing
 class CsvWriter:
 
     ## @brief Append one row, using data.keys() as the CSV header on first write.

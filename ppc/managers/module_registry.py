@@ -16,6 +16,7 @@ from ppc.managers.module_setup_dialog import ModuleSetupDialog
 ## @brief Single source of truth for which modules are active.
 ## Opens the setup dialog on first run; provides a runtime "Modules" menu
 ## that persists selection to QSettings. Changes take effect on next startup.
+## @ingroup managers
 class ModuleRegistry(QObject):
 
     def __init__(self, parent=None):

@@ -50,3 +50,9 @@ def test_on_raw_invalid_payload_no_callback(pipeline):
     pl.set_output_callback(received.append)
     pl._on_raw("malformed")
     assert received == []
+
+
+def test_on_raw_failed_parse_does_not_raise(pipeline):
+    pl, _ = pipeline
+    pl.set_output_callback(lambda _: None)
+    pl._on_raw("")   # empty string — parse() returns {}; must log and continue silently

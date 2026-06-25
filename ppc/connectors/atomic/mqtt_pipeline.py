@@ -34,15 +34,19 @@ class MqttPipeline:
     def set_status_callback(self, cb):
         self._ctrl.set_status_callback(cb)
 
+    ## @brief Forward connection settings to MqttController.
     def set_settings(self, **kwargs):
         self._ctrl.set_settings(**kwargs)
 
+    ## @brief Return current connection settings from MqttController.
     def get_settings(self) -> dict:
         return self._ctrl.get_settings()
 
+    ## @brief Open the broker connection and start the paho network loop.
     def start_connection(self):
         self._ctrl.start_connection()
 
+    ## @brief Stop the paho network loop and close the broker connection.
     def stop_connection(self):
         self._ctrl.stop_connection()
 

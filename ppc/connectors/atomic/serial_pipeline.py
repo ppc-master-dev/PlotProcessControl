@@ -32,15 +32,19 @@ class SerialPipeline:
     def set_status_callback(self, cb):
         self._serial.set_status_callback(cb)
 
+    ## @brief Forward port/baudrate settings to SerialController.
     def set_settings(self, **kwargs):
         self._serial.set_settings(**kwargs)
 
+    ## @brief Return current port settings from SerialController.
     def get_settings(self) -> dict:
         return self._serial.get_settings()
 
+    ## @brief Open the serial port and start the read loop thread.
     def start_connection(self):
         self._serial.start_connection()
 
+    ## @brief Stop the read loop thread and close the serial port.
     def stop_connection(self):
         self._serial.stop_connection()
 

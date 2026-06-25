@@ -41,7 +41,6 @@ class QtDataFilter(QObject, Processor):
         self._log = logging.getLogger('ppc.data_filter')
 
     ## @brief Return the field this filter produces via filterOutput.
-    ## @note For the eventual Wiring/Broker (T082): the one declaration a consumer matches against.
     def get_field(self) -> str:
         return self._field
 
@@ -54,8 +53,8 @@ class QtDataFilter(QObject, Processor):
         return menu
 
     ## @brief Validate and forward one data record.
-    ## @param data Parsed dict from InfluxParser — must contain the configured field key and 'time'.
-    def process(self, data: dict):
+    ## @param data ContractDict from ConnectorManager — must contain the configured field key and 'time'.
+    def process(self, data: ContractDict):
 
         if self._field not in data or 'time' not in data:
             self._log.warning("required key missing: %s", data)

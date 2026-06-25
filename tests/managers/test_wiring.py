@@ -97,3 +97,24 @@ def test_resolve_no_connections_when_empty():
     ui.get_input_widgets.return_value = []
 
     Wiring(MagicMock(), processing, ui).resolve()
+
+
+# ── reset() + resolve() — no duplicate connections ───────────────────────────────
+
+def test_reset_then_resolve_connects_exactly_once():
+    producer = _make_producer("t_act")
+    plot     = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_act": producer}
+    ui = _make_ui(
+        subscriptions={"plot_t_act": "t_act"},
+        elements={"plot_t_act": plot},
+    )
+
+    w = Wiring(MagicMock(), processing, ui)
+    w.resolve()
+    w.reset()
+    w.resolve()
+
+    assert producer.filterOutput.connect.call_count == 2   # once per resolve()
+    assert producer.filterOutput.disconnect.call_count == 1  # once on reset()

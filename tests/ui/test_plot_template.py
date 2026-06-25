@@ -63,3 +63,19 @@ def test_replot_stores_value_in_buffer(plot):
     plot.replot("t_act", 1000.0, 90.0)
     assert list(plot._value_buffers["t_act"]) == [90.0]
     assert list(plot._time_buffers["t_act"]) == [1000.0]
+
+
+# ── _inject_nan() ────────────────────────────────────────────────────────────────
+
+def test_inject_nan_appends_nan_to_all_curves(plot):
+    import math
+    plot.replot("t_act", 1000.0, 90.0)
+    plot.replot("t_set", 1001.0, 85.0)
+    plot._inject_nan()
+    assert math.isnan(list(plot._value_buffers["t_act"])[-1])
+    assert math.isnan(list(plot._value_buffers["t_set"])[-1])
+
+
+def test_inject_nan_does_nothing_when_no_curves(plot):
+    plot._inject_nan()   # must not raise on empty curve dict
+    assert plot.get_fields() == []
