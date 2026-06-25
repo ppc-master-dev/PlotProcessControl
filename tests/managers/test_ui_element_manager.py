@@ -26,6 +26,10 @@ def _make_input_mock():
 
 @pytest.fixture
 def manager(qtbot):
+    from PySide6.QtCore import QSettings
+    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")
+
     mock_plot  = _make_plot_mock()
     mock_input = _make_input_mock()
     with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
@@ -35,6 +39,8 @@ def manager(qtbot):
                }):
         mgr = UiElementManager()
         yield mgr, mock_plot, mock_input
+
+    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")
 
 
 # ── get_plot_widgets() ──────────────────────────────────────────────────────────
@@ -83,3 +89,28 @@ def test_collect_menus_includes_elements_with_get_menu(manager):
     mock_plot.get_menu.return_value = mock_menu
     mock_input.get_menu.return_value = None
     assert mock_menu in mgr.collect_menus()
+
+
+# ── update_subscription() — write-back ─────────────────────────────────────────
+
+def test_update_subscription_persists_to_qsettings(manager):
+    from PySide6.QtCore import QSettings
+    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    mgr, _, _ = manager
+
+    mgr.update_subscription("plot_t_act", "t_set")
+
+    s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+    s.beginGroup("ui/subscriptions")
+    assert s.value("plot_t_act") == "t_set"
+    s.endGroup()
+    s.remove("ui/subscriptions")
+
+
+def test_update_subscription_reflected_in_get_subscriptions(manager):
+    from PySide6.QtCore import QSettings
+    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    mgr, _, _ = manager
+    mgr.update_subscription("plot_t_act", "pressure")
+    assert mgr.get_subscriptions()["plot_t_act"] == "pressure"
+    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")

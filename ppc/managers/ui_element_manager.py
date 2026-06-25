@@ -43,6 +43,12 @@ class UiElementManager(QObject):
                 self._subscriptions[key] = cfg.pop('subscribe')
             self._elements[key] = available[key](**cfg)
 
+        s.beginGroup("ui/subscriptions")
+        for key in s.childKeys():
+            if key in self._subscriptions:
+                self._subscriptions[key] = s.value(key)
+        s.endGroup()
+
     ## @brief Return widgets that only consume data (output_type is None).
     def get_plot_widgets(self) -> list:
         return [e for e in self._elements.values() if e.output_type is None]
@@ -60,10 +66,14 @@ class UiElementManager(QObject):
     def get_subscriptions(self) -> dict:
         return self._subscriptions
 
-    ## @brief Update a single entry in the connection table.
+    ## @brief Update a single entry in the connection table and persist it to QSettings.
     ## Call Wiring.reset() + resolve() after this to apply the change.
     def update_subscription(self, key: str, field: str):
         self._subscriptions[key] = field
+        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s.beginGroup("ui/subscriptions")
+        s.setValue(key, field)
+        s.endGroup()
 
     ## @brief Collect QMenu contributions from all active UI elements.
     def collect_menus(self) -> list:
