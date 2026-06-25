@@ -47,7 +47,8 @@ class Connector(QObject):
         for m in ('connect', 'disconnect', 'open_config_dialog'):
             if getattr(type(self), m) is getattr(Connector, m):
                 raise TypeError(f"{type(self).__name__} must implement '{m}'")
-        self._name = name
+        self._name      = name
+        self._send_tags = None  # None = accept all; set by subclass from config
         self._status_label = QLabel(f"{name} ○")
         self._status_label.setStyleSheet("color: red;")
         self.statusChanged.connect(self._update_status)

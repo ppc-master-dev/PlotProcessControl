@@ -12,6 +12,9 @@
 ## Pipes and Filters (POSA Vol. 1), not a sequential A→B→C chain. Active Processors are
 ## discovered via Entry Points ("ppc.processors") and owned by ProcessingManager (see @ref managers).
 
+from ppc.contracts import ContractDict
+
+
 ## @brief Interface contract for all processing modules. Qt-free.
 ## Each processor must implement process(). Processors with output carry
 ## a filterOutput signal and are wired to stage 2 by ProcessingManager.
@@ -38,4 +41,4 @@ class Processor:
 
     ## @brief Process one record. Must be overridden; the base implementation is an unreachable stub.
     ## @param data ContractDict — field names as keys plus a "timestamp" key (float, Unix seconds).
-    def process(self, data: dict) -> None: ...
+    def process(self, data: ContractDict) -> None: ...

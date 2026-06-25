@@ -13,7 +13,7 @@
 CONNECTOR_DEFAULTS = ["mqtt", "serial"]
 
 CONNECTOR_CONFIG = {
-    "mqtt":   {"topic": "diyPressoOne/settings"},
+    "mqtt":   {"topic": "diyPressoOne/settings", "send_tags": ["t_set"]},
     "serial": {},
 }
 

@@ -13,6 +13,8 @@ from ppc.managers.connector_manager import ConnectorManager
 def manager(qtbot):
     mock_mqtt   = MagicMock()
     mock_serial = MagicMock()
+    mock_mqtt._send_tags   = ["t_set"]
+    mock_serial._send_tags = None        # None = accepts all
     with patch('ppc.managers.connector_manager.ModuleLoader.instantiate',
                return_value=[mock_mqtt, mock_serial]):
         mgr = ConnectorManager()
@@ -21,14 +23,19 @@ def manager(qtbot):
 
 # ── send() ─────────────────────────────────────────────────────────────────────
 
-def test_send_calls_all_connectors(manager):
+def test_send_routes_to_declared_connector(manager):
     mgr, mock_mqtt, mock_serial = manager
-    mgr.send("pump", 1.0)
-    mock_mqtt.send.assert_called_once_with("pump", 1.0)
-    mock_serial.send.assert_called_once_with("pump", 1.0)
+    mgr.send("t_set", 93.5)
+    mock_mqtt.send.assert_called_once_with("t_set", 93.5)
 
 
-def test_send_does_not_skip_second_connector(manager):
+def test_send_skips_connector_without_matching_tag(manager):
     mgr, mock_mqtt, mock_serial = manager
-    mgr.send("temp", 93.5)
-    assert mock_serial.send.call_count == 1
+    mgr.send("unknown_tag", 1.0)
+    mock_mqtt.send.assert_not_called()
+
+
+def test_send_reaches_connector_with_none_send_tags(manager):
+    mgr, mock_mqtt, mock_serial = manager
+    mgr.send("anything", 5.0)
+    mock_serial.send.assert_called_once_with("anything", 5.0)

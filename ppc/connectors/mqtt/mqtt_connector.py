@@ -26,10 +26,13 @@ class MqttConnector(Connector):
     _raw_data   = Signal(dict)       # thread handoff: paho-thread → main thread
     _raw_status = Signal(str, bool)  # thread handoff: paho-thread → main thread
 
-    ## @param topic  Publish topic for outgoing messages.
-    ## @param parent Qt parent object.
-    def __init__(self, topic: str = "diyPressoOne/settings", parent=None):
+    ## @param topic     Publish topic for outgoing messages.
+    ## @param send_tags Tags this connector accepts via send(); None means accept all.
+    ## @param parent    Qt parent object.
+    def __init__(self, topic: str = "diyPressoOne/settings",
+                 send_tags: list | None = None, parent=None):
         super().__init__(parent, name="MQTT")
+        self._send_tags = send_tags
         self._pipeline = MqttPipeline(topic)
         self._log      = logging.getLogger('ppc.connector.mqtt')
         self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)

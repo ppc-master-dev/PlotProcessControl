@@ -26,9 +26,11 @@ class SerialConnector(Connector):
     _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
     _raw_status = Signal(str, bool)  # thread handoff: serial-thread → main thread
 
-    ## @param parent Qt parent object.
-    def __init__(self, parent=None):
+    ## @param send_tags Tags this connector accepts via send(); None means accept all.
+    ## @param parent    Qt parent object.
+    def __init__(self, send_tags: list | None = None, parent=None):
         super().__init__(parent, name="Serial")
+        self._send_tags = send_tags
         self._pipeline = SerialPipeline()
         self._log      = logging.getLogger('ppc.connector.serial')
         self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)
