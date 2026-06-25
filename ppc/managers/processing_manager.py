@@ -4,7 +4,7 @@
 ## @file
 ## @brief Manages all processing modules right of the internal dict contract.
 
-from PySide6.QtCore import QObject, Signal, QSettings
+from PySide6.QtCore import QObject, QSettings
 from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
@@ -12,13 +12,11 @@ from PySide6.QtWidgets import QMenu
 
 
 ## @brief Owns and manages all active Processors.
-## Receives raw dicts from ConnectorManager via process(); filters forward conditioned
-## data via filterOutput. Cross-domain wiring (Filter→Plot, Input→Connector) is handled
-## by Wiring, not here.
+## Receives ContractDicts from ConnectorManager via process() and fans out to all
+## active Processors (splitter variant of Pipes and Filters). Cross-domain wiring
+## (Filter→Plot, Input→Connector) is handled by Wiring via get_producers_by_field().
 ## @ingroup managers
 class ProcessingManager(QObject):
-
-    filterOutput = Signal(str, float, float)  ##< Forwarded from each filter: (field, timestamp, value)
 
     ## @brief Instantiate the active processors from QSettings (modules/processors).
     ## @note QSettings returns a plain str instead of a list when only one entry was saved; normalized to a list here.
@@ -29,9 +27,6 @@ class ProcessingManager(QObject):
         if isinstance(active, str):
             active = [active]
         self._processors = ModuleLoader.instantiate('ppc.processors', active, PROCESSOR_CONFIG)
-        for p in self._processors:
-            if hasattr(p, 'filterOutput'):
-                p.filterOutput.connect(self.filterOutput)
 
     def process(self, data: dict):
         for p in self._processors:
