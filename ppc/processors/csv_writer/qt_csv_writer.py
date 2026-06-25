@@ -10,12 +10,17 @@ from PySide6.QtGui import QDesktopServices, QAction
 from PySide6.QtWidgets import QMenu, QInputDialog
 from ppc.processors.abc.processor import Processor
 from ppc.processors.atomic.influx_csv_writer import InfluxCsvWriter
+from ppc.contracts import ContractDict
 
 
 ## @brief Qt-facing wrapper around InfluxCsvWriter.
 ## Owns the Processor instance, provides logging and the get_menu() hook for ModuleManager.
 ## @ingroup processing
 class QtCsvWriter(QObject, Processor):
+
+    input_type  = ContractDict  ##< Consumes parsed LP dicts via process().
+    output_type = None          ##< Sink — no output signal.
+    capability  = "in"
 
     ## @param parent Qt parent object.
     ## @param fields Forwarded to InfluxCsvWriter — None writes every field, a list narrows it.

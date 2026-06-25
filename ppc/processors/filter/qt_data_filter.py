@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QMenu
 from PySide6.QtGui import QAction
 from ppc.processors.atomic.signal_filter import SignalFilter
 from ppc.processors.abc.processor import Processor
+from ppc.contracts import ContractDict, FieldSample
 import logging
 
 ## @brief Qt filter: extracts one numeric field from a parsed data dict, gates it by range,
@@ -17,6 +18,10 @@ import logging
 ## The internal SignalFilter is configured via `window` and `max_delta` constructor parameters.
 ## @ingroup processing
 class QtDataFilter(QObject, Processor):
+
+    input_type  = ContractDict  ##< Consumes parsed LP dicts via process().
+    output_type = FieldSample   ##< Produces (field, timestamp, value) via filterOutput.
+    capability  = "inout"
 
     filterOutput = Signal(str, float, float)  ##< (field: str, timestamp: float, value: float)
 

@@ -8,6 +8,7 @@ from collections import deque
 from PySide6.QtCore import QDateTime, QEvent, QTimer
 from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
+from ppc.contracts import FieldSample
 import pyqtgraph as pg
 
 _COLORS = [
@@ -18,30 +19,31 @@ _COLORS = [
 ]
 
 ## @defgroup ui UI Elements
-## @brief How UI widgets are built — and the one thing missing: there is no UiElementManager.
-##
-## PlotTemplate and InputTemplate are plain Qt widgets instantiated directly by ModuleManager
-## (_build_plot_widgets()/_build_input_widgets(), see @ref managers), unlike Connectors and
-## Processors which go through Entry Points + a dedicated Manager. Field/range configuration is
-## hardcoded at the call site instead of QSettings-driven.
+## @brief How UI widgets are built: PlotTemplate and InputTemplate are discovered via Entry Points
+## ("ppc.ui_elements") and managed by UiElementManager, mirroring the Connector/Processor pattern.
 
 ## @brief Scrolling time-series plot widget. Displays one curve per field over a rolling time window.
+## Curves are allocated lazily on the first replot() call for a given field — the widget is
+## field-agnostic at construction time. Field set grows as data arrives; instance identity
+## (name) is fully decoupled from which fields end up being displayed.
 ## @ingroup ui
 class PlotTemplate(pg.PlotWidget):
-    ## @param fields         List of field names; one curve per field.
+
+    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via replot().
+    output_type = None         ##< Pure display sink — no output signal.
+    capability  = "in"
+
     ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
     ## @param window_minutes Width of the visible time window in minutes.
     ## @param buffer_size    Samples to keep per field. Defaults to window_minutes * 60 (1 Hz assumption).
-    def __init__(self, fields: list[str], name: str = "Plotmenu",
+    def __init__(self, name: str = "Plotmenu",
                  window_minutes: int = 10, buffer_size: int = None):
         super().__init__()
-        self._fields     = fields
         self._plot_name  = name
         self._window_sec = window_minutes * 60
-        if buffer_size is None:
-            buffer_size = self._window_sec  # assumes at most 1 sample/sec
+        self._buffer_size = buffer_size if buffer_size is not None else self._window_sec
 
-        self._y_label    = ' / '.join(fields)
+        self._y_label    = ""
         self._auto_range = True
         self._y_min      = 0.0
         self._y_max      = 100.0
@@ -53,7 +55,6 @@ class PlotTemplate(pg.PlotWidget):
         self._dateAxis = pg.DateAxisItem()
         self._dateAxis.setLabel(self.tr('Time'))
         self.setAxisItems({'bottom': self._dateAxis})
-        self.setLabel('left', self._y_label)
         self.enableAutoRange('y')
         self.disableAutoRange('x')
 
@@ -65,16 +66,6 @@ class PlotTemplate(pg.PlotWidget):
         self._time_buffers: dict[str, deque] = {}
         self._value_buffers: dict[str, deque] = {}
         self._curves: dict[str, pg.PlotDataItem] = {}
-
-        for i, field in enumerate(fields):
-            self._time_buffers[field]  = deque(maxlen=buffer_size)
-            self._value_buffers[field] = deque(maxlen=buffer_size)
-            self._curves[field] = self.plot(
-                [],
-                [],
-                pen=pg.mkPen(color=_COLORS[i % len(_COLORS)], width=2),
-                name=field,
-            )
 
         ## @note OT-security relevant: surfaces silent data loss (e.g. a stalled connector that
         ## never fires statusChanged) as a visible gap instead of a flatline that looks like valid data.
@@ -89,12 +80,13 @@ class PlotTemplate(pg.PlotWidget):
             self._dateAxis.setLabel(self.tr('Time'))
         super().changeEvent(event)
 
-    ## @brief Append a data point and advance the rolling time window.
-    ## @param field     Must match one of the fields passed to __init__ — ModuleManager only
-    ## connects Filters whose get_field() is in get_fields(), so a mismatch here can't happen (T082).
+    ## @brief Append a data point, allocating a new curve on first encounter of a field.
+    ## @param field     Field name — curve is created lazily if not yet seen.
     ## @param timestamp Unix timestamp in seconds.
     ## @param value     Numeric value to plot.
     def replot(self, field: str, timestamp: float, value: float):
+        if field not in self._curves:
+            self._allocate_curve(field)
         self._watchdog.start()
         self._time_buffers[field].append(timestamp)
         self._value_buffers[field].append(value)
@@ -104,11 +96,18 @@ class PlotTemplate(pg.PlotWidget):
         )
         self.setXRange(timestamp - self._window_sec, timestamp, padding=0)
 
-    ## @brief Return the fields this widget displays (one curve per field).
-    ## @note For the eventual Wiring/Broker (T082): the declaration a Broker matches against
-    ## the producing Filter's get_field().
+    ## @brief Return the fields currently displayed (grows as new fields arrive via replot()).
     def get_fields(self) -> list[str]:
-        return self._fields
+        return list(self._curves.keys())
+
+    def _allocate_curve(self, field: str):
+        color = _COLORS[len(self._curves) % len(_COLORS)]
+        self._time_buffers[field]  = deque(maxlen=self._buffer_size)
+        self._value_buffers[field] = deque(maxlen=self._buffer_size)
+        self._curves[field] = self.plot([], [], pen=pg.mkPen(color=color, width=2), name=field)
+        if not self._y_label:
+            self._y_label = field
+            self.setLabel('left', self._y_label)
 
     def get_menu(self) -> QMenu:
         return self._menu

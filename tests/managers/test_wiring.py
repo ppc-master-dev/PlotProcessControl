@@ -1,0 +1,99 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Unit tests for Wiring mediator.
+
+from unittest.mock import MagicMock
+from ppc.managers.wiring import Wiring
+
+
+def _make_producer(field: str):
+    p = MagicMock()
+    p.get_field.return_value = field
+    return p
+
+
+def _make_ui(subscriptions: dict, elements: dict, input_widgets: list = None):
+    ui = MagicMock()
+    ui.get_subscriptions.return_value = subscriptions
+    ui.get_elements.return_value = elements
+    ui.get_plot_widgets.return_value = list(elements.values())
+    ui.get_input_widgets.return_value = input_widgets or []
+    return ui
+
+
+# ── selective filter→plot connection ────────────────────────────────────────────
+
+def test_resolve_connects_subscribed_producer_to_element():
+    producer = _make_producer("t_act")
+    plot     = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_act": producer}
+    ui = _make_ui(
+        subscriptions={"plot_t_act": "t_act"},
+        elements={"plot_t_act": plot},
+    )
+
+    Wiring(MagicMock(), processing, ui).resolve()
+
+    producer.filterOutput.connect.assert_called_once_with(plot.replot)
+
+
+def test_resolve_does_not_connect_unsubscribed_producer():
+    p_act = _make_producer("t_act")
+    p_set = _make_producer("t_set")
+    plot  = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_act": p_act, "t_set": p_set}
+    ui = _make_ui(
+        subscriptions={"plot_t_act": "t_act"},
+        elements={"plot_t_act": plot},
+    )
+
+    Wiring(MagicMock(), processing, ui).resolve()
+
+    p_act.filterOutput.connect.assert_called_once_with(plot.replot)
+    p_set.filterOutput.connect.assert_not_called()
+
+
+def test_resolve_skips_missing_producer():
+    plot = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {}  # no producers
+    ui = _make_ui(
+        subscriptions={"plot_t_act": "t_act"},
+        elements={"plot_t_act": plot},
+    )
+
+    Wiring(MagicMock(), processing, ui).resolve()
+
+    plot.replot.connect.assert_not_called()
+
+
+# ── input→connector connection ───────────────────────────────────────────────────
+
+def test_resolve_connects_input_to_connector_send():
+    inp        = MagicMock()
+    connectors = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {}
+    ui = MagicMock()
+    ui.get_subscriptions.return_value = {}
+    ui.get_elements.return_value = {}
+    ui.get_input_widgets.return_value = [inp]
+
+    Wiring(connectors, processing, ui).resolve()
+
+    inp.valueOutput.connect.assert_called_once_with(connectors.send)
+
+
+def test_resolve_no_connections_when_empty():
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {}
+    ui = MagicMock()
+    ui.get_subscriptions.return_value = {}
+    ui.get_elements.return_value = {}
+    ui.get_input_widgets.return_value = []
+
+    Wiring(MagicMock(), processing, ui).resolve()

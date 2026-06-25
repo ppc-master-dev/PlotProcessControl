@@ -5,15 +5,18 @@
 ## @brief Labeled numeric input widget with configurable bounds and live setpoint display.
 
 from PySide6.QtCore import Qt, QEvent, Signal
-from PySide6.QtGui import QDoubleValidator
+from PySide6.QtGui import QDoubleValidator, QAction
 from PySide6.QtWidgets import (
     QWidget,
     QLabel,
     QLineEdit,
     QHBoxLayout,
     QVBoxLayout,
-    QSizePolicy
+    QSizePolicy,
+    QMenu,
+    QInputDialog,
 )
+from ppc.contracts import FieldSample, SetPoint
 
 import logging
 
@@ -22,16 +25,26 @@ import logging
 ## @ingroup ui
 class InputTemplate(QWidget):
 
-    valueOutput = Signal(str, float)  ##< (tag: str, value: float)
+    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via onFieldReceived() for display.
+    output_type = SetPoint     ##< Produces (tag, value) via valueOutput.
+    capability  = "inout"
 
-    def __init__(self):
+    valueOutput = Signal(str, float)  ##< (tag: str, value: float)
+    tagChanged  = Signal(str)         ##< Emitted when the field tag is changed via the config menu.
+
+    ## @param name    Display label shown above the input field.
+    ## @param tag     Field name used to match incoming data and label outgoing signals.
+    ## @param min_val Lower bound for the validator.
+    ## @param max_val Upper bound for the validator.
+    def __init__(self, name: str = 'No Name', tag: str = None,
+                 min_val: float = float('-inf'), max_val: float = float('inf')):
         super().__init__()
 
-        self._name = 'No Name'
-        self._min = float('-inf')
-        self._max = float('inf')
+        self._name = name
+        self._min = min_val
+        self._max = max_val
         self._now_value = None
-        self._tag = None
+        self._tag = tag
         self._log = logging.getLogger('ppc.input')
 
         # Gui-elements
@@ -119,6 +132,41 @@ class InputTemplate(QWidget):
             self._setpointLabel.setText(self.tr("Setpoint: No Value"))
         else:
             self._setpointLabel.setText(self.tr("Setpoint") + f": {self._now_value:.2f}")
+
+    ## @brief Return a sysadmin QMenu for runtime reconfiguration of this widget.
+    ## "Set Field" changes the tag (outgoing) and emits tagChanged for Wiring re-resolve.
+    def get_menu(self) -> QMenu:
+        menu = QMenu(self._name)
+        act_field = QAction("Set Field...", menu)
+        act_name  = QAction("Set Name...",  menu)
+        act_range = QAction("Set Range...", menu)
+        act_field.triggered.connect(self._open_field_dialog)
+        act_name.triggered.connect(self._open_name_dialog)
+        act_range.triggered.connect(self._open_range_dialog)
+        menu.addAction(act_field)
+        menu.addAction(act_name)
+        menu.addSeparator()
+        menu.addAction(act_range)
+        return menu
+
+    def _open_field_dialog(self):
+        text, ok = QInputDialog.getText(self, "Set Field", "Field tag:", text=self._tag or "")
+        if ok and text and text != self._tag:
+            self._tag = text
+            self.tagChanged.emit(self._tag)
+
+    def _open_name_dialog(self):
+        text, ok = QInputDialog.getText(self, "Set Name", "Display name:", text=self._name)
+        if ok and text:
+            self.setName(text)
+
+    def _open_range_dialog(self):
+        min_val, ok = QInputDialog.getDouble(self, "Set Range", "Min:", self._min, -1e6, 1e6, 2)
+        if not ok:
+            return
+        max_val, ok = QInputDialog.getDouble(self, "Set Range", "Max:", self._max, -1e6, 1e6, 2)
+        if ok:
+            self.setBoundaries(min_val, max_val)
 
     ## @brief Slot: validate and emit the entered value on Return press.
     ## Silently drops input that fails validation or matches the current setpoint.

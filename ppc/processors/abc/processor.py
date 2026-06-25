@@ -17,8 +17,18 @@
 ## @brief Interface contract for all processing modules. Qt-free.
 ## Each processor must implement process(). Processors with output carry
 ## a filterOutput signal and are wired to stage 2 by ProcessingManager.
+## Subclasses declare their data contract via class attributes (see @ref contracts):
+## @code
+##   input_type  = ContractDict   # consumed by process()
+##   output_type = FieldSample    # produced via filterOutput (None for sinks)
+##   capability  = "in"           # "in" for sinks, "inout" for filters
+## @endcode
 ## @ingroup processing
 class Processor:
+
+    input_type  = None  ##< ContractDict for all current processors.
+    output_type = None  ##< FieldSample for filters, None for sinks.
+    capability  = None  ##< "in" or "inout" — set by each subclass.
 
     ## @note Enforces the interface contract at subclass-definition time, not at instantiation.
     ## Used instead of abc.ABCMeta because that metaclass conflicts with PySide6's QObject metaclass

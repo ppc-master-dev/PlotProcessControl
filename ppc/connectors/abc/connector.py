@@ -20,16 +20,27 @@
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QLabel, QMenu
 from PySide6.QtGui import QAction
+from ppc.contracts import ContractDict, SetPoint
 
 
 ## @brief Interface contract for all connectors.
 ## Each connector must implement connect(), disconnect() and open_config_dialog().
 ## get_menu() and get_status_widget() are optional hooks for dynamic UI contribution.
+## Subclasses declare their data contract via class attributes (see @ref contracts):
+## @code
+##   output_type = ContractDict   # produced via dataReady
+##   input_type  = SetPoint       # consumed via send()
+##   capability  = "inout"
+## @endcode
 ## @ingroup connectors
 class Connector(QObject):
 
     dataReady     = Signal(dict)       ##< Emitted with parsed field dict on every valid incoming message.
     statusChanged = Signal(str, bool)  ##< (connector_name, connected)
+
+    output_type = ContractDict  ##< All connectors produce ContractDict via dataReady.
+    input_type  = None          ##< SetPoint if send() is implemented, else None.
+    capability  = None          ##< "out" or "inout" — set by each subclass.
 
     def __init__(self, parent=None, *, name: str = "?"):
         super().__init__(parent)

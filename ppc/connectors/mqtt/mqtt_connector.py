@@ -9,6 +9,7 @@ from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.connectors.abc.connector import Connector
 from ppc.connectors.atomic.mqtt_pipeline import MqttPipeline
 from ppc.connectors.mqtt.mqtt_config_dialog import MqttConfigDialog
+from ppc.contracts import ContractDict, SetPoint
 import logging
 
 
@@ -17,6 +18,10 @@ import logging
 ## to the pipeline for serialization and publish.
 ## @ingroup connectors
 class MqttConnector(Connector):
+
+    output_type = ContractDict  ##< Produces parsed LP dicts via dataReady.
+    input_type  = SetPoint      ##< Accepts (tag, value) setpoints via send().
+    capability  = "inout"
 
     _raw_data   = Signal(dict)       # thread handoff: paho-thread → main thread
     _raw_status = Signal(str, bool)  # thread handoff: paho-thread → main thread

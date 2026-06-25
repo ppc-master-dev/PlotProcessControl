@@ -49,9 +49,14 @@ files = [
     "ppc/managers/module_registry.py",
     "ppc/managers/log_controller.py",
     "ppc/managers/module_setup_dialog.py",
+    "ppc/managers/ui_element_manager.py",
     "ppc/ui/widgets/input.py",
     "ppc/ui/widgets/plot.py",
 ]
+
+[project.entry-points."ppc.ui_elements"]
+plot_t_act  = "ppc.ui.widgets.plot:PlotTemplate"
+input_t_set = "ppc.ui.widgets.input:InputTemplate"
 
 [project.entry-points."ppc.connectors"]
 mqtt   = "ppc.connectors.mqtt.mqtt_connector:MqttConnector"

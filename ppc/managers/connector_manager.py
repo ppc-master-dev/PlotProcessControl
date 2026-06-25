@@ -7,10 +7,8 @@
 from PySide6.QtCore import QObject, Signal, QSettings
 from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.managers.module_loader import ModuleLoader
+from ppc.config import CONNECTOR_DEFAULTS, CONNECTOR_CONFIG
 from PySide6.QtWidgets import QMenu
-
-_CONNECTOR_DEFAULTS = ["mqtt", "serial"]
-_CONNECTOR_CONFIG   = {"mqtt": {"topic": "diyPressoOne/settings"}}
 
 
 ## @brief Owns and manages all active Connectors.
@@ -27,11 +25,11 @@ class ConnectorManager(QObject):
         super().__init__(parent)
 
         s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
-        active = s.value("modules/connectors", _CONNECTOR_DEFAULTS)
+        active = s.value("modules/connectors", CONNECTOR_DEFAULTS)
         if isinstance(active, str):
             active = [active]
 
-        self._connectors = ModuleLoader.instantiate('ppc.connectors', active, _CONNECTOR_CONFIG)
+        self._connectors = ModuleLoader.instantiate('ppc.connectors', active, CONNECTOR_CONFIG)
 
         for c in self._connectors:
             c.dataReady.connect(self.dataReady)

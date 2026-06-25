@@ -9,6 +9,7 @@ from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
 from ppc.connectors.abc.connector import Connector
 from ppc.connectors.atomic.serial_pipeline import SerialPipeline
 from ppc.connectors.serial.serial_config_dialog import SerialConfigDialog
+from ppc.contracts import ContractDict, SetPoint
 import logging
 
 
@@ -17,6 +18,10 @@ import logging
 ## Outgoing values are forwarded to the pipeline for serialization.
 ## @ingroup connectors
 class SerialConnector(Connector):
+
+    output_type = ContractDict  ##< Produces parsed LP dicts via dataReady.
+    input_type  = SetPoint      ##< Accepts (tag, value) setpoints via send().
+    capability  = "inout"
 
     _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
     _raw_status = Signal(str, bool)  # thread handoff: serial-thread → main thread
