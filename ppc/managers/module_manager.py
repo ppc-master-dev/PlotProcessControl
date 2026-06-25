@@ -23,7 +23,7 @@
 ## a Factory that can swap modules live — ModuleManager.unload() is the teardown hook reserved
 ## for that, currently unused.
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QMenu
 
 from ppc.managers.connector_manager import ConnectorManager
@@ -38,8 +38,6 @@ from ppc.managers.wiring import Wiring
 ## @ingroup managers
 class ModuleManager(QObject):
 
-    connectionStatus = Signal(str, bool)          ##< Forwarded from ConnectorManager.
-    filterOutput     = Signal(str, float, float)  ##< Forwarded from ProcessingManager.
 
     ## @brief Wire connectors, processing and widgets together; load persisted connector settings last.
     ## @note Call order matters: _wire() must run before load_settings(), since load_settings() may
@@ -57,8 +55,6 @@ class ModuleManager(QObject):
 
     def _wire(self):
         self._connectors.dataReady.connect(self._processing.process)
-        self._connectors.connectionStatus.connect(self.connectionStatus)
-        self._processing.filterOutput.connect(self.filterOutput)
         for key, w in self._ui.get_elements().items():
             if hasattr(w, 'tagChanged'):
                 w.tagChanged.connect(lambda field, k=key: self._on_tag_changed(k, field))

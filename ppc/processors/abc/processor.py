@@ -5,14 +5,12 @@
 ## @brief Abstract base class for all processing modules.
 
 ## @defgroup processing Processing
-## @brief How Processors are built: a Processor (ABC) composes one Qt-free Atomic and runs in
-## ProcessingManager's two-stage pipeline.
-##
-## Stage 1 receives the raw dict from a Connector (QtDataFilter validates/conditions one field
-## via SignalFilter; QtCsvWriter writes every record unconditionally via InfluxCsvWriter).
-## Processors that expose filterOutput are additionally wired to stage 2 (currently empty —
-## Plot lives in MainWindow, not in a stage-2 Processor). Active Processors are discovered via
-## Entry Points ("ppc.processors") and owned by ProcessingManager (see @ref managers).
+## @brief How Processors are built: a Processor (ABC) composes one Qt-free Atomic and runs
+## as a parallel fan-out: ProcessingManager.process() pushes each ContractDict to every
+## active Processor in sequence (QtDataFilter conditions one field via SignalFilter;
+## QtCsvWriter writes every record via InfluxCsvWriter). This is a splitter variant of
+## Pipes and Filters (POSA Vol. 1), not a sequential A→B→C chain. Active Processors are
+## discovered via Entry Points ("ppc.processors") and owned by ProcessingManager (see @ref managers).
 
 ## @brief Interface contract for all processing modules. Qt-free.
 ## Each processor must implement process(). Processors with output carry
@@ -39,5 +37,5 @@ class Processor:
             raise TypeError(f"{cls.__name__} must implement: process")
 
     ## @brief Process one record. Must be overridden; the base implementation is an unreachable stub.
-    ## @param data Dict with field names as keys, conforming to the internal {fields + timestamp} contract.
-    def process(self, data) -> None: ...
+    ## @param data ContractDict — field names as keys plus a "timestamp" key (float, Unix seconds).
+    def process(self, data: dict) -> None: ...
