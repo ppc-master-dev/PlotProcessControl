@@ -50,6 +50,10 @@ files = [
     "ppc/managers/log_controller.py",
     "ppc/managers/module_setup_dialog.py",
     "ppc/managers/ui_element_manager.py",
+    "ppc/managers/wiring.py",
+    "ppc/managers/settings.py",
+    "ppc/config.py",
+    "ppc/contracts.py",
     "ppc/ui/widgets/input.py",
     "ppc/ui/widgets/plot.py",
 ]
