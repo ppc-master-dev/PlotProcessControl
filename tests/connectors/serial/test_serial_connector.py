@@ -34,3 +34,61 @@ def test_pipeline_output_callback_emits_raw_data(qtbot, connector):
     with qtbot.waitSignal(conn._raw_data, timeout=1000) as sig:
         output_cb({"temp": 91.5})
     assert sig.args[0]["temp"] == pytest.approx(91.5)
+
+
+# ── load_settings() / save_settings() ───────────────────────────────────────────
+
+def _qsettings():
+    from PySide6.QtCore import QSettings
+    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    return QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+
+
+def test_load_settings_applies_persisted_values(connector):
+    conn, mock_pipeline = connector
+    s = _qsettings()
+    s.remove("serial")
+    s.beginGroup("serial")
+    s.setValue("port", "/dev/ttyUSB1")
+    s.setValue("baudrate", 57600)
+    s.endGroup()
+
+    conn.load_settings(s)
+
+    mock_pipeline.set_settings.assert_called_once_with(port="/dev/ttyUSB1", baudrate=57600)
+    s.remove("serial")
+
+
+def test_load_settings_applies_defaults_when_empty(connector):
+    conn, mock_pipeline = connector
+    s = _qsettings()
+    s.remove("serial")
+
+    conn.load_settings(s)
+
+    mock_pipeline.set_settings.assert_called_once_with(port="/dev/ttyACM0", baudrate=115200)
+
+
+def test_save_settings_writes_current_values(connector):
+    conn, mock_pipeline = connector
+    mock_pipeline.get_settings.return_value = {"port": "/dev/ttyUSB1", "baudrate": 57600}
+    s = _qsettings()
+    s.remove("serial")
+
+    conn.save_settings(s)
+
+    s.beginGroup("serial")
+    assert s.value("port") == "/dev/ttyUSB1"
+    assert int(s.value("baudrate")) == 57600
+    s.endGroup()
+    s.remove("serial")
+
+
+def test_should_auto_connect_is_always_false(connector):
+    conn, _ = connector
+    s = _qsettings()
+    s.remove("serial")
+    s.setValue("serial/port", "/dev/ttyUSB1")
+
+    assert conn.should_auto_connect(s) is False
+    s.remove("serial")

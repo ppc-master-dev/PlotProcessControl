@@ -35,35 +35,16 @@ class ConnectorManager(QObject):
             c.dataReady.connect(self.dataReady)
             c.statusChanged.connect(self.connectionStatus)
 
-    ## @brief Push QSettings values into each connector, dispatched by connector name.
-    ## @note Side effect: auto-connects MQTT if "mqtt/broker" exists in QSettings, i.e. calling
+    ## @brief Load each connector's own persisted settings and auto-connect where declared.
+    ## @note Side effect: a connector may open a connection from should_auto_connect(), i.e. calling
     ## load_settings() can implicitly open a network connection.
     def load_settings(self):
         s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
 
         for c in self._connectors:
-            if c._name == "MQTT":
-                s.beginGroup("mqtt")
-                c.set_settings(
-                    broker=s.value("broker", "127.0.0.1"),
-                    port=int(s.value("port", 1883)),
-                    topic=s.value("topic", "diyPressoOne"),
-                    keep_alive_time=int(s.value("keep_alive", 60)),
-                )
-                s.endGroup()
-
-            elif c._name == "Serial":
-                s.beginGroup("serial")
-                c.set_settings(
-                    port=s.value("port", "/dev/ttyACM0"),
-                    baudrate=int(s.value("baudrate", 115200)),
-                )
-                s.endGroup()
-
-        if s.contains("mqtt/broker"):
-            mqtt = next((c for c in self._connectors if c._name == "MQTT"), None)
-            if mqtt:
-                mqtt.connect()
+            c.load_settings(s)
+            if c.should_auto_connect(s):
+                c.connect()
 
     def connect(self):
         for c in self._connectors:

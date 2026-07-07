@@ -39,3 +39,27 @@ def test_send_reaches_connector_with_none_send_tags(manager):
     mgr, mock_mqtt, mock_serial = manager
     mgr.send("anything", 5.0)
     mock_serial.send.assert_called_once_with("anything", 5.0)
+
+
+# ── load_settings() ──────────────────────────────────────────────────────────────
+
+def test_load_settings_delegates_to_each_connector(manager):
+    mgr, mock_mqtt, mock_serial = manager
+    mock_mqtt.should_auto_connect.return_value = False
+    mock_serial.should_auto_connect.return_value = False
+
+    mgr.load_settings()
+
+    mock_mqtt.load_settings.assert_called_once()
+    mock_serial.load_settings.assert_called_once()
+
+
+def test_load_settings_auto_connects_only_when_declared(manager):
+    mgr, mock_mqtt, mock_serial = manager
+    mock_mqtt.should_auto_connect.return_value = True
+    mock_serial.should_auto_connect.return_value = False
+
+    mgr.load_settings()
+
+    mock_mqtt.connect.assert_called_once()
+    mock_serial.connect.assert_not_called()

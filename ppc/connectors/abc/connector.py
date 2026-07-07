@@ -17,7 +17,7 @@
 ## on its Qt-facing multiple-inheritance subclasses (see Processor for why). Active Connectors
 ## are discovered via Entry Points ("ppc.connectors") and owned by ConnectorManager (see @ref managers).
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Signal, QSettings
 from PySide6.QtWidgets import QLabel, QMenu
 from PySide6.QtGui import QAction
 from ppc.contracts import ContractDict, SetPoint
@@ -85,6 +85,26 @@ class Connector(QObject):
     ## @brief Return the QLabel that reflects connection status.
     def get_status_widget(self) -> QLabel:
         return self._status_label
+
+    ## @brief Group name this connector owns within QSettings. Defaults to the connector name,
+    ## lowercased (e.g. "MQTT" → "mqtt"). Override if a different group name is required.
+    @property
+    def settings_group(self) -> str:
+        return self._name.lower()
+
+    ## @brief Read this connector's settings from its own QSettings group and apply them.
+    ## No-op by default; override in subclasses that persist settings.
+    def load_settings(self, s: QSettings) -> None: ...
+
+    ## @brief Write this connector's current settings to its own QSettings group.
+    ## No-op by default; override in subclasses that persist settings.
+    def save_settings(self, s: QSettings) -> None: ...
+
+    ## @brief Whether ConnectorManager should call connect() right after load_settings().
+    ## False by default; override for connectors where a persisted configuration implies
+    ## the user wants to connect automatically on startup.
+    def should_auto_connect(self, s: QSettings) -> bool:
+        return False
 
     ## @brief Slot on statusChanged — updates the status label's text and color.
     def _update_status(self, name: str, connected: bool):

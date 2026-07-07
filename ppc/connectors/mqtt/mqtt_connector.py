@@ -71,12 +71,31 @@ class MqttConnector(Connector):
         if dialog.exec():
             new_settings = dialog.get_settings()
             self.set_settings(**new_settings)
-            s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
-            s.beginGroup("mqtt")
-            s.setValue("broker",     new_settings["broker"])
-            s.setValue("port",       new_settings["port"])
-            s.setValue("topic",      new_settings["topic"])
-            s.setValue("keep_alive", new_settings["keep_alive_time"])
-            s.endGroup()
+            self.save_settings(QSettings(QSETTINGS_ORG, QSETTINGS_APP))
             return True
         return False
+
+    ## @brief Read broker/port/topic/keep_alive from this connector's QSettings group and apply them.
+    def load_settings(self, s: QSettings) -> None:
+        s.beginGroup(self.settings_group)
+        self.set_settings(
+            broker=s.value("broker", "127.0.0.1"),
+            port=int(s.value("port", 1883)),
+            topic=s.value("topic", "diyPressoOne"),
+            keep_alive_time=int(s.value("keep_alive", 60)),
+        )
+        s.endGroup()
+
+    ## @brief Write current broker/port/topic/keep_alive to this connector's QSettings group.
+    def save_settings(self, s: QSettings) -> None:
+        settings = self.get_settings()
+        s.beginGroup(self.settings_group)
+        s.setValue("broker",     settings["broker"])
+        s.setValue("port",       settings["port"])
+        s.setValue("topic",      settings["topic"])
+        s.setValue("keep_alive", settings["keep_alive_time"])
+        s.endGroup()
+
+    ## @brief Auto-connect on startup if a broker was already persisted.
+    def should_auto_connect(self, s: QSettings) -> bool:
+        return s.contains(f"{self.settings_group}/broker")

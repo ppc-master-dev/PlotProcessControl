@@ -71,10 +71,23 @@ class SerialConnector(Connector):
         if dialog.exec():
             new_settings = dialog.get_settings()
             self.set_settings(**new_settings)
-            s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
-            s.beginGroup("serial")
-            s.setValue("port",     new_settings["port"])
-            s.setValue("baudrate", new_settings["baudrate"])
-            s.endGroup()
+            self.save_settings(QSettings(QSETTINGS_ORG, QSETTINGS_APP))
             return True
         return False
+
+    ## @brief Read port/baudrate from this connector's QSettings group and apply them.
+    def load_settings(self, s: QSettings) -> None:
+        s.beginGroup(self.settings_group)
+        self.set_settings(
+            port=s.value("port", "/dev/ttyACM0"),
+            baudrate=int(s.value("baudrate", 115200)),
+        )
+        s.endGroup()
+
+    ## @brief Write current port/baudrate to this connector's QSettings group.
+    def save_settings(self, s: QSettings) -> None:
+        settings = self.get_settings()
+        s.beginGroup(self.settings_group)
+        s.setValue("port",     settings["port"])
+        s.setValue("baudrate", settings["baudrate"])
+        s.endGroup()
