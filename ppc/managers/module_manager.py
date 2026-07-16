@@ -60,7 +60,7 @@ class ModuleManager(QObject):
                 w.tagChanged.connect(lambda field, k=key: self._on_tag_changed(k, field))
         self._wiring.resolve()
 
-    ## @brief Re-wire after a subscription change triggered by an InputTemplate config menu.
+    ## @brief Re-wire after a subscription change triggered by a QtInputTemplate config menu.
     def _on_tag_changed(self, ui_key: str, new_field: str):
         self._ui.update_subscription(ui_key, new_field)
         self._wiring.reset()
@@ -111,6 +111,7 @@ class ModuleManager(QObject):
     ## @note Currently unused — module selection (ModuleRegistry) requires an app restart to
     ## take effect, so nothing ever unloads at runtime yet. Kept intentionally: once
     ## ModuleRegistry's static restart-required model is replaced by a Factory-driven one
-    ## (see @ref managers — MenuFactory direction), live unload becomes real and needs this hook.
+    ## (a "MenuFactory" — instantiates/tears down modules live and places their menus by role,
+    ## e.g. Connection vs. Processing vs. Modules), live unload becomes real and needs this hook.
     def unload(self):
         pass

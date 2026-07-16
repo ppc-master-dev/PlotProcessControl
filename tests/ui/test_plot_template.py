@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief Unit tests for PlotTemplate.
+## @brief Unit tests for QtPlotTemplate.
 
 import pytest
-from ppc.ui.widgets.plot import PlotTemplate
+from ppc.ui.widgets.plot import QtPlotTemplate
 
 
 @pytest.fixture
 def plot(qtbot):
-    w = PlotTemplate(name="TestPlot")
+    w = QtPlotTemplate(name="TestPlot")
     qtbot.addWidget(w)
     return w
 

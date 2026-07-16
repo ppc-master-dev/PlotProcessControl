@@ -26,9 +26,8 @@ def _make_input_mock():
 
 @pytest.fixture
 def manager(qtbot):
-    from PySide6.QtCore import QSettings
-    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
-    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")
+    from ppc.platform.app_identity import app_settings
+    app_settings().remove("ui/subscriptions")
 
     mock_plot  = _make_plot_mock()
     mock_input = _make_input_mock()
@@ -40,7 +39,7 @@ def manager(qtbot):
         mgr = UiElementManager()
         yield mgr, mock_plot, mock_input
 
-    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")
+    app_settings().remove("ui/subscriptions")
 
 
 # ── get_plot_widgets() ──────────────────────────────────────────────────────────
@@ -94,13 +93,12 @@ def test_collect_menus_includes_elements_with_get_menu(manager):
 # ── update_subscription() — write-back ─────────────────────────────────────────
 
 def test_update_subscription_persists_to_qsettings(manager):
-    from PySide6.QtCore import QSettings
-    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    from ppc.platform.app_identity import app_settings
     mgr, _, _ = manager
 
     mgr.update_subscription("plot_t_act", "t_set")
 
-    s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+    s = app_settings()
     s.beginGroup("ui/subscriptions")
     assert s.value("plot_t_act") == "t_set"
     s.endGroup()
@@ -108,22 +106,20 @@ def test_update_subscription_persists_to_qsettings(manager):
 
 
 def test_update_subscription_reflected_in_get_subscriptions(manager):
-    from PySide6.QtCore import QSettings
-    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    from ppc.platform.app_identity import app_settings
     mgr, _, _ = manager
     mgr.update_subscription("plot_t_act", "pressure")
     assert mgr.get_subscriptions()["plot_t_act"] == "pressure"
-    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")
+    app_settings().remove("ui/subscriptions")
 
 
 # ── QSettings read-back on init ─────────────────────────────────────────────────
 
 def test_init_loads_persisted_subscription_over_config_default(qtbot):
-    from PySide6.QtCore import QSettings
-    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+    from ppc.platform.app_identity import app_settings
     from ppc.contracts import SetPoint
 
-    s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+    s = app_settings()
     s.beginGroup("ui/subscriptions")
     s.setValue("plot_t_act", "t_set")   # override the config.py default ("t_act")
     s.endGroup()
@@ -139,4 +135,4 @@ def test_init_loads_persisted_subscription_over_config_default(qtbot):
         mgr = UiElementManager()
 
     assert mgr.get_subscriptions()["plot_t_act"] == "t_set"
-    QSettings(QSETTINGS_ORG, QSETTINGS_APP).remove("ui/subscriptions")
+    app_settings().remove("ui/subscriptions")

@@ -57,19 +57,19 @@ def test_qt_csv_writer_contract():
 # --- UI widgets ---
 
 def test_plot_template_contract():
-    from ppc.ui.widgets.plot import PlotTemplate
-    assert PlotTemplate.input_type  is FieldSample
-    assert PlotTemplate.output_type is None
-    assert PlotTemplate.capability  in VALID_CAPABILITIES
-    assert PlotTemplate.capability  == "in"
+    from ppc.ui.widgets.plot import QtPlotTemplate
+    assert QtPlotTemplate.input_type  is FieldSample
+    assert QtPlotTemplate.output_type is None
+    assert QtPlotTemplate.capability  in VALID_CAPABILITIES
+    assert QtPlotTemplate.capability  == "in"
 
 
 def test_input_template_contract():
-    from ppc.ui.widgets.input import InputTemplate
-    assert InputTemplate.input_type  is FieldSample
-    assert InputTemplate.output_type is SetPoint
-    assert InputTemplate.capability  in VALID_CAPABILITIES
-    assert InputTemplate.capability  == "inout"
+    from ppc.ui.widgets.input import QtInputTemplate
+    assert QtInputTemplate.input_type  is FieldSample
+    assert QtInputTemplate.output_type is SetPoint
+    assert QtInputTemplate.capability  in VALID_CAPABILITIES
+    assert QtInputTemplate.capability  == "inout"
 
 
 # --- ABC base defaults ---

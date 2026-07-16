@@ -19,7 +19,7 @@ _COLORS = [
 ]
 
 ## @defgroup ui UI Elements
-## @brief How UI widgets are built: PlotTemplate and InputTemplate are discovered via Entry Points
+## @brief How UI widgets are built: QtPlotTemplate and QtInputTemplate are discovered via Entry Points
 ## ("ppc.ui_elements") and managed by UiElementManager, mirroring the Connector/Processor pattern.
 
 ## @brief Scrolling time-series plot widget. Displays one curve per field over a rolling time window.
@@ -27,7 +27,7 @@ _COLORS = [
 ## field-agnostic at construction time. Field set grows as data arrives; instance identity
 ## (name) is fully decoupled from which fields end up being displayed.
 ## @ingroup ui
-class PlotTemplate(pg.PlotWidget):
+class QtPlotTemplate(pg.PlotWidget):
 
     input_type  = FieldSample  ##< Consumes (field, timestamp, value) via replot().
     output_type = None         ##< Pure display sink — no output signal.

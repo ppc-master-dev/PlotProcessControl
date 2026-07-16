@@ -23,7 +23,7 @@ import logging
 ## @brief Labeled numeric input widget with configurable bounds and live setpoint display.
 ## Emits valueOutput(tag, value) on Enter when the input is valid and differs from the current setpoint.
 ## @ingroup ui
-class InputTemplate(QWidget):
+class QtInputTemplate(QWidget):
 
     input_type  = FieldSample  ##< Consumes (field, timestamp, value) via onFieldReceived() for display.
     output_type = SetPoint     ##< Produces (tag, value) via valueOutput.

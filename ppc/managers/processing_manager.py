@@ -4,8 +4,8 @@
 ## @file
 ## @brief Manages all processing modules right of the internal dict contract.
 
-from PySide6.QtCore import QObject, QSettings
-from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from PySide6.QtCore import QObject
+from ppc.platform.app_identity import app_settings
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
 from ppc.contracts import FieldSample
@@ -23,7 +23,7 @@ class ProcessingManager(QObject):
     ## @note QSettings returns a plain str instead of a list when only one entry was saved; normalized to a list here.
     def __init__(self, parent=None):
         super().__init__(parent)
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         active = s.value("modules/processors", PROCESSOR_DEFAULTS)
         if isinstance(active, str):
             active = [active]

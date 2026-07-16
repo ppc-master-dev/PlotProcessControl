@@ -7,7 +7,7 @@
 import sys, logging
 
 from PySide6.QtGui import QAction
-from PySide6.QtCore import QTranslator, QEvent, QSettings
+from PySide6.QtCore import QTranslator, QEvent
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
     )
 
-from ppc.managers.log_controller import LogController
+from ppc.platform.log_controller import LogController
+from ppc.platform.app_identity import app_settings
 from ppc.managers.module_manager import ModuleManager
 
 log_logic = LogController()
@@ -32,7 +33,7 @@ def _load_language(locale: str) -> bool:
     path = f"translations/{locale}.qm"
     if _translator.load(path):
         QApplication.instance().installTranslator(_translator)
-        QSettings("PlotProcessControl", "DiyPresso").setValue("app/language", locale)
+        app_settings().setValue("app/language", locale)
         return True
     return False
 
@@ -100,7 +101,7 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
         app = QApplication(sys.argv)
-        s = QSettings("PlotProcessControl", "DiyPresso")
+        s = app_settings()
         _load_language(s.value("app/language", "de"))
         window = MainWindow()
         window.show()

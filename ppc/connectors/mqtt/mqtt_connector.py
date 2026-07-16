@@ -5,7 +5,7 @@
 ## @brief Qt-facing MQTT connector: wires MqttPipeline into a Qt unit.
 
 from PySide6.QtCore import Signal, Slot, Qt, QSettings
-from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from ppc.platform.app_identity import app_settings
 from ppc.connectors.abc.connector import Connector
 from ppc.connectors.atomic.mqtt_pipeline import MqttPipeline
 from ppc.connectors.mqtt.mqtt_config_dialog import MqttConfigDialog
@@ -71,7 +71,7 @@ class MqttConnector(Connector):
         if dialog.exec():
             new_settings = dialog.get_settings()
             self.set_settings(**new_settings)
-            self.save_settings(QSettings(QSETTINGS_ORG, QSETTINGS_APP))
+            self.save_settings(app_settings())
             return True
         return False
 

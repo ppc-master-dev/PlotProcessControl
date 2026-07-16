@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QSettings
 from PySide6.QtWidgets import QMenu
 from PySide6.QtGui import QAction
 
-from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from ppc.platform.app_identity import app_settings
 from ppc.managers.module_loader import ModuleLoader
 from ppc.managers.module_setup_dialog import ModuleSetupDialog
 
@@ -26,7 +26,7 @@ class ModuleRegistry(QObject):
     ## On cancel: write all available modules as default so the dialog
     ## does not reappear on the next startup.
     def check_first_run(self, parent_widget=None):
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         if s.contains("modules/connectors"):
             return
         available_conn = list(ModuleLoader.available('ppc.connectors').keys())
@@ -44,7 +44,7 @@ class ModuleRegistry(QObject):
     ## @brief Return a "Modules" QMenu with checkable actions per available module.
     ## Toggling an action writes to QSettings. Restart required to apply.
     def get_menu(self) -> QMenu:
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         active_conn = self._read_list(s, "modules/connectors")
         active_proc = self._read_list(s, "modules/processors")
 
@@ -76,7 +76,7 @@ class ModuleRegistry(QObject):
         return menu
 
     def _toggle(self, setting_key: str, key: str, checked: bool):
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         active = self._read_list(s, setting_key)
         if checked and key not in active:
             active.append(key)

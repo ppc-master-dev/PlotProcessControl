@@ -39,9 +39,8 @@ def test_pipeline_output_callback_emits_raw_data(qtbot, connector):
 # ── load_settings() / save_settings() ───────────────────────────────────────────
 
 def _qsettings():
-    from PySide6.QtCore import QSettings
-    from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
-    return QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+    from ppc.platform.app_identity import app_settings
+    return app_settings()
 
 
 def test_load_settings_applies_persisted_values(connector):

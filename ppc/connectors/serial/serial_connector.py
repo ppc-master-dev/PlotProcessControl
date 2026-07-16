@@ -5,7 +5,7 @@
 ## @brief Qt-facing Serial connector: wires SerialPipeline into a Qt unit.
 
 from PySide6.QtCore import Signal, Qt, QSettings
-from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from ppc.platform.app_identity import app_settings
 from ppc.connectors.abc.connector import Connector
 from ppc.connectors.atomic.serial_pipeline import SerialPipeline
 from ppc.connectors.serial.serial_config_dialog import SerialConfigDialog
@@ -71,7 +71,7 @@ class SerialConnector(Connector):
         if dialog.exec():
             new_settings = dialog.get_settings()
             self.set_settings(**new_settings)
-            self.save_settings(QSettings(QSETTINGS_ORG, QSETTINGS_APP))
+            self.save_settings(app_settings())
             return True
         return False
 

@@ -4,8 +4,8 @@
 ## @file
 ## @brief Manages all UI widgets discovered via Entry Points.
 
-from PySide6.QtCore import QObject, QSettings
-from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from PySide6.QtCore import QObject
+from ppc.platform.app_identity import app_settings
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
 from ppc.contracts import SetPoint
@@ -26,7 +26,7 @@ class UiElementManager(QObject):
     ## @note "subscribe" is stripped from each element's config before passing kwargs to the constructor.
     def __init__(self, parent=None):
         super().__init__(parent)
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         active = s.value("modules/ui_elements", UI_DEFAULTS)
         if isinstance(active, str):
             active = [active]
@@ -70,7 +70,7 @@ class UiElementManager(QObject):
     ## Call Wiring.reset() + resolve() after this to apply the change.
     def update_subscription(self, key: str, field: str):
         self._subscriptions[key] = field
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         s.beginGroup("ui/subscriptions")
         s.setValue(key, field)
         s.endGroup()

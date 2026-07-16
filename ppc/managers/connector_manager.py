@@ -4,8 +4,8 @@
 ## @file
 ## @brief Manages all Connectors left of the internal dict contract.
 
-from PySide6.QtCore import QObject, Signal, QSettings
-from ppc.managers.settings import QSETTINGS_ORG, QSETTINGS_APP
+from PySide6.QtCore import QObject, Signal
+from ppc.platform.app_identity import app_settings
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import CONNECTOR_DEFAULTS, CONNECTOR_CONFIG
 from PySide6.QtWidgets import QMenu
@@ -24,7 +24,7 @@ class ConnectorManager(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
         active = s.value("modules/connectors", CONNECTOR_DEFAULTS)
         if isinstance(active, str):
             active = [active]
@@ -39,7 +39,7 @@ class ConnectorManager(QObject):
     ## @note Side effect: a connector may open a connection from should_auto_connect(), i.e. calling
     ## load_settings() can implicitly open a network connection.
     def load_settings(self):
-        s = QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+        s = app_settings()
 
         for c in self._connectors:
             c.load_settings(s)
