@@ -5,7 +5,7 @@
 ## @brief Manages all UI widgets discovered via Entry Points.
 
 from PySide6.QtCore import QObject
-from ppc.platform.app_identity import app_settings
+from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
 from ppc.contracts import SetPoint
@@ -27,9 +27,7 @@ class UiElementManager(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         s = app_settings()
-        active = s.value("modules/ui_elements", UI_DEFAULTS)
-        if isinstance(active, str):
-            active = [active]
+        active = settings_list(s, "modules/ui_elements", UI_DEFAULTS)
 
         available = ModuleLoader.available('ppc.ui_elements')
         self._elements: dict[str, object] = {}

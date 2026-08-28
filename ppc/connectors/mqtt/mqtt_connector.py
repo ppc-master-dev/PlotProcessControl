@@ -80,9 +80,9 @@ class MqttConnector(Connector):
         s.beginGroup(self.settings_group)
         self.set_settings(
             broker=s.value("broker", "127.0.0.1"),
-            port=int(s.value("port", 1883)),
+            port=self._settings_int(s, "port", 1883),
             topic=s.value("topic", "diyPressoOne"),
-            keep_alive_time=int(s.value("keep_alive", 60)),
+            keep_alive_time=self._settings_int(s, "keep_alive", 60),
         )
         s.endGroup()
 

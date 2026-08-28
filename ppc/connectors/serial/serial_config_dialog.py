@@ -48,7 +48,7 @@ class SerialConfigDialog(QDialog):
         form.addRow(self.tr("Port"), port_row)
         form.addRow(self.tr("Baudrate"), self._baudrate_combo)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 

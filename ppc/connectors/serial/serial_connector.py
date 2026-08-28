@@ -80,7 +80,7 @@ class SerialConnector(Connector):
         s.beginGroup(self.settings_group)
         self.set_settings(
             port=s.value("port", "/dev/ttyACM0"),
-            baudrate=int(s.value("baudrate", 115200)),
+            baudrate=self._settings_int(s, "baudrate", 115200),
         )
         s.endGroup()
 

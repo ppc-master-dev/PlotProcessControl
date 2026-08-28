@@ -21,7 +21,7 @@ class SignalFilter:
     ## @param window    Number of samples in the moving average window (>= 1).
     ## @param max_delta Maximum allowed absolute change between consecutive accepted values.
     ##                  Pass None to disable outlier rejection.
-    def __init__(self, window: int = 5, max_delta: float = None):
+    def __init__(self, window: int = 5, max_delta: float | None = None):
         self._window    = deque(maxlen=window)
         self._max_delta = max_delta
         self._last      = None

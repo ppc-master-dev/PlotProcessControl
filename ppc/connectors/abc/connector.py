@@ -96,6 +96,12 @@ class Connector(QObject):
     ## No-op by default; override in subclasses that persist settings.
     def load_settings(self, s: QSettings) -> None: ...
 
+    ## @brief Read a QSettings value as int, coercing whatever the backend actually returned
+    ## (QSettings.value() is typed as object — an INI-backed store returns everything as str).
+    @staticmethod
+    def _settings_int(s: QSettings, key: str, default: int) -> int:
+        return int(str(s.value(key, default)))
+
     ## @brief Write this connector's current settings to its own QSettings group.
     ## No-op by default; override in subclasses that persist settings.
     def save_settings(self, s: QSettings) -> None: ...

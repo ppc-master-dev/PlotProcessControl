@@ -36,7 +36,7 @@ class QtInputTemplate(QWidget):
     ## @param tag     Field name used to match incoming data and label outgoing signals.
     ## @param min_val Lower bound for the validator.
     ## @param max_val Upper bound for the validator.
-    def __init__(self, name: str = 'No Name', tag: str = None,
+    def __init__(self, name: str = 'No Name', tag: str | None = None,
                  min_val: float = float('-inf'), max_val: float = float('inf')):
         super().__init__()
 
@@ -83,9 +83,9 @@ class QtInputTemplate(QWidget):
 
         # add some Style
 
-        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
-        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setObjectName("inputTemplate")
         self.setStyleSheet("QWidget#inputTemplate { border: 1px solid gray; border-radius: 4px; }")
 
@@ -112,7 +112,7 @@ class QtInputTemplate(QWidget):
     ## @brief Return the field tag this widget displays and sends under.
     ## @note For the eventual Wiring/Broker (T082): the declaration a Broker matches against
     ## the producing Filter's get_field() (incoming) and the sending Connector's subscription (outgoing).
-    def get_field(self) -> str:
+    def get_field(self) -> str | None:
         return self._tag
 
     ## @brief Slot: update displayed value when the incoming tag matches this widget's tag.

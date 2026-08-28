@@ -5,7 +5,7 @@
 ## @brief Manages all processing modules right of the internal dict contract.
 
 from PySide6.QtCore import QObject
-from ppc.platform.app_identity import app_settings
+from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
 from ppc.contracts import FieldSample
@@ -24,9 +24,7 @@ class ProcessingManager(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         s = app_settings()
-        active = s.value("modules/processors", PROCESSOR_DEFAULTS)
-        if isinstance(active, str):
-            active = [active]
+        active = settings_list(s, "modules/processors", PROCESSOR_DEFAULTS)
         self._processors = ModuleLoader.instantiate('ppc.processors', active, PROCESSOR_CONFIG)
 
     def process(self, data: dict):

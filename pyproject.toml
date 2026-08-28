@@ -75,3 +75,8 @@ include = ["ppc*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.pyright]
+venvPath = ".qtcreator"
+venv = "Python_3_12_3venv"
+exclude = ["_legacy", "docs", ".qtcreator"]

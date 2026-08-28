@@ -39,7 +39,7 @@ class MqttConfigDialog(QDialog):
         form.addRow(self.tr("Topic"), self._topic)
         form.addRow(self.tr("Keep Alive (s)"), self._keep_alive)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 

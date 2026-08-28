@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMenu
 from PySide6.QtGui import QAction
 from ppc.processors.atomic.signal_filter import SignalFilter
 from ppc.processors.abc.processor import Processor
-from ppc.contracts import ContractDict, FieldSample
+from ppc.contracts import ContractDict, ContractPayload, FieldSample
 import logging
 
 ## @brief Qt filter: extracts one numeric field from a parsed data dict, gates it by range,
@@ -32,7 +32,7 @@ class QtDataFilter(QObject, Processor):
     ## @param max_delta Outlier threshold passed to SignalFilter. None disables outlier rejection.
     ## @param parent    Qt parent object.
     def __init__(self, field: str, min_val: float, max_val: float,
-                 window: int = 5, max_delta: float = None, parent=None):
+                 window: int = 5, max_delta: float | None = None, parent=None):
         super().__init__(parent)
         self._field = field
         self._min_val = min_val
@@ -53,8 +53,8 @@ class QtDataFilter(QObject, Processor):
         return menu
 
     ## @brief Validate and forward one data record.
-    ## @param data ContractDict from ConnectorManager — must contain the configured field key and 'time'.
-    def process(self, data: ContractDict):
+    ## @param data ContractPayload from ConnectorManager — must contain the configured field key and 'time'.
+    def process(self, data: ContractPayload):
 
         if self._field not in data or 'time' not in data:
             self._log.warning("required key missing: %s", data)

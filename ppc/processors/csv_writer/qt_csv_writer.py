@@ -10,7 +10,7 @@ from PySide6.QtGui import QDesktopServices, QAction
 from PySide6.QtWidgets import QMenu, QInputDialog
 from ppc.processors.abc.processor import Processor
 from ppc.processors.atomic.influx_csv_writer import InfluxCsvWriter
-from ppc.contracts import ContractDict
+from ppc.contracts import ContractDict, ContractPayload
 
 
 ## @brief Qt-facing wrapper around InfluxCsvWriter.
@@ -31,7 +31,7 @@ class QtCsvWriter(QObject, Processor):
 
     ## @brief Forward one record to InfluxCsvWriter.
     ## @note Never raises — write failures are logged and the record is dropped.
-    def process(self, data: ContractDict):
+    def process(self, data: ContractPayload):
         try:
             self._writer.process(data)
         except Exception as e:

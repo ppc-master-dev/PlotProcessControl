@@ -83,6 +83,7 @@ class SerialController:
     def _read_loop(self):
         while not self._stop.is_set():
             try:
+                assert self._serial is not None
                 line = self._serial.readline()
                 if line:
                     payload = line.decode("utf-8", errors="replace").strip()

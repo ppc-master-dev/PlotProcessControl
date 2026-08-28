@@ -12,6 +12,7 @@
 ## trait across `platform/` is domain-agnosticism, not Qt-avoidance — this code would look the
 ## same in any PySide6 app, regardless of what the app's domain is.
 
+from typing import cast
 from PySide6.QtCore import QSettings
 
 ## @ingroup platform
@@ -25,3 +26,13 @@ QSETTINGS_APP = "DiyPresso"
 ## @ingroup platform
 def app_settings() -> QSettings:
     return QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+
+## @brief Read a QSettings value as list[str], normalizing the case where QSettings collapses
+## a single-entry list back to a plain str on read (a documented QSettings quirk — same normalization
+## previously duplicated across ConnectorManager, ProcessingManager, ModuleRegistry, UiElementManager).
+## @ingroup platform
+def settings_list(s: QSettings, key: str, default: list[str]) -> list[str]:
+    value = s.value(key, default)
+    if isinstance(value, str):
+        return [value]
+    return list(cast(list, value))

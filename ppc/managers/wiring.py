@@ -4,6 +4,10 @@
 ## @file
 ## @brief Mediator that resolves cross-domain signal connections.
 
+from ppc.managers.connector_manager import ConnectorManager
+from ppc.managers.processing_manager import ProcessingManager
+from ppc.managers.ui_element_manager import UiElementManager
+
 ## @brief Mediator between ConnectorManager, ProcessingManager and UiElementManager.
 ## resolve() establishes the two cross-domain connections that neither manager owns alone:
 ## - Filter (Processing) → UI element: driven by the subscription table from UiElementManager
@@ -16,7 +20,7 @@
 ## @ingroup managers
 class Wiring:
 
-    def __init__(self, connectors, processing, ui):
+    def __init__(self, connectors: ConnectorManager, processing: ProcessingManager, ui: UiElementManager):
         self._connectors  = connectors
         self._processing  = processing
         self._ui          = ui

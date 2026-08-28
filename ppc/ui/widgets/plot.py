@@ -37,7 +37,7 @@ class QtPlotTemplate(pg.PlotWidget):
     ## @param window_minutes Width of the visible time window in minutes.
     ## @param buffer_size    Samples to keep per field. Defaults to window_minutes * 60 (1 Hz assumption).
     def __init__(self, name: str = "Plotmenu",
-                 window_minutes: int = 10, buffer_size: int = None):
+                 window_minutes: int = 10, buffer_size: int | None = None):
         super().__init__()
         self._plot_name  = name
         self._window_sec = window_minutes * 60

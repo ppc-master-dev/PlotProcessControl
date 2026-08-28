@@ -4,11 +4,11 @@
 ## @file
 ## @brief Qt wrapper around ModuleLoader — first-run setup and runtime module menu.
 
-from PySide6.QtCore import QObject, QSettings
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QMenu
 from PySide6.QtGui import QAction
 
-from ppc.platform.app_identity import app_settings
+from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.managers.module_setup_dialog import ModuleSetupDialog
 
@@ -45,8 +45,8 @@ class ModuleRegistry(QObject):
     ## Toggling an action writes to QSettings. Restart required to apply.
     def get_menu(self) -> QMenu:
         s = app_settings()
-        active_conn = self._read_list(s, "modules/connectors")
-        active_proc = self._read_list(s, "modules/processors")
+        active_conn = settings_list(s, "modules/connectors", [])
+        active_proc = settings_list(s, "modules/processors", [])
 
         menu = QMenu("Modules")
 
@@ -77,18 +77,9 @@ class ModuleRegistry(QObject):
 
     def _toggle(self, setting_key: str, key: str, checked: bool):
         s = app_settings()
-        active = self._read_list(s, setting_key)
+        active = settings_list(s, setting_key, [])
         if checked and key not in active:
             active.append(key)
         elif not checked and key in active:
             active.remove(key)
         s.setValue(setting_key, active)
-
-    ## @note QSettings returns a plain str instead of a list when only one entry was saved;
-    ## normalized to a list here (same quirk as ConnectorManager/ProcessingManager).
-    @staticmethod
-    def _read_list(s: QSettings, key: str) -> list:
-        value = s.value(key, [])
-        if isinstance(value, str):
-            return [value]
-        return list(value)

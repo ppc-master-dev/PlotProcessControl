@@ -8,7 +8,7 @@ import datetime
 from pathlib import Path
 from ppc.processors.abc.processor import Processor
 from ppc.processors.atomic.csv_writer import CsvWriter
-from ppc.contracts import ContractDict
+from ppc.contracts import ContractPayload
 
 
 ## @brief Manages the per-session CSV file and enriches each record with a wall-clock timestamp.
@@ -20,7 +20,7 @@ class InfluxCsvWriter(Processor):
     ## @param fields Field names to write, or None to write every field present in each record.
     ## @param labels Field name -> CSV header label overrides. Fields not present in this dict
     ## keep their raw name as header.
-    def __init__(self, data_history: Path = None, fields: list[str] | None = None,
+    def __init__(self, data_history: Path | None = None, fields: list[str] | None = None,
                  labels: dict[str, str] | None = None):
         self._data_history = data_history or Path.home() / "ppc" / "DataHistory"
         self._data_history.mkdir(parents=True, exist_ok=True)
@@ -57,7 +57,7 @@ class InfluxCsvWriter(Processor):
     ## after narrowing, renaming the surviving keys into CSV headers.
     ## @warning Changing the field selection or labels mid-session changes the row's keys, which
     ## CsvWriter.write() doesn't reconcile against an existing header (see its own @note).
-    def process(self, data: ContractDict):
+    def process(self, data: ContractPayload):
         now = datetime.datetime.now()
         if self._fields is not None:
             data = {k: v for k, v in data.items() if k in self._fields}

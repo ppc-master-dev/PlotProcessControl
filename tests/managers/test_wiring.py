@@ -14,7 +14,7 @@ def _make_producer(field: str):
     return p
 
 
-def _make_ui(subscriptions: dict, elements: dict, input_widgets: list = None):
+def _make_ui(subscriptions: dict, elements: dict, input_widgets: list | None = None):
     ui = MagicMock()
     ui.get_subscriptions.return_value = subscriptions
     ui.get_elements.return_value = elements

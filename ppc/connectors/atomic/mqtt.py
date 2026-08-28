@@ -93,6 +93,7 @@ class MqttController:
                 self._status_callback("MQTT", False)
         else:
             self._log.info("Connected with %s", self._broker)
+            assert self._topic is not None  # guaranteed by start_connection()'s gate
             self._client.subscribe(self._topic, self._sub_qos)
             self._log.info("Subscribed to: %s", self._topic)
             if self._status_callback:

@@ -5,6 +5,7 @@
 ## @brief Application entry point and main window.
 
 import sys, logging
+from typing import cast
 
 from PySide6.QtGui import QAction
 from PySide6.QtCore import QTranslator, QEvent
@@ -32,11 +33,12 @@ _translator = QTranslator()
 def _load_language(locale: str) -> bool:
     path = f"translations/{locale}.qm"
     if _translator.load(path):
-        QApplication.instance().installTranslator(_translator)
+        app = QApplication.instance()
+        assert app is not None
+        app.installTranslator(_translator)
         app_settings().setValue("app/language", locale)
         return True
     return False
-
 
 ## @brief Application main window. Owns the layout, menus, status bar and signal wiring.
 ## Delegates all pipeline logic to ModuleManager.
@@ -102,7 +104,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
         app = QApplication(sys.argv)
         s = app_settings()
-        _load_language(s.value("app/language", "de"))
+        _load_language(cast(str, s.value("app/language", "de")))
         window = MainWindow()
         window.show()
         sys.exit(app.exec())

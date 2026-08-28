@@ -21,11 +21,26 @@
 ##
 ## None means the attribute is not relevant for that direction (e.g. a pure sink has no output_type).
 
+from collections.abc import Mapping
+
 ## @brief Marker for the internal {fields + timestamp} dict — InfluxDB LP-compatible bus boundary.
 ## Produced by Connectors via dataReady, consumed by Processors (QtDataFilter, QtCsvWriter).
+## @note Used only as an input_type/output_type class attribute value, compared by identity
+## ('is') for wiring. Never instantiated — carries no data itself. For the actual runtime
+## shape of the data passed to process(), see ContractPayload below.
 ## @ingroup contracts
 class ContractDict:
     pass
+
+
+## @brief Runtime shape of one ContractDict record: field name -> value, plus a "time" key.
+## Value type reflects InfluxDB Line Protocol's typed fields (see InfluxParser.parse()):
+## int (i-suffix), bool (true/false literals), float (plain numbers), or str (quoted strings).
+## @note Mapping, not dict — process() only ever reads records, and dict's value type is
+## invariant (a dict[str, float] argument would not be accepted otherwise, since dict permits
+## writes; Mapping is read-only and therefore covariant in the value type).
+## @ingroup contracts
+ContractPayload = Mapping[str, int | float | bool | str]
 
 
 ## @brief Marker for a single resolved field: (field: str, timestamp: float, value: float).

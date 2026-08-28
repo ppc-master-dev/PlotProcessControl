@@ -5,7 +5,7 @@
 ## @brief Manages all Connectors left of the internal dict contract.
 
 from PySide6.QtCore import QObject, Signal
-from ppc.platform.app_identity import app_settings
+from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import CONNECTOR_DEFAULTS, CONNECTOR_CONFIG
 from PySide6.QtWidgets import QMenu
@@ -25,9 +25,7 @@ class ConnectorManager(QObject):
         super().__init__(parent)
 
         s = app_settings()
-        active = s.value("modules/connectors", CONNECTOR_DEFAULTS)
-        if isinstance(active, str):
-            active = [active]
+        active = settings_list(s, "modules/connectors", CONNECTOR_DEFAULTS)
 
         self._connectors = ModuleLoader.instantiate('ppc.connectors', active, CONNECTOR_CONFIG)
 
