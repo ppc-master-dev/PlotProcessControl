@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMenu
 
 
 ## @brief Owns and manages all active Processors.
-## Receives ContractDicts from ConnectorManager via process() and fans out to all
+## Receives ContractPayloads from ConnectorManager via process() and fans out to all
 ## active Processors (splitter variant of Pipes and Filters). Cross-domain wiring
 ## (Filter→Plot, Input→Connector) is handled by Wiring via get_producers_by_field().
 ## @ingroup managers

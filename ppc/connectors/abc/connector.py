@@ -96,12 +96,6 @@ class Connector(QObject):
     ## No-op by default; override in subclasses that persist settings.
     def load_settings(self, s: QSettings) -> None: ...
 
-    ## @brief Read a QSettings value as int, coercing whatever the backend actually returned
-    ## (QSettings.value() is typed as object — an INI-backed store returns everything as str).
-    @staticmethod
-    def _settings_int(s: QSettings, key: str, default: int) -> int:
-        return int(str(s.value(key, default)))
-
     ## @brief Write this connector's current settings to its own QSettings group.
     ## No-op by default; override in subclasses that persist settings.
     def save_settings(self, s: QSettings) -> None: ...
@@ -111,6 +105,12 @@ class Connector(QObject):
     ## the user wants to connect automatically on startup.
     def should_auto_connect(self, s: QSettings) -> bool:
         return False
+
+    ## @brief Read a QSettings value as int, coercing whatever the backend actually returned
+    ## (QSettings.value() is typed as object — an INI-backed store returns everything as str).
+    @staticmethod
+    def _settings_int(s: QSettings, key: str, default: int) -> int:
+        return int(str(s.value(key, default)))
 
     ## @brief Slot on statusChanged — updates the status label's text and color.
     def _update_status(self, name: str, connected: bool):

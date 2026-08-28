@@ -48,12 +48,12 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.modul_manager = ModuleManager(parent=self)
+        self.module_manager = ModuleManager(parent=self)
 
         self.setWindowTitle(self.tr("Plot, Process & Control"))
         self.setMinimumSize(400,300)
 
-        self._module_menus = self.modul_manager.collect_menus()
+        self._module_menus = self.module_manager.collect_menus()
         for menu in self._module_menus:
             self.menuBar().addMenu(menu)
 
@@ -66,17 +66,17 @@ class MainWindow(QMainWindow):
 
         self.menuBar().addMenu(self._menu_language)
 
-        self.modul_manager.contribute_to_statusbar(self.statusBar())
+        self.module_manager.contribute_to_statusbar(self.statusBar())
 
         ## @todo Replace the fixed QHBoxLayout/QVBoxLayout split with a QDockWidget-based layout.
         self._masterLayout = QHBoxLayout()
         self._numericLayout = QVBoxLayout()
-        for w in self.modul_manager.get_input_widgets():
+        for w in self.module_manager.get_input_widgets():
             self._numericLayout.addWidget(w)
         self._numericLayout.addStretch()
 
         self._plotLayout = QVBoxLayout()
-        for w in self.modul_manager.get_plot_widgets():
+        for w in self.module_manager.get_plot_widgets():
             self._plotLayout.addWidget(w)
 
         self._masterLayout.addLayout(self._numericLayout)
@@ -98,7 +98,7 @@ class MainWindow(QMainWindow):
 
     ## @note Qt calls this automatically when the window is closing; disconnects all connectors first.
     def closeEvent(self, event):
-        self.modul_manager.disconnect()
+        self.module_manager.disconnect()
         super().closeEvent(event)
 
 if __name__ == "__main__":
