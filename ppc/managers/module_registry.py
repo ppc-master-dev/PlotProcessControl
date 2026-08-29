@@ -31,15 +31,19 @@ class ModuleRegistry(QObject):
             return
         available_conn = list(ModuleLoader.available('ppc.connectors').keys())
         available_proc = list(ModuleLoader.available('ppc.processors').keys())
-        dialog = ModuleSetupDialog(available_conn, available_proc, parent=parent_widget)
+        available_ui   = list(ModuleLoader.available('ppc.ui_elements').keys())
+        dialog = ModuleSetupDialog(available_conn, available_proc, available_ui, parent=parent_widget)
         if dialog.exec():
             conn = dialog.get_active_connectors()
             proc = dialog.get_active_processors()
+            ui   = dialog.get_active_ui_elements()
         else:
             conn = available_conn
             proc = available_proc
+            ui   = available_ui
         s.setValue("modules/connectors", conn)
         s.setValue("modules/processors", proc)
+        s.setValue("modules/ui_elements", ui)
 
     ## @brief Return a "Modules" QMenu with checkable actions per available module.
     ## Toggling an action writes to QSettings. Restart required to apply.
@@ -47,6 +51,7 @@ class ModuleRegistry(QObject):
         s = app_settings()
         active_conn = settings_list(s, "modules/connectors", [])
         active_proc = settings_list(s, "modules/processors", [])
+        active_ui   = settings_list(s, "modules/ui_elements", [])
 
         menu = QMenu("Modules")
 
@@ -67,6 +72,15 @@ class ModuleRegistry(QObject):
             act.toggled.connect(lambda checked, k=key: self._toggle("modules/processors", k, checked))
             proc_menu.addAction(act)
         menu.addMenu(proc_menu)
+
+        ui_menu = QMenu("UI Elements", menu)
+        for key in ModuleLoader.available('ppc.ui_elements'):
+            act = QAction(key, ui_menu)
+            act.setCheckable(True)
+            act.setChecked(key in active_ui)
+            act.toggled.connect(lambda checked, k=key: self._toggle("modules/ui_elements", k, checked))
+            ui_menu.addAction(act)
+        menu.addMenu(ui_menu)
 
         menu.addSeparator()
         info = QAction("Restart required to apply changes", menu)

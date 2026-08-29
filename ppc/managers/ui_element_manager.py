@@ -4,7 +4,7 @@
 ## @file
 ## @brief Manages all UI widgets discovered via Entry Points.
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QSettings
 from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
@@ -64,13 +64,17 @@ class UiElementManager(QObject):
     def get_subscriptions(self) -> dict:
         return self._subscriptions
 
-    ## @brief Update a single entry in the connection table and persist it to QSettings.
-    ## Call Wiring.reset() + resolve() after this to apply the change.
-    def update_subscription(self, key: str, field: str):
+    ## @brief Update a single entry in the connection table (runtime only, not persisted).
+    ## @note Mirrors Connector's set_settings()/save_settings() split — call save_subscriptions()
+    ## separately to persist, then Wiring.reset() + resolve() to apply the change.
+    def set_subscription(self, key: str, field: str):
         self._subscriptions[key] = field
-        s = app_settings()
+
+    ## @brief Write the current connection table to QSettings.
+    def save_subscriptions(self, s: QSettings) -> None:
         s.beginGroup("ui/subscriptions")
-        s.setValue(key, field)
+        for key, field in self._subscriptions.items():
+            s.setValue(key, field)
         s.endGroup()
 
     ## @brief Collect QMenu contributions from all active UI elements.

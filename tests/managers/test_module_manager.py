@@ -105,7 +105,8 @@ def test_on_tag_changed_updates_subscription_and_re_resolves(manager):
 
     mgr._on_tag_changed("input_t_set", "t_set")
 
-    mock_ui.update_subscription.assert_called_once_with("input_t_set", "t_set")
+    mock_ui.set_subscription.assert_called_once_with("input_t_set", "t_set")
+    mock_ui.save_subscriptions.assert_called_once()
     mock_wiring.reset.assert_called_once()
     mock_wiring.resolve.assert_called_once()
 

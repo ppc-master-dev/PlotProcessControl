@@ -26,6 +26,7 @@
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QMenu
 
+from ppc.platform.app_identity import app_settings
 from ppc.managers.connector_manager import ConnectorManager
 from ppc.managers.processing_manager import ProcessingManager
 from ppc.managers.ui_element_manager import UiElementManager
@@ -62,7 +63,8 @@ class ModuleManager(QObject):
 
     ## @brief Re-wire after a subscription change triggered by a QtInputTemplate config menu.
     def _on_tag_changed(self, ui_key: str, new_field: str):
-        self._ui.update_subscription(ui_key, new_field)
+        self._ui.set_subscription(ui_key, new_field)
+        self._ui.save_subscriptions(app_settings())
         self._wiring.reset()
         self._wiring.resolve()
 

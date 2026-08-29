@@ -66,13 +66,7 @@ class QtPlotTemplate(pg.PlotWidget):
         self._time_buffers: dict[str, deque] = {}
         self._value_buffers: dict[str, deque] = {}
         self._curves: dict[str, pg.PlotDataItem] = {}
-
-        ## @note OT-security relevant: surfaces silent data loss (e.g. a stalled connector that
-        ## never fires statusChanged) as a visible gap instead of a flatline that looks like valid data.
-        self._watchdog = QTimer(self)
-        self._watchdog.setInterval(10_000)
-        self._watchdog.timeout.connect(self._inject_nan)
-        self._watchdog.start()
+        self._watchdogs: dict[str, QTimer] = {}  ##< One per field — see _allocate_curve().
 
     ## @brief Retranslates the time axis label on runtime language change.
     def changeEvent(self, event):
@@ -87,7 +81,7 @@ class QtPlotTemplate(pg.PlotWidget):
     def replot(self, field: str, timestamp: float, value: float):
         if field not in self._curves:
             self._allocate_curve(field)
-        self._watchdog.start()
+        self._watchdogs[field].start()
         self._time_buffers[field].append(timestamp)
         self._value_buffers[field].append(value)
         self._curves[field].setData(
@@ -108,6 +102,16 @@ class QtPlotTemplate(pg.PlotWidget):
         if not self._y_label:
             self._y_label = field
             self.setLabel('left', self._y_label)
+
+        ## @note OT-security relevant: surfaces silent data loss on THIS field (e.g. a stalled
+        ## connector that never fires statusChanged) as a visible gap instead of a flatline that
+        ## looks like valid data. One watchdog per field — a live field on the same widget must
+        ## not mask another field going silent (see T088, which made one widget multi-field).
+        watchdog = QTimer(self)
+        watchdog.setInterval(10_000)
+        watchdog.timeout.connect(lambda f=field: self._inject_nan(f))
+        watchdog.start()
+        self._watchdogs[field] = watchdog
 
     def get_menu(self) -> QMenu:
         return self._menu
@@ -169,15 +173,14 @@ class QtPlotTemplate(pg.PlotWidget):
             self._y_label = text
             self.setLabel('left', text)
 
-    ## @brief Append a NaN sample to every curve, breaking the line to mark a data gap.
-    def _inject_nan(self):
+    ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
+    ## @param field The field whose watchdog timed out — only this curve gets the gap.
+    def _inject_nan(self, field: str):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
-        nan = float('nan')
-        for field in self._curves:
-            self._time_buffers[field].append(now)
-            self._value_buffers[field].append(nan)
-            self._curves[field].setData(
-                list(self._time_buffers[field]),
-                list(self._value_buffers[field]),
-            )
+        self._time_buffers[field].append(now)
+        self._value_buffers[field].append(float('nan'))
+        self._curves[field].setData(
+            list(self._time_buffers[field]),
+            list(self._value_buffers[field]),
+        )
         self.setXRange(now - self._window_sec, now, padding=0)

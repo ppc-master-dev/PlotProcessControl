@@ -90,27 +90,33 @@ def test_collect_menus_includes_elements_with_get_menu(manager):
     assert mock_menu in mgr.collect_menus()
 
 
-# ── update_subscription() — write-back ─────────────────────────────────────────
+# ── set_subscription() / save_subscriptions() — runtime vs. persistence split ──
 
-def test_update_subscription_persists_to_qsettings(manager):
+def test_set_subscription_updates_runtime_without_persisting(manager):
     from ppc.platform.app_identity import app_settings
     mgr, _, _ = manager
 
-    mgr.update_subscription("plot_t_act", "t_set")
+    mgr.set_subscription("plot_t_act", "t_set")
+
+    assert mgr.get_subscriptions()["plot_t_act"] == "t_set"
+    s = app_settings()
+    s.beginGroup("ui/subscriptions")
+    assert not s.contains("plot_t_act")
+    s.endGroup()
+
+
+def test_save_subscriptions_persists_to_qsettings(manager):
+    from ppc.platform.app_identity import app_settings
+    mgr, _, _ = manager
+    mgr.set_subscription("plot_t_act", "t_set")
+
+    mgr.save_subscriptions(app_settings())
 
     s = app_settings()
     s.beginGroup("ui/subscriptions")
     assert s.value("plot_t_act") == "t_set"
     s.endGroup()
     s.remove("ui/subscriptions")
-
-
-def test_update_subscription_reflected_in_get_subscriptions(manager):
-    from ppc.platform.app_identity import app_settings
-    mgr, _, _ = manager
-    mgr.update_subscription("plot_t_act", "pressure")
-    assert mgr.get_subscriptions()["plot_t_act"] == "pressure"
-    app_settings().remove("ui/subscriptions")
 
 
 # ── QSettings read-back on init ─────────────────────────────────────────────────

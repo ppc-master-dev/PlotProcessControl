@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief First-run dialog for selecting active Connector and Processor modules.
+## @brief First-run dialog for selecting active Connector, Processor and UI Element modules.
 
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QGroupBox, QCheckBox, QDialogButtonBox
@@ -14,12 +14,13 @@ from PySide6.QtWidgets import (
 ## All modules are pre-checked by default.
 class ModuleSetupDialog(QDialog):
 
-    def __init__(self, available_connectors: list[str],
-                 available_processors: list[str], parent=None):
+    def __init__(self, available_connectors: list[str], available_processors: list[str],
+                 available_ui_elements: list[str], parent=None):
         super().__init__(parent)
         self.setWindowTitle("Module Setup")
         self._conn_checks: dict[str, QCheckBox] = {}
         self._proc_checks: dict[str, QCheckBox] = {}
+        self._ui_checks: dict[str, QCheckBox] = {}
 
         layout = QVBoxLayout(self)
 
@@ -41,6 +42,15 @@ class ModuleSetupDialog(QDialog):
             proc_layout.addWidget(cb)
         layout.addWidget(proc_group)
 
+        ui_group = QGroupBox("UI Elements")
+        ui_layout = QVBoxLayout(ui_group)
+        for key in available_ui_elements:
+            cb = QCheckBox(key)
+            cb.setChecked(True)
+            self._ui_checks[key] = cb
+            ui_layout.addWidget(cb)
+        layout.addWidget(ui_group)
+
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                    QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
@@ -52,3 +62,6 @@ class ModuleSetupDialog(QDialog):
 
     def get_active_processors(self) -> list[str]:
         return [k for k, cb in self._proc_checks.items() if cb.isChecked()]
+
+    def get_active_ui_elements(self) -> list[str]:
+        return [k for k, cb in self._ui_checks.items() if cb.isChecked()]

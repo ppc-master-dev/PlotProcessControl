@@ -65,17 +65,22 @@ def test_replot_stores_value_in_buffer(plot):
     assert list(plot._time_buffers["t_act"]) == [1000.0]
 
 
-# ── _inject_nan() ────────────────────────────────────────────────────────────────
+# ── _inject_nan() — one watchdog per field ────────────────────────────────────────
 
-def test_inject_nan_appends_nan_to_all_curves(plot):
+def test_inject_nan_only_affects_the_given_field(plot):
     import math
     plot.replot("t_act", 1000.0, 90.0)
     plot.replot("t_set", 1001.0, 85.0)
-    plot._inject_nan()
+    plot._inject_nan("t_act")
     assert math.isnan(list(plot._value_buffers["t_act"])[-1])
-    assert math.isnan(list(plot._value_buffers["t_set"])[-1])
+    assert list(plot._value_buffers["t_set"])[-1] == pytest.approx(85.0)
 
 
-def test_inject_nan_does_nothing_when_no_curves(plot):
-    plot._inject_nan()   # must not raise on empty curve dict
-    assert plot.get_fields() == []
+def test_each_field_gets_its_own_watchdog_timer(plot):
+    plot.replot("t_act", 1000.0, 90.0)
+    plot.replot("t_set", 1001.0, 85.0)
+    assert plot._watchdogs["t_act"] is not plot._watchdogs["t_set"]
+
+
+def test_no_watchdogs_before_any_replot(plot):
+    assert plot._watchdogs == {}

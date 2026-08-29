@@ -15,10 +15,12 @@ def registry(qtbot):
     s = app_settings()
     s.remove("modules/connectors")
     s.remove("modules/processors")
+    s.remove("modules/ui_elements")
     reg = ModuleRegistry()
     yield reg
     s.remove("modules/connectors")
     s.remove("modules/processors")
+    s.remove("modules/ui_elements")
 
 
 # ── check_first_run() ─────────────────────────────────────────────────────────
@@ -33,7 +35,8 @@ def test_check_first_run_skips_dialog_when_already_configured(registry):
 
 def test_check_first_run_writes_all_available_on_dialog_cancel(registry):
     with patch('ppc.managers.module_registry.ModuleLoader.available',
-               side_effect=[{"mqtt": None, "serial": None}, {"csv_writer": None}]), \
+               side_effect=[{"mqtt": None, "serial": None}, {"csv_writer": None},
+                            {"plot_t_act": None}]), \
          patch('ppc.managers.module_registry.ModuleSetupDialog') as mock_dialog_cls:
         mock_dialog_cls.return_value.exec.return_value = False
         registry.check_first_run()
@@ -41,6 +44,18 @@ def test_check_first_run_writes_all_available_on_dialog_cancel(registry):
     s = app_settings()
     assert set(s.value("modules/connectors")) == {"mqtt", "serial"}
     assert set(s.value("modules/processors")) == {"csv_writer"}
+    assert set(s.value("modules/ui_elements")) == {"plot_t_act"}
+
+
+# ── get_menu() ─────────────────────────────────────────────────────────────────
+
+def test_get_menu_includes_ui_elements_submenu(registry):
+    with patch('ppc.managers.module_registry.ModuleLoader.available',
+               side_effect=[{"mqtt": None}, {"csv_writer": None}, {"plot_t_act": None}]):
+        menu = registry.get_menu()
+
+    submenu_titles = [act.menu().title() for act in menu.actions() if act.menu()]
+    assert "UI Elements" in submenu_titles
 
 
 # ── _toggle() ──────────────────────────────────────────────────────────────────
