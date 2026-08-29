@@ -48,8 +48,11 @@ class Connector(QObject):
         for m in ('connect', 'disconnect', 'open_config_dialog'):
             if getattr(type(self), m) is getattr(Connector, m):
                 raise TypeError(f"{type(self).__name__} must implement '{m}'")
-        self._name         = name
-        self._status_label = QLabel(f"{name} ○")
+        self._name          = name
+        self._connected     = False
+        self._act_connect: QAction | None    = None
+        self._act_disconnect: QAction | None = None
+        self._status_label  = QLabel(f"{name} ○")
         self._status_label.setStyleSheet("color: red;")
         self.statusChanged.connect(self._update_status)
 
@@ -68,16 +71,21 @@ class Connector(QObject):
     def send(self, tag: str, value: float) -> None: ...
 
     ## @brief Return a QMenu with Connect, Disconnect and Configure actions.
+    ## @note Connect/Disconnect enabled state is kept in sync with statusChanged (see
+    ## _update_status()) — clicking "Connect" while already connected previously did nothing
+    ## with no feedback that the click had no effect.
     def get_menu(self) -> QMenu:
         menu = QMenu(self._name)
-        act_connect    = QAction("Connect",      menu)
-        act_disconnect = QAction("Disconnect",   menu)
+        self._act_connect    = QAction("Connect",      menu)
+        self._act_disconnect = QAction("Disconnect",   menu)
         act_configure  = QAction("Configure...", menu)
-        act_connect.triggered.connect(self.connect)
-        act_disconnect.triggered.connect(self.disconnect)
+        self._act_connect.setEnabled(not self._connected)
+        self._act_disconnect.setEnabled(self._connected)
+        self._act_connect.triggered.connect(self.connect)
+        self._act_disconnect.triggered.connect(self.disconnect)
         act_configure.triggered.connect(lambda: self.open_config_dialog())
-        menu.addAction(act_connect)
-        menu.addAction(act_disconnect)
+        menu.addAction(self._act_connect)
+        menu.addAction(self._act_disconnect)
         menu.addSeparator()
         menu.addAction(act_configure)
         return menu
@@ -112,11 +120,17 @@ class Connector(QObject):
     def _settings_int(s: QSettings, key: str, default: int) -> int:
         return int(str(s.value(key, default)))
 
-    ## @brief Slot on statusChanged — updates the status label's text and color.
+    ## @brief Slot on statusChanged — updates the status label's text/color and, if get_menu()
+    ## was already called, the Connect/Disconnect actions' enabled state.
     def _update_status(self, name: str, connected: bool):
+        self._connected = connected
         if connected:
             self._status_label.setText(f"{name} ●")
             self._status_label.setStyleSheet("color: green;")
         else:
             self._status_label.setText(f"{name} ○")
             self._status_label.setStyleSheet("color: red;")
+        if self._act_connect is not None:
+            self._act_connect.setEnabled(not connected)
+        if self._act_disconnect is not None:
+            self._act_disconnect.setEnabled(connected)

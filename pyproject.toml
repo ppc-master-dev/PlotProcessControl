@@ -28,6 +28,7 @@ files = [
     "main.py",
     "ppc/connectors/abc/connector.py",
     "ppc/connectors/atomic/mqtt.py",
+    "ppc/connectors/atomic/pipeline.py",
     "ppc/connectors/atomic/mqtt_pipeline.py",
     "ppc/connectors/atomic/serial.py",
     "ppc/connectors/atomic/serial_pipeline.py",

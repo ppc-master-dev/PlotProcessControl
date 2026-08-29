@@ -4,12 +4,24 @@
 ## @file
 ## @brief Manages all processing modules right of the internal dict contract.
 
-from PySide6.QtCore import QObject
+from typing import Protocol
+from PySide6.QtCore import QObject, SignalInstance
 from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
 from ppc.contracts import FieldSample
 from PySide6.QtWidgets import QMenu
+
+
+## @brief Structural shape Wiring needs from a field-producing Processor — filterOutput to
+## connect the signal, get_field() to know which field it produces.
+## @note Deliberately a Protocol, not a shared base class: Processor's ABC is Qt-free and
+## inherited by Atomic subclasses too (SignalFilter, InfluxCsvWriter) — declaring a Qt Signal
+## there would couple every Atomic Processor to PySide6. Lives here, not in contracts.py, for
+## the same reason: contracts.py is imported by Atomic code and must stay Qt-free.
+class FieldProducer(Protocol):
+    filterOutput: SignalInstance
+    def get_field(self) -> str: ...
 
 
 ## @brief Owns and manages all active Processors.
@@ -37,7 +49,7 @@ class ProcessingManager(QObject):
 
     ## @brief Return field producers keyed by their declared field name.
     ## Used by Wiring to look up a producer by field when resolving the connection table.
-    def get_producers_by_field(self) -> dict:
+    def get_producers_by_field(self) -> dict[str, FieldProducer]:
         return {p.get_field(): p for p in self.get_field_producers()}
 
     ## @brief Wrap each processor's QMenu under a parent "Processing" menu.
