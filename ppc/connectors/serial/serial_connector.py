@@ -76,11 +76,14 @@ class SerialConnector(Connector):
         return False
 
     ## @brief Read port/baudrate from this connector's QSettings group and apply them.
+    ## @note Falls back to the value already set (from the constructor) when a key isn't
+    ## persisted yet — not a second hardcoded literal (T106).
     def load_settings(self, s: QSettings) -> None:
+        current = self.get_settings()
         s.beginGroup(self.settings_group)
         self.set_settings(
-            port=s.value("port", "/dev/ttyACM0"),
-            baudrate=self._settings_int(s, "baudrate", 115200),
+            port=s.value("port", current["port"]),
+            baudrate=self._settings_int(s, "baudrate", current["baudrate"]),
         )
         s.endGroup()
 

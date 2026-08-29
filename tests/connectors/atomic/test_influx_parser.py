@@ -106,3 +106,19 @@ def test_no_timestamp_uses_wall_clock(parser):
     after = time.time()
     assert before <= result["time"] <= after
     assert result["temp"] == pytest.approx(91.5)
+
+
+# ── Corrupted field values ───────────────────────────────────────────────────
+
+## @note Regression test — raw_value[-1]/[0] previously ran with no empty-string guard,
+## so an empty value (e.g. a truncated payload) raised an unhandled IndexError instead of
+## being logged and skipped like every other malformed field.
+def test_empty_field_value_skipped_without_crashing(parser):
+    result = parser.parse("m field=,other=1.5 1000000000000000000")
+    assert "field" not in result
+    assert result["other"] == pytest.approx(1.5)
+
+
+def test_all_fields_empty_returns_only_time(parser):
+    result = parser.parse("m field= 1000000000000000000")
+    assert result == {"time": pytest.approx(1e9)}

@@ -76,13 +76,17 @@ class MqttConnector(Connector):
         return False
 
     ## @brief Read broker/port/topic/keep_alive from this connector's QSettings group and apply them.
+    ## @note Falls back to the value already set (from the constructor, i.e. config.py's
+    ## CONNECTOR_CONFIG) when a key isn't persisted yet — not a second hardcoded literal,
+    ## which had drifted out of sync with config.py's topic default (T106).
     def load_settings(self, s: QSettings) -> None:
+        current = self.get_settings()
         s.beginGroup(self.settings_group)
         self.set_settings(
-            broker=s.value("broker", "127.0.0.1"),
-            port=self._settings_int(s, "port", 1883),
-            topic=s.value("topic", "diyPressoOne"),
-            keep_alive_time=self._settings_int(s, "keep_alive", 60),
+            broker=s.value("broker", current["broker"]),
+            port=self._settings_int(s, "port", current["port"]),
+            topic=s.value("topic", current["topic"]),
+            keep_alive_time=self._settings_int(s, "keep_alive", current["keep_alive_time"]),
         )
         s.endGroup()
 

@@ -13,6 +13,7 @@ from ppc.connectors.serial.serial_connector import SerialConnector
 def connector(qtbot):
     with patch('ppc.connectors.serial.serial_connector.SerialPipeline') as MockPipeline:
         mock_pipeline = MagicMock()
+        mock_pipeline.get_settings.return_value = {"port": "/dev/ttyACM0", "baudrate": 115200}
         MockPipeline.return_value = mock_pipeline
         conn = SerialConnector()
         yield conn, mock_pipeline
@@ -58,6 +59,9 @@ def test_load_settings_applies_persisted_values(connector):
     s.remove("serial")
 
 
+## @note Values here happened to already match the constructor defaults (T106 was only
+## latent for Serial, unlike MQTT) — but the fallback is now "whatever's already set" via
+## get_settings(), not an independently maintained literal, same fix as MqttConnector.
 def test_load_settings_applies_defaults_when_empty(connector):
     conn, mock_pipeline = connector
     s = _qsettings()

@@ -26,7 +26,7 @@ validated setpoint input, and clear signal-loss indication.
 ## Requirements
 
 - Python 3.12
-- Dependencies: `pip install -r requirements.txt`
+- Dependencies: `pip install -e .`
   - PySide6 6.x, paho-mqtt 2.1.x, pyqtgraph 0.14.x
 - MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended
 - DiYPressoOne hardware or compatible MQTT source
@@ -37,7 +37,7 @@ validated setpoint input, and clear signal-loss indication.
 git clone https://github.com/your-user/plot-process-control.git
 cd plot-process-control
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e .
 python main.py
 ```
 

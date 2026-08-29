@@ -13,6 +13,10 @@ from ppc.connectors.mqtt.mqtt_connector import MqttConnector
 def connector(qtbot):
     with patch('ppc.connectors.mqtt.mqtt_connector.MqttPipeline') as MockPipeline:
         mock_pipeline = MagicMock()
+        mock_pipeline.get_settings.return_value = {
+            "broker": "127.0.0.1", "port": 1883,
+            "topic": "diyPressoOne/settings", "keep_alive_time": 60,
+        }
         MockPipeline.return_value = mock_pipeline
         conn = MqttConnector("diyPressoOne/settings")
         yield conn, mock_pipeline
@@ -51,6 +55,10 @@ def test_load_settings_applies_persisted_values(connector):
     s.remove("mqtt")
 
 
+## @note Regression test for the topic drift bug (T106): the fallback used to be a second,
+## independently maintained literal ("diyPressoOne", missing "/settings") that had drifted
+## out of sync with config.py's CONNECTOR_CONFIG. It's now simply "whatever's already set" —
+## this asserts the constructor's value survives untouched when nothing is persisted.
 def test_load_settings_applies_defaults_when_empty(connector):
     conn, mock_pipeline = connector
     s = _qsettings()
@@ -59,7 +67,7 @@ def test_load_settings_applies_defaults_when_empty(connector):
     conn.load_settings(s)
 
     mock_pipeline.set_settings.assert_called_once_with(
-        broker="127.0.0.1", port=1883, topic="diyPressoOne", keep_alive_time=60)
+        broker="127.0.0.1", port=1883, topic="diyPressoOne/settings", keep_alive_time=60)
 
 
 def test_save_settings_writes_current_values(connector):

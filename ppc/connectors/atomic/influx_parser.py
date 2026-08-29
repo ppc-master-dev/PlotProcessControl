@@ -55,6 +55,10 @@ class InfluxParser:
             temp_list = subs.split("=", 1)
             raw_value = temp_list[1]
 
+            if not raw_value:
+                self._log.error("Corrupted Data")
+                continue
+
             if raw_value[-1] == 'i':
                 int_value = raw_value[0:-1]
                 try:
