@@ -13,8 +13,8 @@ from ppc.managers.connector_manager import ConnectorManager
 def manager(qtbot):
     mock_mqtt   = MagicMock()
     mock_serial = MagicMock()
-    mock_mqtt._send_tags   = ["t_set"]
-    mock_serial._send_tags = None        # None = accepts all
+    mock_mqtt.accepts_tag.side_effect = lambda tag: tag == "t_set"
+    mock_serial.accepts_tag.return_value = True  # analogous to _send_tags is None: accepts all
     with patch('ppc.managers.connector_manager.ModuleLoader.instantiate',
                return_value=[mock_mqtt, mock_serial]):
         mgr = ConnectorManager()
@@ -35,7 +35,7 @@ def test_send_skips_connector_without_matching_tag(manager):
     mock_mqtt.send.assert_not_called()
 
 
-def test_send_reaches_connector_with_none_send_tags(manager):
+def test_send_reaches_connector_that_accepts_all_tags(manager):
     mgr, mock_mqtt, mock_serial = manager
     mgr.send("anything", 5.0)
     mock_serial.send.assert_called_once_with("anything", 5.0)

@@ -86,3 +86,20 @@ def test_menu_syncs_back_when_status_changes_to_disconnected(connector):
 ## (e.g. an early auto-connect) — must not raise just because there's no menu yet to sync.
 def test_status_changed_before_get_menu_does_not_raise(connector):
     connector.statusChanged.emit("Test", True)
+
+
+# ── accepts_tag() ────────────────────────────────────────────────────────────────
+
+def test_accepts_tag_true_for_any_tag_when_send_tags_is_none(connector):
+    assert connector._send_tags is None
+    assert connector.accepts_tag("anything") is True
+
+
+def test_accepts_tag_true_for_declared_tag(connector):
+    connector._send_tags = ["t_set"]
+    assert connector.accepts_tag("t_set") is True
+
+
+def test_accepts_tag_false_for_undeclared_tag(connector):
+    connector._send_tags = ["t_set"]
+    assert connector.accepts_tag("other_tag") is False

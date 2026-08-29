@@ -53,10 +53,9 @@ class ConnectorManager(QObject):
             c.disconnect()
 
     ## @brief Dispatch a tag/value pair to the connector(s) that declared interest in that tag.
-    ## If a connector's send_tags is None it accepts all tags (backwards-compatible default).
     def send(self, tag: str, value: float):
         for c in self._connectors:
-            if c._send_tags is None or tag in c._send_tags:
+            if c.accepts_tag(tag):
                 c.send(tag, value)
 
     def open_config_dialog(self, parent=None):

@@ -70,6 +70,12 @@ class Connector(QObject):
     ## @brief Send a tag/value pair. No-op by default; override to add send capability.
     def send(self, tag: str, value: float) -> None: ...
 
+    ## @brief Whether this connector accepts send() calls for the given tag.
+    ## @note Encapsulates the routing decision instead of exposing _send_tags directly —
+    ## ConnectorManager.send() asks this, it doesn't need to know how the answer is derived.
+    def accepts_tag(self, tag: str) -> bool:
+        return self._send_tags is None or tag in self._send_tags
+
     ## @brief Return a QMenu with Connect, Disconnect and Configure actions.
     ## @note Connect/Disconnect enabled state is kept in sync with statusChanged (see
     ## _update_status()) — clicking "Connect" while already connected previously did nothing
