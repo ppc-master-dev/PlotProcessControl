@@ -4,6 +4,7 @@
 ## @file
 ## @brief Mediator that resolves cross-domain signal connections.
 
+import logging
 from ppc.managers.connector_manager import ConnectorManager
 from ppc.managers.processing_manager import ProcessingManager
 from ppc.managers.ui_element_manager import UiElementManager
@@ -25,6 +26,7 @@ class Wiring:
         self._processing  = processing
         self._ui          = ui
         self._connections: list[tuple] = []
+        self._log = logging.getLogger('ppc.wiring')
 
     ## @brief Disconnect all previously established cross-domain connections.
     def reset(self):
@@ -36,7 +38,16 @@ class Wiring:
         self._connections.clear()
 
     ## @brief Connect all cross-domain signal paths using the declared subscription table.
+    ## @note No-op with a warning if called while connections from a previous resolve() are
+    ## still live — without this guard, a second resolve() without reset() in between would
+    ## duplicate every Qt signal connection, firing each slot multiple times per emission.
     def resolve(self):
+        if self._connections:
+            self._log.warning("resolve() called with %d live connections already established — "
+                               "call reset() first; skipping to avoid duplicate connections",
+                               len(self._connections))
+            return
+
         producers = self._processing.get_producers_by_field()
         elements  = self._ui.get_elements()
 
