@@ -7,7 +7,6 @@
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QSpinBox, QVBoxLayout
 )
-from PySide6.QtCore import Qt
 
 
 ## @brief Modal dialog for editing MQTT connection settings.

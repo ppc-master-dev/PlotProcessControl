@@ -20,7 +20,7 @@
 from PySide6.QtCore import QObject, Signal, QSettings
 from PySide6.QtWidgets import QLabel, QMenu
 from PySide6.QtGui import QAction
-from ppc.contracts import ContractDict, SetPoint
+from ppc.contracts import ContractDict
 
 
 ## @brief Interface contract for all connectors.

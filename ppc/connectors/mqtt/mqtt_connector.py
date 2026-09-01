@@ -4,7 +4,7 @@
 ## @file
 ## @brief Qt-facing MQTT connector: wires MqttPipeline into a Qt unit.
 
-from PySide6.QtCore import Signal, Slot, Qt, QSettings
+from PySide6.QtCore import Signal, Qt, QSettings
 from ppc.platform.app_identity import app_settings
 from ppc.connectors.abc.connector import Connector
 from ppc.connectors.atomic.mqtt_pipeline import MqttPipeline

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 
-import pytest
 from ppc.contracts import ContractDict, FieldSample, SetPoint, VALID_CAPABILITIES
 
 
