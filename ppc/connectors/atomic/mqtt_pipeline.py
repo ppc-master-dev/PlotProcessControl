@@ -14,8 +14,9 @@ from ppc.connectors.atomic.pipeline import Pipeline
 class MqttPipeline(Pipeline):
 
     ## @param topic Initial publish/subscribe topic, seeded into the transport (single source
-    ## of truth — see send()'s @note).
-    def __init__(self, topic: str = "diyPressoOne/settings"):
+    ## of truth — see send()'s @note). Required, not defaulted — the real default lives in
+    ## config.py's CONNECTOR_CONFIG; a second copy here only invited drift (see T106).
+    def __init__(self, topic: str):
         super().__init__(MqttController(), "mqtt_pipeline")
         self._transport.set_settings(topic=topic)
 
