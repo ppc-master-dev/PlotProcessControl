@@ -13,6 +13,9 @@ from ppc.connectors.atomic.mqtt_pipeline import MqttPipeline
 def pipeline():
     with patch('ppc.connectors.atomic.mqtt_pipeline.MqttController') as MockCtrl:
         mock_ctrl = MagicMock()
+        # send() reads the topic back from get_settings() (single source of truth is the
+        # transport, not a cached copy on the pipeline) — the mock must reflect that.
+        mock_ctrl.get_settings.return_value = {"topic": "diyPressoOne/settings"}
         MockCtrl.return_value = mock_ctrl
         yield MqttPipeline(topic="diyPressoOne/settings"), mock_ctrl
 
@@ -23,6 +26,16 @@ def test_send_builds_payload_and_publishes_to_topic(pipeline):
     pl, mock_ctrl = pipeline
     pl.send("pump", 1.0)
     mock_ctrl.send.assert_called_once_with("diyPressoOne/settings", "pump=1.00")
+
+
+def test_send_uses_topic_updated_after_construction(pipeline):
+    # Regression: send() previously cached the constructor's topic in a pipeline-local
+    # attribute, never re-read after a later set_settings(topic=...) — publish would
+    # silently keep going to the old topic while receive already used the new one.
+    pl, mock_ctrl = pipeline
+    mock_ctrl.get_settings.return_value = {"topic": "espresso/settings"}
+    pl.send("pump", 1.0)
+    mock_ctrl.send.assert_called_once_with("espresso/settings", "pump=1.00")
 
 
 def test_send_resets_builder_between_calls(pipeline):
