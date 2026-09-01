@@ -12,8 +12,8 @@ from ppc.managers.ui_element_manager import UiElementManager
 ## resolve() establishes the two cross-domain connections that neither manager owns alone:
 ## - Filter (Processing) → UI element: driven by the subscription table from UiElementManager
 ##   (get_subscriptions()); each element connects only to the filter whose field it declared.
-## - Input (UI) → Connector: every input widget's valueOutput fans out to ConnectorManager.send().
-##   Tag-to-connector gating is not resolved here — ConnectorManager.send() still broadcasts (T087).
+## - Input (UI) → Connector: every input widget's valueOutput fans out to ConnectorManager.send(),
+##   which routes to only the connector(s) whose accepts_tag() accepts that tag (T092/T095).
 ## Intra-domain connections (dataReady→process, connectionStatus, filterOutput forwarding)
 ## remain in ModuleManager._wire() as plain Facade passthroughs — they don't cross domains.
 ## Supports live re-wiring: call reset() then resolve() after a subscription change.

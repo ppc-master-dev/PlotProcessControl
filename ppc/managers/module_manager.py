@@ -15,8 +15,9 @@
 ##
 ## Cross-domain signal connections (Filter→Plot, Input→Connector) are resolved by the Wiring
 ## Mediator; intra-domain passthroughs (dataReady→process, connectionStatus, filterOutput)
-## stay in ModuleManager._wire(). The send path (Input→Connector) is still a broadcast —
-## ConnectorManager.send() fans out to every active connector. Tag→Connector gating deferred (T087).
+## stay in ModuleManager._wire(). The send path (Input→Connector) fans out through
+## ConnectorManager.send(), which dispatches only to connectors whose accepts_tag() accepts
+## that tag (T092/T095).
 ##
 ## @todo ModuleRegistry's module selection still requires an app restart to take effect
 ## ("Restart required to apply changes"). Planned direction: replace the static Registry with
