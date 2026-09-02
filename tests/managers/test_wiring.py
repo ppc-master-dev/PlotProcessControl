@@ -4,6 +4,7 @@
 ## @file
 ## @brief Unit tests for Wiring mediator.
 
+import logging
 from unittest.mock import MagicMock
 from ppc.managers.wiring import Wiring
 
@@ -118,3 +119,24 @@ def test_reset_then_resolve_connects_exactly_once():
 
     assert producer.filterOutput.connect.call_count == 2   # once per resolve()
     assert producer.filterOutput.disconnect.call_count == 1  # once on reset()
+
+
+def test_resolve_twice_without_reset_is_a_noop_with_warning(caplog):
+    # T097 point 2: resolve() called again while a previous resolve()'s connections
+    # are still live must not duplicate them — no reset() happened in between.
+    producer = _make_producer("t_act")
+    plot     = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_act": producer}
+    ui = _make_ui(
+        subscriptions={"plot_t_act": "t_act"},
+        elements={"plot_t_act": plot},
+    )
+
+    w = Wiring(MagicMock(), processing, ui)
+    w.resolve()
+    with caplog.at_level(logging.WARNING, logger='ppc.wiring'):
+        w.resolve()
+
+    assert producer.filterOutput.connect.call_count == 1
+    assert "resolve() called" in caplog.text
