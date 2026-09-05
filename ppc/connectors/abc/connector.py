@@ -11,11 +11,10 @@
 ## by MqttPipeline) lives under `atomic/`. The Connector (MqttConnector, SerialConnector) wraps
 ## exactly one Pipeline and adds nothing protocol-specific of its own — it is a pure Qt boundary:
 ## Signal handoff from background threads, the config dialog, and QSettings persistence. The
-## Connector ABC enforces connect()/disconnect()/open_config_dialog() via a check inside
-## __init__, not __init_subclass__ — that variant traverses the MRO correctly for Connector,
-## whereas Processor needs __init_subclass__ instead because Shiboken breaks the super() chain
-## on its Qt-facing multiple-inheritance subclasses (see Processor for why). Active Connectors
-## are discovered via Entry Points ("ppc.connectors") and owned by ConnectorManager (see @ref managers).
+## Connector ABC enforces connect()/disconnect()/open_config_dialog() via __init_subclass__,
+## same mechanism as Processor (see @ref processing) — not abc.ABCMeta, since that metaclass
+## conflicts with PySide6's QObject metaclass. Active Connectors are discovered via Entry
+## Points ("ppc.connectors") and owned by ConnectorManager (see @ref managers).
 
 from PySide6.QtCore import QObject, Signal, QSettings
 from PySide6.QtWidgets import QLabel, QMenu
@@ -24,7 +23,7 @@ from ppc.contracts import ContractDict
 
 
 ## @brief Interface contract for all connectors.
-## Each connector must implement connect(), disconnect() and open_config_dialog().
+## Each connector must implement open(), close() and open_config_dialog().
 ## get_menu() and get_status_widget() are optional hooks for dynamic UI contribution.
 ## Subclasses declare their data contract via class attributes (see @ref contracts):
 ## @code
@@ -43,11 +42,17 @@ class Connector(QObject):
     capability  = None               ##< "out" or "inout" — set by each subclass.
     _send_tags: list | None = None   ##< Tags accepted by send(); None = accept all. Override in subclass.
 
+    ## @note Enforces the interface contract at subclass-definition time, not at instantiation —
+    ## same mechanism as Processor (see @ref processing). Not abc.ABCMeta: that metaclass
+    ## conflicts with PySide6's QObject metaclass.
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for m in ('open', 'close', 'open_config_dialog'):
+            if getattr(cls, m) is getattr(Connector, m):
+                raise TypeError(f"{cls.__name__} must implement '{m}'")
+
     def __init__(self, parent=None, *, name: str = "?"):
         super().__init__(parent)
-        for m in ('connect', 'disconnect', 'open_config_dialog'):
-            if getattr(type(self), m) is getattr(Connector, m):
-                raise TypeError(f"{type(self).__name__} must implement '{m}'")
         self._name          = name
         self._connected     = False
         self._act_connect: QAction | None    = None
@@ -57,10 +62,10 @@ class Connector(QObject):
         self.statusChanged.connect(self._update_status)
 
     ## @brief Open the connection. Must be overridden; the base implementation is an unreachable stub.
-    def connect(self) -> None: ...
+    def open(self) -> None: ...
 
     ## @brief Close the connection. Must be overridden; the base implementation is an unreachable stub.
-    def disconnect(self) -> None: ...
+    def close(self) -> None: ...
 
     ## @brief Open the connector's configuration dialog.
     ## @return True if the user accepted the dialog. Must be overridden; the base implementation
@@ -87,8 +92,8 @@ class Connector(QObject):
         act_configure  = QAction("Configure...", menu)
         self._act_connect.setEnabled(not self._connected)
         self._act_disconnect.setEnabled(self._connected)
-        self._act_connect.triggered.connect(self.connect)
-        self._act_disconnect.triggered.connect(self.disconnect)
+        self._act_connect.triggered.connect(self.open)
+        self._act_disconnect.triggered.connect(self.close)
         act_configure.triggered.connect(lambda: self.open_config_dialog())
         menu.addAction(self._act_connect)
         menu.addAction(self._act_disconnect)
@@ -114,7 +119,7 @@ class Connector(QObject):
     ## No-op by default; override in subclasses that persist settings.
     def save_settings(self, s: QSettings) -> None: ...
 
-    ## @brief Whether ConnectorManager should call connect() right after load_settings().
+    ## @brief Whether ConnectorManager should call open() right after load_settings().
     ## False by default; override for connectors where a persisted configuration implies
     ## the user wants to connect automatically on startup.
     def should_auto_connect(self, s: QSettings) -> bool:

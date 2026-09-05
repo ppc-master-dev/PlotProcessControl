@@ -55,16 +55,16 @@ def test_init_loads_connector_settings_after_wiring(manager):
 
 # ── delegation ────────────────────────────────────────────────────────────────
 
-def test_connect_delegates_to_connectors(manager):
+def test_open_delegates_to_connectors(manager):
     mgr, _, mock_connectors, *_ = manager
-    mgr.connect()
-    mock_connectors.connect.assert_called_once()
+    mgr.open()
+    mock_connectors.open.assert_called_once()
 
 
-def test_disconnect_delegates_to_connectors(manager):
+def test_close_delegates_to_connectors(manager):
     mgr, _, mock_connectors, *_ = manager
-    mgr.disconnect()
-    mock_connectors.disconnect.assert_called_once()
+    mgr.close()
+    mock_connectors.close.assert_called_once()
 
 
 def test_send_delegates_to_connectors(manager):

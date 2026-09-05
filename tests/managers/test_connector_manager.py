@@ -61,5 +61,5 @@ def test_load_settings_auto_connects_only_when_declared(manager):
 
     mgr.load_settings()
 
-    mock_mqtt.connect.assert_called_once()
-    mock_serial.connect.assert_not_called()
+    mock_mqtt.open.assert_called_once()
+    mock_serial.open.assert_not_called()

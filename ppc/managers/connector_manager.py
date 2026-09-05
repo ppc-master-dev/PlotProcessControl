@@ -42,15 +42,15 @@ class ConnectorManager(QObject):
         for c in self._connectors:
             c.load_settings(s)
             if c.should_auto_connect(s):
-                c.connect()
+                c.open()
 
-    def connect(self):
+    def open(self):
         for c in self._connectors:
-            c.connect()
+            c.open()
 
-    def disconnect(self):
+    def close(self):
         for c in self._connectors:
-            c.disconnect()
+            c.close()
 
     ## @brief Dispatch a tag/value pair to the connector(s) that declared interest in that tag.
     def send(self, tag: str, value: float):

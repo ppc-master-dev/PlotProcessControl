@@ -43,11 +43,11 @@ class SerialConnector(Connector):
         self._pipeline.send(tag, value)
 
     ## @brief Open the serial port.
-    def connect(self) -> None:
+    def open(self) -> None:
         self._pipeline.start_connection()
 
     ## @brief Close the serial port.
-    def disconnect(self) -> None:
+    def close(self) -> None:
         self._pipeline.stop_connection()
 
     ## @brief Return current serial settings as a dict.

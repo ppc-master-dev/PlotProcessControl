@@ -43,7 +43,7 @@ class ModuleManager(QObject):
 
     ## @brief Wire connectors, processing and widgets together; load persisted connector settings last.
     ## @note Call order matters: _wire() must run before load_settings(), since load_settings() may
-    ## trigger an immediate connector.connect() that starts emitting dataReady.
+    ## trigger an immediate connector.open() that starts emitting dataReady.
     def __init__(self, parent=None):
         super().__init__(parent)
         self._registry   = ModuleRegistry(parent=self)
@@ -69,11 +69,11 @@ class ModuleManager(QObject):
         self._wiring.reset()
         self._wiring.resolve()
 
-    def connect(self):
-        self._connectors.connect()
+    def open(self):
+        self._connectors.open()
 
-    def disconnect(self):
-        self._connectors.disconnect()
+    def close(self):
+        self._connectors.close()
 
     def send(self, tag: str, value: float):
         self._connectors.send(tag, value)

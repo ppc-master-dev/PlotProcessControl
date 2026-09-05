@@ -41,10 +41,10 @@ class MqttConnector(Connector):
         self._pipeline.set_output_callback(self._raw_data.emit)
         self._pipeline.set_status_callback(self._raw_status.emit)
 
-    def connect(self) -> None:
+    def open(self) -> None:
         self._pipeline.start_connection()
 
-    def disconnect(self) -> None:
+    def close(self) -> None:
         self._pipeline.stop_connection()
 
     ## @brief Forward a tag/value pair to the pipeline for serialization and publish.

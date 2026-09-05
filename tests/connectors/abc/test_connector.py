@@ -10,10 +10,10 @@ from ppc.platform.app_identity import app_settings
 
 
 class _FakeConnector(Connector):
-    def connect(self) -> None:
+    def open(self) -> None:
         pass
 
-    def disconnect(self) -> None:
+    def close(self) -> None:
         pass
 
     def open_config_dialog(self, parent=None) -> bool:

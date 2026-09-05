@@ -98,7 +98,7 @@ class MainWindow(QMainWindow):
 
     ## @note Qt calls this automatically when the window is closing; disconnects all connectors first.
     def closeEvent(self, event):
-        self.module_manager.disconnect()
+        self.module_manager.close()
         super().closeEvent(event)
 
 if __name__ == "__main__":
