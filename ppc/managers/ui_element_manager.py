@@ -4,11 +4,22 @@
 ## @file
 ## @brief Manages all UI widgets discovered via Entry Points.
 
+from typing import Protocol, cast
 from PySide6.QtCore import QObject, QSettings
 from ppc.platform.app_identity import app_settings, settings_list
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
 from ppc.contracts import SetPoint
+
+
+## @brief Structural shape Wiring needs from a field-consuming UI element — the single
+## receiver slot both QtPlotTemplate and QtInputTemplate expose.
+## @note Protocol, not a shared base class: QtInputTemplate(QWidget) and QtPlotTemplate
+## (pg.PlotWidget) have different Qt base classes — a real ABC risks the Shiboken/metaclass
+## conflict already worked around differently for Connector/Processor (see T086). Mirrors
+## FieldProducer's placement precedent in processing_manager.py.
+class FieldConsumer(Protocol):
+    def on_field_sample(self, field: str, timestamp: float, value: float) -> None: ...
 
 
 ## @brief Owns and manages all active UI widgets (plots and inputs).
@@ -56,8 +67,12 @@ class UiElementManager(QObject):
         return [e for e in self._elements.values() if e.output_type is SetPoint]
 
     ## @brief Return all elements by key for selective lookup in Wiring.
-    def get_elements(self) -> dict:
-        return self._elements
+    ## @note self._elements is stored as dict[str, object] (T103's known typing gap —
+    ## Entry Points-loaded instances have no common static type); cast here documents that
+    ## Wiring's actual runtime requirement is narrower (FieldConsumer) without pretending
+    ## the whole class is typed that way yet.
+    def get_elements(self) -> dict[str, FieldConsumer]:
+        return cast(dict[str, FieldConsumer], self._elements)
 
     ## @brief Return the connection table: {ui_key: field_name}.
     ## Used by Wiring to connect each element to its declared filter source.

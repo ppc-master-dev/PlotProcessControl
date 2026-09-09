@@ -25,7 +25,7 @@ import logging
 ## @ingroup ui
 class QtInputTemplate(QWidget):
 
-    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via onFieldReceived() for display.
+    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample() for display.
     output_type = SetPoint     ##< Produces (tag, value) via valueOutput.
     capability  = "inout"
 
@@ -115,9 +115,11 @@ class QtInputTemplate(QWidget):
     def get_field(self) -> str | None:
         return self._tag
 
-    ## @brief Slot: update displayed value when the incoming tag matches this widget's tag.
-    def onFieldReceived(self, tag:str, value: float):
-        if tag == self._tag:
+    ## @brief Slot: update displayed value when the incoming field matches this widget's tag.
+    ## @note timestamp is part of the Protocol's shared signature but unused here — this
+    ## widget only ever displays the latest value, it keeps no history.
+    def on_field_sample(self, field: str, timestamp: float, value: float):
+        if field == self._tag:
             self.setValue(value)
 
     ## @brief Retranslates all UI strings on runtime language change.

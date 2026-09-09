@@ -27,15 +27,15 @@ def test_tag_none_by_default(qtbot):
     assert w.get_field() is None
 
 
-# ── onFieldReceived() ─────────────────────────────────────────────────────────
+# ── on_field_sample() ─────────────────────────────────────────────────────────
 
-def test_on_field_received_updates_value_when_tag_matches(widget):
-    widget.onFieldReceived("t_set", 42.0)
+def test_on_field_sample_updates_value_when_tag_matches(widget):
+    widget.on_field_sample("t_set", 0.0, 42.0)
     assert widget._now_value == 42.0
 
 
-def test_on_field_received_ignores_mismatched_tag(widget):
-    widget.onFieldReceived("other_tag", 42.0)
+def test_on_field_sample_ignores_mismatched_tag(widget):
+    widget.on_field_sample("other_tag", 0.0, 42.0)
     assert widget._now_value is None
 
 
@@ -71,9 +71,10 @@ def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
 
 
 # ── contract shape ────────────────────────────────────────────────────────────
-## @note Regression guard, not a behavior test: QtInputTemplate must not gain a .replot()
-## method under the same name as QtPlotTemplate's — see ppc_code_smells.txt point 13/T104
-## for the Wiring.resolve() risk this distinction protects against.
+## @note T104: QtInputTemplate and QtPlotTemplate now share on_field_sample() under the
+## FieldConsumer Protocol (ppc/managers/ui_element_manager.py) — Wiring.resolve() connects
+## to this name generically instead of hardcoding .replot(), closing the crash risk
+## flagged in ppc_code_smells.txt point 13.
 
-def test_input_template_has_no_replot_method(widget):
-    assert not hasattr(widget, "replot")
+def test_input_template_satisfies_field_consumer(widget):
+    assert hasattr(widget, "on_field_sample")

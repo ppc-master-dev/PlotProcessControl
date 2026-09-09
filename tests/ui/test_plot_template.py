@@ -27,40 +27,40 @@ def test_y_label_empty_at_construction(plot):
 
 # ── lazy curve allocation ────────────────────────────────────────────────────────
 
-def test_replot_creates_curve_on_first_call(plot):
-    plot.replot("t_act", 1000.0, 90.0)
+def test_on_field_sample_creates_curve_on_first_call(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
     assert "t_act" in plot.get_fields()
 
 
-def test_replot_second_field_creates_second_curve(plot):
-    plot.replot("t_act", 1000.0, 90.0)
-    plot.replot("t_set", 1001.0, 85.0)
+def test_on_field_sample_second_field_creates_second_curve(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_set", 1001.0, 85.0)
     assert set(plot.get_fields()) == {"t_act", "t_set"}
 
 
-def test_replot_same_field_twice_no_duplicate(plot):
-    plot.replot("t_act", 1000.0, 90.0)
-    plot.replot("t_act", 1001.0, 91.0)
+def test_on_field_sample_same_field_twice_no_duplicate(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_act", 1001.0, 91.0)
     assert plot.get_fields().count("t_act") == 1
 
 
 # ── y label ─────────────────────────────────────────────────────────────────────
 
 def test_y_label_set_on_first_curve(plot):
-    plot.replot("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_act", 1000.0, 90.0)
     assert plot._y_label == "t_act"
 
 
 def test_y_label_not_overwritten_by_second_curve(plot):
-    plot.replot("t_act", 1000.0, 90.0)
-    plot.replot("t_set", 1001.0, 85.0)
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_set", 1001.0, 85.0)
     assert plot._y_label == "t_act"
 
 
 # ── data integrity ───────────────────────────────────────────────────────────────
 
-def test_replot_stores_value_in_buffer(plot):
-    plot.replot("t_act", 1000.0, 90.0)
+def test_on_field_sample_stores_value_in_buffer(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
     assert list(plot._value_buffers["t_act"]) == [90.0]
     assert list(plot._time_buffers["t_act"]) == [1000.0]
 
@@ -69,18 +69,18 @@ def test_replot_stores_value_in_buffer(plot):
 
 def test_inject_nan_only_affects_the_given_field(plot):
     import math
-    plot.replot("t_act", 1000.0, 90.0)
-    plot.replot("t_set", 1001.0, 85.0)
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_set", 1001.0, 85.0)
     plot._inject_nan("t_act")
     assert math.isnan(list(plot._value_buffers["t_act"])[-1])
     assert list(plot._value_buffers["t_set"])[-1] == pytest.approx(85.0)
 
 
 def test_each_field_gets_its_own_watchdog_timer(plot):
-    plot.replot("t_act", 1000.0, 90.0)
-    plot.replot("t_set", 1001.0, 85.0)
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_set", 1001.0, 85.0)
     assert plot._watchdogs["t_act"] is not plot._watchdogs["t_set"]
 
 
-def test_no_watchdogs_before_any_replot(plot):
+def test_no_watchdogs_before_any_on_field_sample(plot):
     assert plot._watchdogs == {}

@@ -38,7 +38,7 @@ def test_resolve_connects_subscribed_producer_to_element():
 
     Wiring(MagicMock(), processing, ui).resolve()
 
-    producer.filterOutput.connect.assert_called_once_with(plot.replot)
+    producer.filterOutput.connect.assert_called_once_with(plot.on_field_sample)
 
 
 def test_resolve_does_not_connect_unsubscribed_producer():
@@ -54,7 +54,7 @@ def test_resolve_does_not_connect_unsubscribed_producer():
 
     Wiring(MagicMock(), processing, ui).resolve()
 
-    p_act.filterOutput.connect.assert_called_once_with(plot.replot)
+    p_act.filterOutput.connect.assert_called_once_with(plot.on_field_sample)
     p_set.filterOutput.connect.assert_not_called()
 
 

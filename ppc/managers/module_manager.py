@@ -58,8 +58,9 @@ class ModuleManager(QObject):
     def _wire(self):
         self._connectors.dataReady.connect(self._processing.process)
         for key, w in self._ui.get_elements().items():
-            if hasattr(w, 'tagChanged'):
-                w.tagChanged.connect(lambda field, k=key: self._on_tag_changed(k, field))
+            tag_changed = getattr(w, 'tagChanged', None)
+            if tag_changed is not None:
+                tag_changed.connect(lambda field, k=key: self._on_tag_changed(k, field))
         self._wiring.resolve()
 
     ## @brief Re-wire after a subscription change triggered by a QtInputTemplate config menu.

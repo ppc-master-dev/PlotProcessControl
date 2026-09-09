@@ -55,7 +55,7 @@ class Wiring:
             if field not in producers or ui_key not in elements:
                 continue
             signal = producers[field].filterOutput
-            slot   = elements[ui_key].replot
+            slot   = elements[ui_key].on_field_sample
             signal.connect(slot)
             self._connections.append((signal, slot))
 

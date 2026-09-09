@@ -29,7 +29,7 @@ _COLORS = [
 ## @ingroup ui
 class QtPlotTemplate(pg.PlotWidget):
 
-    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via replot().
+    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
     output_type = None         ##< Pure display sink — no output signal.
     capability  = "in"
 
@@ -74,11 +74,11 @@ class QtPlotTemplate(pg.PlotWidget):
             self._dateAxis.setLabel(self.tr('Time'))
         super().changeEvent(event)
 
-    ## @brief Append a data point, allocating a new curve on first encounter of a field.
+    ## @brief Receive a field sample, allocating a new curve on first encounter of a field.
     ## @param field     Field name — curve is created lazily if not yet seen.
     ## @param timestamp Unix timestamp in seconds.
     ## @param value     Numeric value to plot.
-    def replot(self, field: str, timestamp: float, value: float):
+    def on_field_sample(self, field: str, timestamp: float, value: float):
         if field not in self._curves:
             self._allocate_curve(field)
         self._watchdogs[field].start()
