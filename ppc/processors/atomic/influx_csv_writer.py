@@ -27,6 +27,8 @@ class InfluxCsvWriter(Processor):
         self._writer = CsvWriter()
         self._fields = fields
         self._labels = labels or {}
+        self._cached_date: str | None = None  ##< Invalidates _cached_filepath on day rollover (T050).
+        self._cached_filepath: Path | None = None
 
     @property
     def data_history(self):
@@ -50,8 +52,6 @@ class InfluxCsvWriter(Processor):
 
     ## @brief Enrich one record with wall-clock time and append it to today's session file.
     ## @param data Dict with field names as keys; 'time' is kept as the raw device timestamp.
-    ## @note Picks the first *.csv found in today's folder via glob() if one exists — not
-    ## necessarily the file from the current session if multiple CSVs were left in the folder.
     ## @note If a field selection is set, it narrows data.items() before the timestamp is merged
     ## in — time_str is always written regardless of the selection. Label overrides are applied
     ## after narrowing, renaming the surviving keys into CSV headers.
@@ -65,10 +65,21 @@ class InfluxCsvWriter(Processor):
             data = {self._labels.get(k, k): v for k, v in data.items()}
         enriched = {'time_str': now.strftime("%Y-%m-%dT%H:%M:%S"), **data}
 
-        today = self._data_history / now.strftime("%Y-%m-%d")
-        today.mkdir(parents=True, exist_ok=True)
+        self._writer.write(self._get_filepath(now), enriched)
 
-        existing = next(today.glob("*.csv"), None)
-        filepath = existing if existing else today / now.strftime("%Hh%Mm%Ss.csv")
-
-        self._writer.write(filepath, enriched)
+    ## @brief Return today's session filepath, caching it for the rest of the calendar day.
+    ## @note T050: mkdir()/glob() only run once per day rollover instead of once per record —
+    ## on HDD (see docs/fileio-performance.md) that's the difference between a directory scan
+    ## per data point and one per session. Picks the first *.csv found in today's folder if one
+    ## exists — not necessarily the file from the current session if multiple CSVs were left in
+    ## the folder — same lookup as before, just cached instead of repeated.
+    def _get_filepath(self, now: datetime.datetime) -> Path:
+        date_str = now.strftime("%Y-%m-%d")
+        if self._cached_date != date_str:
+            today = self._data_history / date_str
+            today.mkdir(parents=True, exist_ok=True)
+            existing = next(today.glob("*.csv"), None)
+            self._cached_filepath = existing if existing else today / now.strftime("%Hh%Mm%Ss.csv")
+            self._cached_date = date_str
+        assert self._cached_filepath is not None
+        return self._cached_filepath
