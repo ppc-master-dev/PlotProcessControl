@@ -41,9 +41,11 @@ class MqttConnector(Connector):
         self._pipeline.set_output_callback(self._raw_data.emit)
         self._pipeline.set_status_callback(self._raw_status.emit)
 
+    ## @brief Start the MQTT connection via the pipeline.
     def open(self) -> None:
         self._pipeline.start_connection()
 
+    ## @brief Stop the MQTT connection via the pipeline.
     def close(self) -> None:
         self._pipeline.stop_connection()
 

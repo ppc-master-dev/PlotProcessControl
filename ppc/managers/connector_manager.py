@@ -44,10 +44,12 @@ class ConnectorManager(QObject):
             if c.should_auto_connect(s):
                 c.open()
 
+    ## @brief Open every active connector.
     def open(self):
         for c in self._connectors:
             c.open()
 
+    ## @brief Close every active connector.
     def close(self):
         for c in self._connectors:
             c.close()
@@ -58,6 +60,7 @@ class ConnectorManager(QObject):
             if c.accepts_tag(tag):
                 c.send(tag, value)
 
+    ## @brief Open every active connector's configuration dialog.
     def open_config_dialog(self, parent=None):
         for c in self._connectors:
             c.open_config_dialog(parent)

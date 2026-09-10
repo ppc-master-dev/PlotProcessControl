@@ -16,6 +16,8 @@ import logging
 ## @ingroup connectors
 class MqttController:
 
+    ## @brief Construct the paho client and its callback wiring; connection settings start at
+    ## localhost:1883 with no topic until set_settings() configures one.
     def __init__(self):
         self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         self._client.on_connect    = self._on_connect

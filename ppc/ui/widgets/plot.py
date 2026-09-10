@@ -177,6 +177,8 @@ class QtPlotTemplate(pg.PlotWidget):
         self._right_vb.setGeometry(self.plotItem.vb.sceneBoundingRect())
         self._right_vb.linkedViewChanged(self.plotItem.vb, self._right_vb.XAxis)
 
+    ## @brief Return the "Rename.../Auto Range/Set Range.../Set Label..." QMenu built at
+    ## construction time.
     def get_menu(self) -> QMenu:
         return self._menu
 

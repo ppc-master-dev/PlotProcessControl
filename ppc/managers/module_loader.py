@@ -13,7 +13,7 @@ _log = logging.getLogger('ppc.module_loader')
 ## @brief Loads active modules from Entry Points.
 ## Qt-free. Callers pass active keys and optional constructor kwargs per key.
 ## Active keys are typically read from QSettings by the caller.
-## @note Module-level logger, not self._log — every method here is a @staticmethod, there is
+## @note Module-level logger, not self._log — every method here is a \@staticmethod, there is
 ## no instance to hold one.
 class ModuleLoader:
 
@@ -49,6 +49,7 @@ class ModuleLoader:
     ## @brief Instantiate a list of {"key": instance_id, "type": entry_point_key} entries —
     ## the T089 multi-instance form: several instances can share one type (e.g. two
     ## QtDataFilter instances filtering different fields), each with its own key.
+    ## @param group      Entry Point group name (e.g. "ppc.processors").
     ## @param instances  Each entry's "type" is looked up in available(group) for the class;
     ## "key" becomes the instance's `_module_key` (settings identity, stable across whatever
     ## the instance's own configurable state is).

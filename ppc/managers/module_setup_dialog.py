@@ -14,6 +14,10 @@ from PySide6.QtWidgets import (
 ## All modules are pre-checked by default.
 class ModuleSetupDialog(QDialog):
 
+    ## @param available_connectors  Connector Entry Point keys to offer, all pre-checked.
+    ## @param available_processors  Processor Entry Point keys to offer, all pre-checked.
+    ## @param available_ui_elements UI Element Entry Point keys to offer, all pre-checked.
+    ## @param parent Qt parent widget.
     def __init__(self, available_connectors: list[str], available_processors: list[str],
                  available_ui_elements: list[str], parent=None):
         super().__init__(parent)
@@ -57,11 +61,14 @@ class ModuleSetupDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    ## @brief Return the Connector Entry Point keys left checked.
     def get_active_connectors(self) -> list[str]:
         return [k for k, cb in self._conn_checks.items() if cb.isChecked()]
 
+    ## @brief Return the Processor Entry Point keys left checked.
     def get_active_processors(self) -> list[str]:
         return [k for k, cb in self._proc_checks.items() if cb.isChecked()]
 
+    ## @brief Return the UI Element Entry Point keys left checked.
     def get_active_ui_elements(self) -> list[str]:
         return [k for k, cb in self._ui_checks.items() if cb.isChecked()]

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QMenu
 ## the same reason: contracts.py is imported by Atomic code and must stay Qt-free.
 class FieldProducer(Protocol):
     filterOutput: SignalInstance
+    ## @brief Return the field name this producer emits via filterOutput.
     def get_field(self) -> str: ...
 
 

@@ -19,6 +19,10 @@ from ppc.contracts import SetPoint
 ## conflict already worked around differently for Connector/Processor (see T086). Mirrors
 ## FieldProducer's placement precedent in processing_manager.py.
 class FieldConsumer(Protocol):
+    ## @brief Receive one field's latest sample.
+    ## @param field     Field name.
+    ## @param timestamp Unix timestamp in seconds.
+    ## @param value     Numeric value.
     def on_field_sample(self, field: str, timestamp: float, value: float) -> None: ...
 
 

@@ -13,6 +13,7 @@ from ppc.connectors.atomic.pipeline import Pipeline
 ## @ingroup connectors
 class SerialPipeline(Pipeline):
 
+    ## @brief Compose a fresh SerialController into the shared Pipeline base.
     def __init__(self):
         super().__init__(SerialController(), "serial_pipeline")
 

@@ -22,6 +22,9 @@ from ppc.managers.ui_element_manager import UiElementManager
 ## @ingroup managers
 class Wiring:
 
+    ## @param connectors The active ConnectorManager.
+    ## @param processing The active ProcessingManager.
+    ## @param ui         The active UiElementManager.
     def __init__(self, connectors: ConnectorManager, processing: ProcessingManager, ui: UiElementManager):
         self._connectors  = connectors
         self._processing  = processing

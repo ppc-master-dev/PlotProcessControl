@@ -65,6 +65,7 @@ class QtDisplayBoard(QWidget):
         self._grid.addWidget(value_label, row, 1)
         self._value_labels[field] = value_label
 
+    ## @brief Return the "Rename.../Subscribe to..." QMenu built at construction time.
     def get_menu(self) -> QMenu:
         return self._menu
 

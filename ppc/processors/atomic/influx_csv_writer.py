@@ -30,6 +30,7 @@ class InfluxCsvWriter(Processor):
         self._cached_date: str | None = None  ##< Invalidates _cached_filepath on day rollover (T050).
         self._cached_filepath: Path | None = None
 
+    ## @brief Return the root folder for per-day session subfolders.
     @property
     def data_history(self):
         return self._data_history

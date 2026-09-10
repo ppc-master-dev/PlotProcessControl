@@ -11,6 +11,7 @@ import re, logging, time
 ## Returns an empty dict on malformed input.
 ## @ingroup connectors
 class InfluxParser:
+    ## @brief Start with no cached measurement name.
     def __init__(self):
         self._measurement_name = None
         self._log = logging.getLogger('ppc.influx_parser')

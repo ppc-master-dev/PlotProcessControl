@@ -28,11 +28,14 @@ class JsonFormatter(logging.Formatter):
 ## @ingroup platform
 class LogController:
 
+    ## @brief Return the existing instance, constructing it once on first call.
     def __new__(cls):
         if not hasattr(cls, 'inst'):
             cls.inst = super().__new__(cls)
         return cls.inst
 
+    ## @brief No-op after the first call — __new__ always returns the same instance, so this
+    ## guard keeps handlers from being added twice.
     def __init__(self):
         if hasattr(self, '_initialized'):
             return

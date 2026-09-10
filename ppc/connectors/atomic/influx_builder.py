@@ -9,6 +9,7 @@
 ## @ingroup connectors
 class InfluxBuilder:
 
+    ## @brief Start with an empty field set.
     def __init__(self):
         self._fields = {}
 

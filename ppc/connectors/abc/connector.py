@@ -51,6 +51,9 @@ class Connector(QObject):
             if getattr(cls, m) is getattr(Connector, m):
                 raise TypeError(f"{cls.__name__} must implement '{m}'")
 
+    ## @param parent Qt parent object.
+    ## @param name   Connector display name — used in the status label and, lowercased, as the
+    ## default settings_group.
     def __init__(self, parent=None, *, name: str = "?"):
         super().__init__(parent)
         self._name          = name

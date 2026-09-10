@@ -20,6 +20,7 @@ from ppc.config import PROCESSOR_CONFIG
 ## @ingroup managers
 class ModuleRegistry(QObject):
 
+    ## @brief No state of its own — everything is read fresh from QSettings on each call.
     def __init__(self, parent=None):
         super().__init__(parent)
 

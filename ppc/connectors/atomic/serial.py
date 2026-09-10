@@ -15,6 +15,8 @@ import logging
 ## callbacks must hand off to the main/Qt thread themselves (see SerialConnector's QueuedConnection signals).
 ## @ingroup connectors
 class SerialController:
+    ## @brief Construct with default port/baudrate; the reader thread does not start until
+    ## start_connection() is called.
     def __init__(self):
         self._port     = "/dev/ttyACM0"
         self._baudrate = 115200

@@ -37,6 +37,7 @@ class QtCsvWriter(QObject, Processor):
         except Exception as e:
             self._log.error("csv write failed: %s", e)
 
+    ## @brief Return a QMenu with "Open Output Folder" and "Configure Fields..." actions.
     def get_menu(self) -> QMenu:
         menu = QMenu("CSV Writer")
         act_open = QAction("Open Output Folder", menu)

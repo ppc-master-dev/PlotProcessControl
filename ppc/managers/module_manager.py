@@ -100,12 +100,15 @@ class ModuleManager(QObject):
         self._wiring.reset()
         self._wiring.resolve()
 
+    ## @brief Open every active connector.
     def open(self):
         self._connectors.open()
 
+    ## @brief Close every active connector.
     def close(self):
         self._connectors.close()
 
+    ## @brief Forward a tag/value pair to ConnectorManager.send().
     def send(self, tag: str, value: float):
         self._connectors.send(tag, value)
 
@@ -113,9 +116,11 @@ class ModuleManager(QObject):
     def open_connector_config(self, parent=None):
         self._connectors.open_config_dialog(parent)
 
+    ## @brief Return active plot widgets, for MainWindow's layout.
     def get_plot_widgets(self) -> list:
         return self._ui.get_plot_widgets()
 
+    ## @brief Return active input widgets, for MainWindow's layout.
     def get_input_widgets(self) -> list:
         return self._ui.get_input_widgets()
 

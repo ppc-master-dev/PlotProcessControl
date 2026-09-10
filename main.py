@@ -45,6 +45,8 @@ def _load_language(locale: str) -> bool:
 ## @ingroup managers
 class MainWindow(QMainWindow):
 
+    ## @brief Build the main window: construct ModuleManager, collect module/language menus,
+    ## wire the status bar, and lay out plot/input widgets in a fixed two-column split.
     def __init__(self):
         super().__init__()
 
