@@ -4,38 +4,14 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main.py" line="50"/>
-        <location filename="../main.py" line="124"/>
-        <source>DiY-Presso</source>
+        <location filename="../main.py" line="51"/>
+        <location filename="../main.py" line="94"/>
+        <source>Plot, Process &amp; Control</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../main.py" line="60"/>
-        <location filename="../main.py" line="125"/>
-        <source>Connectors</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../main.py" line="61"/>
-        <location filename="../main.py" line="126"/>
-        <source>Connect</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../main.py" line="62"/>
-        <location filename="../main.py" line="127"/>
-        <source>Disconnect</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../main.py" line="63"/>
-        <location filename="../main.py" line="128"/>
-        <source>Configure...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../main.py" line="82"/>
-        <location filename="../main.py" line="129"/>
+        <location filename="../main.py" line="58"/>
+        <location filename="../main.py" line="95"/>
         <source>Language</source>
         <translation type="unfinished"></translation>
     </message>
@@ -43,54 +19,81 @@
 <context>
     <name>MqttConfigDialog</name>
     <message>
-        <location filename="../ui/dialogs/ppc_mqtt_config_dialog.py" line="23"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="24"/>
         <source>MQTT Configuration</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/dialogs/ppc_mqtt_config_dialog.py" line="36"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="37"/>
         <source>Broker</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/dialogs/ppc_mqtt_config_dialog.py" line="37"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="38"/>
         <source>Port</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/dialogs/ppc_mqtt_config_dialog.py" line="38"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="39"/>
         <source>Topic</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/dialogs/ppc_mqtt_config_dialog.py" line="39"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="40"/>
         <source>Keep Alive (s)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>inputTemplate</name>
+    <name>QtInputTemplate</name>
     <message>
-        <location filename="../ui/widgets/ppc_input.py" line="43"/>
+        <location filename="../ppc/ui/widgets/input.py" line="56"/>
+        <location filename="../ppc/ui/widgets/input.py" line="132"/>
         <source>Setpoint: No Value</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/widgets/ppc_input.py" line="46"/>
+        <location filename="../ppc/ui/widgets/input.py" line="59"/>
+        <location filename="../ppc/ui/widgets/input.py" line="130"/>
         <source>Set Value</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/widgets/ppc_input.py" line="93"/>
+        <location filename="../ppc/ui/widgets/input.py" line="106"/>
+        <location filename="../ppc/ui/widgets/input.py" line="134"/>
         <source>Setpoint</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>plotTemplate</name>
+    <name>QtPlotTemplate</name>
     <message>
-        <location filename="../ui/widgets/ppc_plot.py" line="33"/>
+        <location filename="../ppc/ui/widgets/plot.py" line="56"/>
+        <location filename="../ppc/ui/widgets/plot.py" line="80"/>
         <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SerialConfigDialog</name>
+    <message>
+        <location filename="../ppc/connectors/serial/serial_config_dialog.py" line="23"/>
+        <source>Serial Configuration</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/serial/serial_config_dialog.py" line="35"/>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/serial/serial_config_dialog.py" line="48"/>
+        <source>Port</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/serial/serial_config_dialog.py" line="49"/>
+        <source>Baudrate</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
