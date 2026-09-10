@@ -27,6 +27,10 @@ class ModuleLoader:
     ## @note Keys not found in available(group) are logged and skipped, not raised as an error —
     ## a stale QSettings entry (e.g. a module renamed or removed since it was persisted) must
     ## not block loading of the other active modules.
+    ## @note Tags each instance with its own Entry Point key as `_module_key` — the one stable
+    ## identity available for a module whose configured state (e.g. QtDataFilter's field) can
+    ## itself change at runtime. Deriving a settings group from mutable state would break on
+    ## rename (the group name would move with it); the key never changes.
     @staticmethod
     def instantiate(group: str, active: list[str], config: dict | None = None) -> list:
         available = ModuleLoader.available(group)
@@ -37,5 +41,35 @@ class ModuleLoader:
                               "Entry Points, skipping", key, group)
                 continue
             kwargs = (config or {}).get(key, {})
-            result.append(available[key](**kwargs))
+            instance = available[key](**kwargs)
+            instance._module_key = key
+            result.append(instance)
+        return result
+
+    ## @brief Instantiate a list of {"key": instance_id, "type": entry_point_key} entries —
+    ## the T089 multi-instance form: several instances can share one type (e.g. two
+    ## QtDataFilter instances filtering different fields), each with its own key.
+    ## @param instances  Each entry's "type" is looked up in available(group) for the class;
+    ## "key" becomes the instance's `_module_key` (settings identity, stable across whatever
+    ## the instance's own configurable state is).
+    ## @param type_config Bootstrap kwargs keyed by type (not by instance key) — every new
+    ## instance of a type starts from the same generic construction values; per-instance
+    ## divergence (e.g. one filter's field vs. another's) is expected to arrive via each
+    ## instance's own load_settings(), not from this bootstrap config.
+    @staticmethod
+    def instantiate_instances(group: str, instances: list[dict[str, str]],
+                               type_config: dict | None = None) -> list:
+        available = ModuleLoader.available(group)
+        result = []
+        for inst in instances:
+            key, type_ = inst["key"], inst["type"]
+            if type_ not in available:
+                _log.warning("unknown module type '%s' (instance '%s') in group '%s' — "
+                              "not registered via Entry Points, skipping", type_, key, group)
+                continue
+            kwargs = (type_config or {}).get(type_, {})
+            instance = available[type_](**kwargs)
+            instance._module_key  = key
+            instance._module_type = type_
+            result.append(instance)
         return result

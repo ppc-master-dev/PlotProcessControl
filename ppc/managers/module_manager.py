@@ -41,15 +41,20 @@ from ppc.managers.wiring import Wiring
 class ModuleManager(QObject):
 
 
-    ## @brief Wire connectors, processing and widgets together; load persisted connector settings last.
-    ## @note Call order matters: _wire() must run before load_settings(), since load_settings() may
-    ## trigger an immediate connector.open() that starts emitting dataReady.
+    ## @brief Wire connectors, processing and widgets together; load persisted settings last.
+    ## @note Call order matters: processing.load_settings() must run before _wire() (which calls
+    ## Wiring.resolve()) — a QtDataFilter's persisted field override must already be in effect
+    ## before resolve() connects by whatever get_field() currently returns, or the very first
+    ## connection would be built against the wrong field. Connector settings load after _wire()
+    ## instead, since load_settings() there may trigger an immediate connector.open() that starts
+    ## emitting dataReady — the opposite ordering constraint, for the opposite reason.
     def __init__(self, parent=None):
         super().__init__(parent)
         self._registry   = ModuleRegistry(parent=self)
         self._registry.check_first_run()
         self._connectors = ConnectorManager(parent=self)
         self._processing = ProcessingManager(parent=self)
+        self._processing.load_settings()
         self._ui         = UiElementManager(parent=self)
         self._wiring     = Wiring(self._connectors, self._processing, self._ui)
         self._wire()
@@ -61,12 +66,37 @@ class ModuleManager(QObject):
             tag_changed = getattr(w, 'tagChanged', None)
             if tag_changed is not None:
                 tag_changed.connect(lambda field, k=key: self._on_tag_changed(k, field))
+            subscription_changed = getattr(w, 'subscriptionChanged', None)
+            if subscription_changed is not None:
+                subscription_changed.connect(lambda fields, k=key: self._on_subscription_changed(k, fields))
+        for p in self._processing.get_processors():
+            config_changed = getattr(p, 'configChanged', None)
+            if config_changed is not None:
+                config_changed.connect(self._on_processor_config_changed)
         self._wiring.resolve()
 
-    ## @brief Re-wire after a subscription change triggered by a QtInputTemplate config menu.
+    ## @brief Re-wire after a single-field subscription change (QtInputTemplate's "Set Field...").
     def _on_tag_changed(self, ui_key: str, new_field: str):
         self._ui.set_subscription(ui_key, new_field)
+        self._resolve_after_subscription_change()
+
+    ## @brief Re-wire after a multi-field subscription change (e.g. QtDisplayBoard's
+    ## "Subscribe to...").
+    def _on_subscription_changed(self, ui_key: str, fields: list[str]):
+        self._ui.set_subscriptions(ui_key, fields)
+        self._resolve_after_subscription_change()
+
+    def _resolve_after_subscription_change(self):
         self._ui.save_subscriptions(app_settings())
+        self._wiring.reset()
+        self._wiring.resolve()
+
+    ## @brief Re-wire after a Processor's field/bounds change (e.g. QtDataFilter's
+    ## "Set Field.../Set Range..."). Saves every processor's settings, not just the one that
+    ## changed — same "just persist everything" approach _resolve_after_subscription_change()
+    ## already takes for UI subscriptions.
+    def _on_processor_config_changed(self):
+        self._processing.save_settings()
         self._wiring.reset()
         self._wiring.resolve()
 

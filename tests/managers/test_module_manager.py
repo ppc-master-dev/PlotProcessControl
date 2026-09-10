@@ -53,6 +53,11 @@ def test_init_loads_connector_settings_after_wiring(manager):
     mock_connectors.load_settings.assert_called_once()
 
 
+def test_init_loads_processor_settings(manager):
+    _, _, _, mock_processing, *_ = manager
+    mock_processing.load_settings.assert_called_once()
+
+
 # ── delegation ────────────────────────────────────────────────────────────────
 
 def test_open_delegates_to_connectors(manager):
@@ -107,6 +112,33 @@ def test_on_tag_changed_updates_subscription_and_re_resolves(manager):
 
     mock_ui.set_subscription.assert_called_once_with("input_t_set", "t_set")
     mock_ui.save_subscriptions.assert_called_once()
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+
+
+# ── _on_subscription_changed() ───────────────────────────────────────────────────
+
+def test_on_subscription_changed_updates_subscriptions_and_re_resolves(manager):
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()  # clear the resolve() call recorded during __init__
+
+    mgr._on_subscription_changed("display_board", ["t_act", "r_lvl"])
+
+    mock_ui.set_subscriptions.assert_called_once_with("display_board", ["t_act", "r_lvl"])
+    mock_ui.save_subscriptions.assert_called_once()
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+
+
+# ── _on_processor_config_changed() ───────────────────────────────────────────────
+
+def test_processor_config_changed_saves_settings_and_re_resolves(manager):
+    mgr, _, _, mock_processing, _, mock_wiring = manager
+    mock_wiring.reset_mock()  # clear the resolve() call recorded during __init__
+
+    mgr._on_processor_config_changed()
+
+    mock_processing.save_settings.assert_called_once()
     mock_wiring.reset.assert_called_once()
     mock_wiring.resolve.assert_called_once()
 

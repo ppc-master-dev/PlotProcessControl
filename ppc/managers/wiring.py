@@ -12,7 +12,8 @@ from ppc.managers.ui_element_manager import UiElementManager
 ## @brief Mediator between ConnectorManager, ProcessingManager and UiElementManager.
 ## resolve() establishes the two cross-domain connections that neither manager owns alone:
 ## - Filter (Processing) → UI element: driven by the subscription table from UiElementManager
-##   (get_subscriptions()); each element connects only to the filter whose field it declared.
+##   (get_subscriptions()); each element connects to every filter whose field(s) it declared —
+##   one element can show several fields (e.g. two curves on one QtPlotTemplate).
 ## - Input (UI) → Connector: every input widget's valueOutput fans out to ConnectorManager.send(),
 ##   which routes to only the connector(s) whose accepts_tag() accepts that tag (T092/T095).
 ## Intra-domain connections (dataReady→process, connectionStatus, filterOutput forwarding)
@@ -51,13 +52,16 @@ class Wiring:
         producers = self._processing.get_producers_by_field()
         elements  = self._ui.get_elements()
 
-        for ui_key, field in self._ui.get_subscriptions().items():
-            if field not in producers or ui_key not in elements:
+        for ui_key, fields in self._ui.get_subscriptions().items():
+            if ui_key not in elements:
                 continue
-            signal = producers[field].filterOutput
-            slot   = elements[ui_key].on_field_sample
-            signal.connect(slot)
-            self._connections.append((signal, slot))
+            for field in fields:
+                if field not in producers:
+                    continue
+                signal = producers[field].filterOutput
+                slot   = elements[ui_key].on_field_sample
+                signal.connect(slot)
+                self._connections.append((signal, slot))
 
         for w in self._ui.get_input_widgets():
             w.valueOutput.connect(self._connectors.send)

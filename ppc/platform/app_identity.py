@@ -36,3 +36,29 @@ def settings_list(s: QSettings, key: str, default: list[str]) -> list[str]:
     if isinstance(value, str):
         return [value]
     return list(cast(list, value))
+
+## @brief Read a QSettings array of {"key": str, "type": str} entries (T089 — one Manager
+## group's persisted instance list: which unique instances exist and what type each is).
+## @return [] if the group doesn't exist yet — same "no entries" meaning as an empty array.
+## @ingroup platform
+def read_instances(s: QSettings, group: str) -> list[dict[str, str]]:
+    n = s.beginReadArray(group)
+    instances = []
+    for i in range(n):
+        s.setArrayIndex(i)
+        instances.append({"key": str(s.value("key")), "type": str(s.value("type"))})
+    s.endArray()
+    return instances
+
+## @brief Write a list of {"key": str, "type": str} entries as a QSettings array.
+## @note Clears the group first — QSettings arrays don't auto-truncate stale trailing entries
+## from a previous, longer write when the new list is shorter.
+## @ingroup platform
+def write_instances(s: QSettings, group: str, instances: list[dict[str, str]]) -> None:
+    s.remove(group)
+    s.beginWriteArray(group)
+    for i, inst in enumerate(instances):
+        s.setArrayIndex(i)
+        s.setValue("key", inst["key"])
+        s.setValue("type", inst["type"])
+    s.endArray()

@@ -10,6 +10,12 @@ from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
 from ppc.contracts import FieldSample
 import pyqtgraph as pg
+## @note Stub-resolution workaround, not a real dependency change: pyqtgraph's own type stubs
+## resolve `pg.ViewBox` ambiguously against the identically-named submodule it lives in,
+## which pyright then treats as Unknown/None and cascades into false "optional member access"
+## errors on every attribute touched through it. The concrete class path sidesteps that —
+## same class, same object, at runtime `pg.ViewBox is ViewBox` is True.
+from pyqtgraph.graphicsItems.ViewBox.ViewBox import ViewBox
 
 _COLORS = [
     (220,  50,  50),
@@ -26,6 +32,13 @@ _COLORS = [
 ## Curves are allocated lazily on the first replot() call for a given field — the widget is
 ## field-agnostic at construction time. Field set grows as data arrives; instance identity
 ## (name) is fully decoupled from which fields end up being displayed.
+## @note Two Y scales, not N: the first field to arrive owns the main ViewBox and left axis
+## (unchanged from before); every field after that shares one secondary ViewBox and right
+## axis, X-linked to the main one (pyqtgraph's standard multi-axis recipe — PlotItem only has
+## four fixed axis slots, so a true one-axis-per-field scheme would need manually laying out
+## extra AxisItems in additional GraphicsLayout columns). Right for the two-field case this
+## widget actually serves (e.g. t_act °C vs. r_lvl %); revisit if a third independently-scaled
+## field ever shows up.
 ## @ingroup ui
 class QtPlotTemplate(pg.PlotWidget):
 
@@ -68,6 +81,10 @@ class QtPlotTemplate(pg.PlotWidget):
         self._curves: dict[str, pg.PlotDataItem] = {}
         self._watchdogs: dict[str, QTimer] = {}  ##< One per field — see _allocate_curve().
 
+        self._right_vb: ViewBox | None = None  ##< Created lazily on the second distinct
+        ## field (see _ensure_right_axis()); every field after the first shares this one.
+        self._right_label = ""
+
     ## @brief Retranslates the time axis label on runtime language change.
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
@@ -98,10 +115,24 @@ class QtPlotTemplate(pg.PlotWidget):
         color = _COLORS[len(self._curves) % len(_COLORS)]
         self._time_buffers[field]  = deque(maxlen=self._buffer_size)
         self._value_buffers[field] = deque(maxlen=self._buffer_size)
-        self._curves[field] = self.plot([], [], pen=pg.mkPen(color=color, width=2), name=field)
-        if not self._y_label:
+
+        if not self._curves:
+            # First field: unchanged behavior — main ViewBox, left axis.
+            self._curves[field] = self.plot([], [], pen=pg.mkPen(color=color, width=2), name=field)
             self._y_label = field
             self.setLabel('left', self._y_label)
+        else:
+            # Every field after the first shares one secondary ViewBox/right axis.
+            self._ensure_right_axis()
+            assert self._right_vb is not None  # just created/guaranteed by _ensure_right_axis()
+            curve = pg.PlotDataItem([], [], pen=pg.mkPen(color=color, width=2), name=field)
+            self._right_vb.addItem(curve)
+            if self.plotItem is not None and self.plotItem.legend is not None:
+                self.plotItem.legend.addItem(curve, field)
+            self._curves[field] = curve
+            if not self._right_label:
+                self._right_label = field
+                self.getAxis('right').setLabel(self._right_label)
 
         ## @note OT-security relevant: surfaces silent data loss on THIS field (e.g. a stalled
         ## connector that never fires statusChanged) as a visible gap instead of a flatline that
@@ -112,6 +143,39 @@ class QtPlotTemplate(pg.PlotWidget):
         watchdog.timeout.connect(lambda f=field: self._inject_nan(f))
         watchdog.start()
         self._watchdogs[field] = watchdog
+
+    ## @brief Create the secondary ViewBox/right axis on first use (pyqtgraph's standard
+    ## multi-axis recipe: a second ViewBox sharing the scene, X-linked to the main one, with
+    ## its own independent Y range). No-op if already created.
+    ## @note self.showAxis()/self.getAxis()/self.scene() go through self directly — PlotWidget's
+    ## __getattr__ forwards any *callable* attribute it doesn't itself define to self.plotItem
+    ## at runtime (same reason self.setLabel() already worked elsewhere in this file). `vb` is a
+    ## plain ViewBox instance, not a method, so that forwarding doesn't apply to it (verified —
+    ## it raises AttributeError) — self.plotItem.vb is used instead, with an assert: the stub
+    ## types self.plotItem as PlotItem | None (it's briefly None before __init__ constructs it),
+    ## but by the time any widget method runs it's always set.
+    def _ensure_right_axis(self):
+        if self._right_vb is not None:
+            return
+        assert self.plotItem is not None and self.plotItem.vb is not None
+        self._right_vb = ViewBox()
+        self.showAxis('right')
+        self.scene().addItem(self._right_vb)
+        self.getAxis('right').linkToView(self._right_vb)
+        self._right_vb.setXLink(self.plotItem.vb)
+        self._right_vb.enableAutoRange(ViewBox.YAxis)
+        self.plotItem.vb.sigResized.connect(self._sync_right_view)
+        self._sync_right_view()
+
+    ## @brief Keep the secondary ViewBox's screen geometry matched to the main one — pyqtgraph
+    ## doesn't do this automatically for a manually added ViewBox, so without this the right
+    ## axis's curves drift out of alignment with the main plot on any resize.
+    def _sync_right_view(self):
+        if self._right_vb is None:
+            return
+        assert self.plotItem is not None and self.plotItem.vb is not None
+        self._right_vb.setGeometry(self.plotItem.vb.sceneBoundingRect())
+        self._right_vb.linkedViewChanged(self.plotItem.vb, self._right_vb.XAxis)
 
     def get_menu(self) -> QMenu:
         return self._menu

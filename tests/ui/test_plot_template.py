@@ -84,3 +84,48 @@ def test_each_field_gets_its_own_watchdog_timer(plot):
 
 def test_no_watchdogs_before_any_on_field_sample(plot):
     assert plot._watchdogs == {}
+
+
+# ── secondary Y axis — second field onward shares one right-side ViewBox ──────────
+
+def test_no_right_axis_for_a_single_field(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    assert plot._right_vb is None
+
+
+def test_second_field_creates_right_axis(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    assert plot._right_vb is not None
+
+
+def test_first_field_curve_stays_on_main_viewbox(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    assert plot._curves["t_act"].getViewBox() is plot.plotItem.vb
+
+
+def test_second_field_curve_uses_right_viewbox(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    assert plot._curves["r_lvl"].getViewBox() is plot._right_vb
+
+
+def test_third_field_shares_the_same_right_viewbox_as_the_second(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    plot.on_field_sample("h_pwr", 1000.0, 5.0)
+    assert plot._curves["h_pwr"].getViewBox() is plot._right_vb
+
+
+def test_right_axis_label_set_from_second_field(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    assert plot._right_label == "r_lvl"
+
+
+def test_right_axis_label_not_overwritten_by_third_field(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    plot.on_field_sample("h_pwr", 1000.0, 5.0)
+    assert plot._right_label == "r_lvl"

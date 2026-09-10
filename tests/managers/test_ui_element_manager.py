@@ -60,10 +60,10 @@ def test_get_input_widgets_returns_setpoint_elements(manager):
 
 # ── get_subscriptions() ─────────────────────────────────────────────────────────
 
-def test_get_subscriptions_returns_declared_field(manager):
+def test_get_subscriptions_returns_declared_fields(manager):
     mgr, _, _ = manager
     subs = mgr.get_subscriptions()
-    assert subs.get("plot_t_act") == "t_act"
+    assert subs.get("plot_t_act") == ["t_act", "r_lvl"]
 
 
 def test_get_subscriptions_excludes_elements_without_subscribe(manager):
@@ -98,24 +98,21 @@ def test_set_subscription_updates_runtime_without_persisting(manager):
 
     mgr.set_subscription("plot_t_act", "t_set")
 
-    assert mgr.get_subscriptions()["plot_t_act"] == "t_set"
+    assert mgr.get_subscriptions()["plot_t_act"] == ["t_set"]
     s = app_settings()
-    s.beginGroup("ui/subscriptions")
-    assert not s.contains("plot_t_act")
-    s.endGroup()
+    assert not s.contains("ui/subscriptions/plot_t_act")
 
 
 def test_save_subscriptions_persists_to_qsettings(manager):
     from ppc.platform.app_identity import app_settings
+    from ppc.platform.app_identity import settings_list
     mgr, _, _ = manager
     mgr.set_subscription("plot_t_act", "t_set")
 
     mgr.save_subscriptions(app_settings())
 
     s = app_settings()
-    s.beginGroup("ui/subscriptions")
-    assert s.value("plot_t_act") == "t_set"
-    s.endGroup()
+    assert settings_list(s, "ui/subscriptions/plot_t_act", []) == ["t_set"]
     s.remove("ui/subscriptions")
 
 
@@ -126,9 +123,7 @@ def test_init_loads_persisted_subscription_over_config_default(qtbot):
     from ppc.contracts import SetPoint
 
     s = app_settings()
-    s.beginGroup("ui/subscriptions")
-    s.setValue("plot_t_act", "t_set")   # override the config.py default ("t_act")
-    s.endGroup()
+    s.setValue("ui/subscriptions/plot_t_act", ["t_set"])   # override the config.py default
 
     mock_plot  = MagicMock(); mock_plot.output_type  = None
     mock_input = MagicMock(); mock_input.output_type = SetPoint
@@ -140,5 +135,21 @@ def test_init_loads_persisted_subscription_over_config_default(qtbot):
                }):
         mgr = UiElementManager()
 
-    assert mgr.get_subscriptions()["plot_t_act"] == "t_set"
+    assert mgr.get_subscriptions()["plot_t_act"] == ["t_set"]
     app_settings().remove("ui/subscriptions")
+
+
+# ── set_subscriptions() — multi-field counterpart to set_subscription() ─────────
+
+def test_set_subscriptions_replaces_field_list(manager):
+    mgr, _, _ = manager
+    mgr.set_subscriptions("plot_t_act", ["t_act", "r_lvl"])
+    assert mgr.get_subscriptions()["plot_t_act"] == ["t_act", "r_lvl"]
+
+
+def test_set_subscriptions_does_not_persist(manager):
+    from ppc.platform.app_identity import app_settings
+    mgr, _, _ = manager
+    mgr.set_subscriptions("plot_t_act", ["t_act", "r_lvl"])
+    s = app_settings()
+    assert not s.contains("ui/subscriptions/plot_t_act")

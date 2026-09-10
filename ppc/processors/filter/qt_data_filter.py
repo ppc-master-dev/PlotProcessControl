@@ -4,8 +4,8 @@
 ## @file
 ## @brief Qt data filter: extracts and range-validates a single numeric field from parsed data dicts.
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QMenu
+from PySide6.QtCore import QObject, Signal, QSettings
+from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
 from ppc.processors.atomic.signal_filter import SignalFilter
 from ppc.processors.abc.processor import Processor
@@ -24,6 +24,9 @@ class QtDataFilter(QObject, Processor):
     capability  = "inout"
 
     filterOutput = Signal(str, float, float)  ##< (field: str, timestamp: float, value: float)
+    configChanged = Signal()  ##< Emitted after field/range change via the menu — ModuleManager
+    ## reacts by persisting settings and re-resolving Wiring (get_field() may now return
+    ## something else, so any existing connection built against the old field is stale).
 
     ## @param field     Field name to extract from the data dict.
     ## @param min_val   Lower bound (inclusive).
@@ -39,18 +42,71 @@ class QtDataFilter(QObject, Processor):
         self._max_val = max_val
         self._signal_filter = SignalFilter(window=window, max_delta=max_delta)
         self._log = logging.getLogger('ppc.data_filter')
+        self._menu: QMenu | None = None  ##< Kept to retitle on field rename — get_menu() is
+        ## called once at startup by ProcessingManager.collect_menus(), not rebuilt live.
 
     ## @brief Return the field this filter produces via filterOutput.
     def get_field(self) -> str:
         return self._field
 
-    ## @brief Return a QMenu with a single "Reset" action that clears the internal SignalFilter state.
+    ## @brief Group name this filter's settings live under — its Entry Point key (e.g.
+    ## "data_filter_level"), stable across a field rename, unlike deriving it from the field
+    ## itself would be. Falls back to a field-derived name for instances not created via
+    ## ModuleLoader (e.g. direct construction in tests).
+    @property
+    def settings_group(self) -> str:
+        return self._module_key or f"filter_{self._field}"
+
+    ## @brief Read field/bounds from this filter's QSettings group and apply them.
+    def load_settings(self, s: QSettings) -> None:
+        self._field   = str(s.value(f"{self.settings_group}/field", self._field))
+        self._min_val = float(str(s.value(f"{self.settings_group}/min_val", self._min_val)))
+        self._max_val = float(str(s.value(f"{self.settings_group}/max_val", self._max_val)))
+
+    ## @brief Write current field/bounds to this filter's QSettings group.
+    def save_settings(self, s: QSettings) -> None:
+        s.setValue(f"{self.settings_group}/field", self._field)
+        s.setValue(f"{self.settings_group}/min_val", self._min_val)
+        s.setValue(f"{self.settings_group}/max_val", self._max_val)
+
+    ## @brief Return a QMenu with Set Field..., Set Range... and Reset actions.
     def get_menu(self) -> QMenu:
         menu = QMenu(f"Filter ({self._field})")
+        self._menu = menu
+        act_field = QAction("Set Field...", menu)
+        act_range = QAction("Set Range...", menu)
         act_reset = QAction("Reset", menu)
+        act_field.triggered.connect(self._open_field_dialog)
+        act_range.triggered.connect(self._open_range_dialog)
         act_reset.triggered.connect(self._signal_filter.reset)
+        menu.addAction(act_field)
+        menu.addAction(act_range)
+        menu.addSeparator()
         menu.addAction(act_reset)
         return menu
+
+    ## @brief Prompt for a new field name. Resets the internal SignalFilter — outlier-rejection
+    ## and moving-average state from the old field is meaningless for a different signal.
+    def _open_field_dialog(self):
+        text, ok = QInputDialog.getText(None, "Set Field", "Field tag:", text=self._field)
+        if ok and text and text != self._field:
+            self._field = text
+            self._signal_filter.reset()
+            if self._menu is not None:
+                self._menu.setTitle(f"Filter ({self._field})")
+            self.configChanged.emit()
+
+    ## @brief Prompt for new min/max bounds.
+    def _open_range_dialog(self):
+        min_val, ok = QInputDialog.getDouble(None, "Set Range", "Min:", self._min_val, -1e6, 1e6, 2)
+        if not ok:
+            return
+        max_val, ok = QInputDialog.getDouble(None, "Set Range", "Max:", self._max_val, -1e6, 1e6, 2)
+        if not ok:
+            return
+        self._min_val = min_val
+        self._max_val = max_val
+        self.configChanged.emit()
 
     ## @brief Validate and forward one data record.
     ## @param data ContractPayload from ConnectorManager — must contain the configured field key and 'time'.

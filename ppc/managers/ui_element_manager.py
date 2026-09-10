@@ -28,7 +28,8 @@ class FieldConsumer(Protocol):
 ## Splits elements into plot widgets (output_type is None) and input widgets
 ## (output_type is SetPoint) using the contract declarations from @ref contracts.
 ## Exposes get_subscriptions() for Wiring — the configurable table of which element
-## subscribes to which filter field.
+## subscribes to which filter field(s). One element can subscribe to several fields
+## (e.g. a QtPlotTemplate showing two curves) — each key maps to a list, never a bare str.
 ## @ingroup managers
 class UiElementManager(QObject):
 
@@ -42,21 +43,19 @@ class UiElementManager(QObject):
 
         available = ModuleLoader.available('ppc.ui_elements')
         self._elements: dict[str, object] = {}
-        self._subscriptions: dict[str, str] = {}
+        self._subscriptions: dict[str, list[str]] = {}
 
         for key in active:
             if key not in available:
                 continue
             cfg = dict(UI_CONFIG.get(key, {}))
             if 'subscribe' in cfg:
-                self._subscriptions[key] = cfg.pop('subscribe')
+                self._subscriptions[key] = list(cfg.pop('subscribe'))
             self._elements[key] = available[key](**cfg)
 
-        s.beginGroup("ui/subscriptions")
-        for key in s.childKeys():
-            if key in self._subscriptions:
-                self._subscriptions[key] = s.value(key)
-        s.endGroup()
+        for key in list(self._subscriptions.keys()):
+            self._subscriptions[key] = settings_list(
+                s, f"ui/subscriptions/{key}", self._subscriptions[key])
 
     ## @brief Return widgets that only consume data (output_type is None).
     def get_plot_widgets(self) -> list:
@@ -74,23 +73,30 @@ class UiElementManager(QObject):
     def get_elements(self) -> dict[str, FieldConsumer]:
         return cast(dict[str, FieldConsumer], self._elements)
 
-    ## @brief Return the connection table: {ui_key: field_name}.
-    ## Used by Wiring to connect each element to its declared filter source.
-    def get_subscriptions(self) -> dict:
+    ## @brief Return the connection table: {ui_key: [field_name, ...]}.
+    ## Used by Wiring to connect each element to its declared filter source(s).
+    def get_subscriptions(self) -> dict[str, list[str]]:
         return self._subscriptions
 
-    ## @brief Update a single entry in the connection table (runtime only, not persisted).
-    ## @note Mirrors Connector's set_settings()/save_settings() split — call save_subscriptions()
-    ## separately to persist, then Wiring.reset() + resolve() to apply the change.
+    ## @brief Replace a single entry's field list with one field (runtime only, not persisted).
+    ## @note Input widgets are always single-field (one setpoint tag) — this is the only
+    ## subscription mutation path in the app today (QtInputTemplate's "Set Field..." dialog),
+    ## so it stays scalar rather than exposing list-editing nobody needs yet. Mirrors
+    ## Connector's set_settings()/save_settings() split — call save_subscriptions() separately
+    ## to persist, then Wiring.reset() + resolve() to apply the change.
     def set_subscription(self, key: str, field: str):
-        self._subscriptions[key] = field
+        self._subscriptions[key] = [field]
+
+    ## @brief Replace a single entry's field list with several fields (runtime only, not
+    ## persisted). Counterpart to set_subscription() for elements that can display more than
+    ## one field at once (e.g. QtDisplayBoard's "Subscribe to..." dialog).
+    def set_subscriptions(self, key: str, fields: list[str]):
+        self._subscriptions[key] = list(fields)
 
     ## @brief Write the current connection table to QSettings.
     def save_subscriptions(self, s: QSettings) -> None:
-        s.beginGroup("ui/subscriptions")
-        for key, field in self._subscriptions.items():
-            s.setValue(key, field)
-        s.endGroup()
+        for key, fields in self._subscriptions.items():
+            s.setValue(f"ui/subscriptions/{key}", fields)
 
     ## @brief Collect QMenu contributions from all active UI elements.
     def collect_menus(self) -> list:

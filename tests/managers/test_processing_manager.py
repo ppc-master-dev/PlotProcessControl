@@ -18,7 +18,7 @@ def manager(qtbot):
     mock_filter.get_field.return_value = "t_act"
     mock_writer = MagicMock()
     mock_writer.output_type = None
-    with patch('ppc.managers.processing_manager.ModuleLoader.instantiate',
+    with patch('ppc.managers.processing_manager.ModuleLoader.instantiate_instances',
                return_value=[mock_filter, mock_writer]):
         mgr = ProcessingManager()
         yield mgr, mock_filter, mock_writer
@@ -94,3 +94,55 @@ def test_collect_menus_wraps_contributed_menus_under_processing(manager):
     menus = mgr.collect_menus()
     assert len(menus) == 1
     assert menus[0].title() == "Processing"
+
+
+# ── load_settings() / save_settings() / get_processors() ────────────────────────
+
+def test_get_processors_returns_all_active_processors(manager):
+    mgr, mock_filter, mock_writer = manager
+    assert mgr.get_processors() == [mock_filter, mock_writer]
+
+
+def test_load_settings_calls_load_settings_on_every_processor(manager):
+    mgr, mock_filter, mock_writer = manager
+    mgr.load_settings()
+    mock_filter.load_settings.assert_called_once()
+    mock_writer.load_settings.assert_called_once()
+
+
+def test_save_settings_calls_save_settings_on_every_processor(manager):
+    mgr, mock_filter, mock_writer = manager
+    mgr.save_settings()
+    mock_filter.save_settings.assert_called_once()
+    mock_writer.save_settings.assert_called_once()
+
+
+# ── instance-list seeding persists, doesn't stay in-memory only ─────────────────
+
+def test_seeding_default_instances_persists_them(qtbot):
+    # Found live: ModuleRegistry.check_first_run() only ever writes "processors/instances"
+    # on a genuine first run (gated on "modules/connectors" existing) — an existing install
+    # upgrading past T089 never re-runs it. If ProcessingManager's fallback default stayed
+    # in-memory only, the first "Add ..." in the Modules menu would read the true (empty)
+    # persisted list and silently drop every implicit default, csv_writer included.
+    from ppc.platform.app_identity import app_settings, read_instances
+    from ppc.config import PROCESSOR_DEFAULTS
+    s = app_settings()
+    s.remove("processors/instances")
+
+    ProcessingManager()
+
+    persisted = read_instances(s, "processors/instances")
+    assert persisted == [{"key": t, "type": t} for t in PROCESSOR_DEFAULTS]
+    s.remove("processors/instances")
+
+
+def test_seeding_is_skipped_when_instances_already_persisted(qtbot):
+    from ppc.platform.app_identity import app_settings, read_instances, write_instances
+    s = app_settings()
+    write_instances(s, "processors/instances", [{"key": "csv_writer", "type": "csv_writer"}])
+
+    ProcessingManager()
+
+    assert read_instances(s, "processors/instances") == [{"key": "csv_writer", "type": "csv_writer"}]
+    s.remove("processors/instances")

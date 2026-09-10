@@ -32,13 +32,45 @@ def test_resolve_connects_subscribed_producer_to_element():
     processing = MagicMock()
     processing.get_producers_by_field.return_value = {"t_act": producer}
     ui = _make_ui(
-        subscriptions={"plot_t_act": "t_act"},
+        subscriptions={"plot_t_act": ["t_act"]},
         elements={"plot_t_act": plot},
     )
 
     Wiring(MagicMock(), processing, ui).resolve()
 
     producer.filterOutput.connect.assert_called_once_with(plot.on_field_sample)
+
+
+def test_resolve_connects_multiple_fields_to_the_same_element():
+    p_act = _make_producer("t_act")
+    p_lvl = _make_producer("r_lvl")
+    plot  = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_act": p_act, "r_lvl": p_lvl}
+    ui = _make_ui(
+        subscriptions={"plot_t_act": ["t_act", "r_lvl"]},
+        elements={"plot_t_act": plot},
+    )
+
+    Wiring(MagicMock(), processing, ui).resolve()
+
+    p_act.filterOutput.connect.assert_called_once_with(plot.on_field_sample)
+    p_lvl.filterOutput.connect.assert_called_once_with(plot.on_field_sample)
+
+
+def test_resolve_connects_available_field_and_skips_missing_one_in_same_subscription():
+    p_act = _make_producer("t_act")
+    plot  = MagicMock()
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_act": p_act}  # r_lvl not active
+    ui = _make_ui(
+        subscriptions={"plot_t_act": ["t_act", "r_lvl"]},
+        elements={"plot_t_act": plot},
+    )
+
+    Wiring(MagicMock(), processing, ui).resolve()
+
+    p_act.filterOutput.connect.assert_called_once_with(plot.on_field_sample)
 
 
 def test_resolve_does_not_connect_unsubscribed_producer():
@@ -48,7 +80,7 @@ def test_resolve_does_not_connect_unsubscribed_producer():
     processing = MagicMock()
     processing.get_producers_by_field.return_value = {"t_act": p_act, "t_set": p_set}
     ui = _make_ui(
-        subscriptions={"plot_t_act": "t_act"},
+        subscriptions={"plot_t_act": ["t_act"]},
         elements={"plot_t_act": plot},
     )
 
@@ -63,13 +95,13 @@ def test_resolve_skips_missing_producer():
     processing = MagicMock()
     processing.get_producers_by_field.return_value = {}  # no producers
     ui = _make_ui(
-        subscriptions={"plot_t_act": "t_act"},
+        subscriptions={"plot_t_act": ["t_act"]},
         elements={"plot_t_act": plot},
     )
 
     Wiring(MagicMock(), processing, ui).resolve()
 
-    plot.replot.connect.assert_not_called()
+    plot.on_field_sample.connect.assert_not_called()
 
 
 # ── input→connector connection ───────────────────────────────────────────────────
@@ -108,7 +140,7 @@ def test_reset_then_resolve_connects_exactly_once():
     processing = MagicMock()
     processing.get_producers_by_field.return_value = {"t_act": producer}
     ui = _make_ui(
-        subscriptions={"plot_t_act": "t_act"},
+        subscriptions={"plot_t_act": ["t_act"]},
         elements={"plot_t_act": plot},
     )
 
@@ -129,7 +161,7 @@ def test_resolve_twice_without_reset_is_a_noop_with_warning(caplog):
     processing = MagicMock()
     processing.get_producers_by_field.return_value = {"t_act": producer}
     ui = _make_ui(
-        subscriptions={"plot_t_act": "t_act"},
+        subscriptions={"plot_t_act": ["t_act"]},
         elements={"plot_t_act": plot},
     )
 

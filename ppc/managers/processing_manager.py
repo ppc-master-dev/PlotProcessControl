@@ -7,7 +7,7 @@
 import logging
 from typing import Protocol
 from PySide6.QtCore import QObject, SignalInstance
-from ppc.platform.app_identity import app_settings, settings_list
+from ppc.platform.app_identity import app_settings, read_instances, write_instances
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
 from ppc.contracts import FieldSample, ContractPayload
@@ -32,14 +32,51 @@ class FieldProducer(Protocol):
 ## @ingroup managers
 class ProcessingManager(QObject):
 
-    ## @brief Instantiate the active processors from QSettings (modules/processors).
-    ## @note QSettings returns a plain str instead of a list when only one entry was saved; normalized to a list here.
+    ## @brief Instantiate the active processor instances from QSettings ("processors/instances").
+    ## @note T089: several instances can share one type (e.g. two QtDataFilter instances
+    ## filtering different fields) — the persisted form is a list of {key, type} pairs, not a
+    ## flat list of type keys like ConnectorManager/UiElementManager still use. Falls back to
+    ## one default instance per PROCESSOR_DEFAULTS type (key == type) if nothing is persisted
+    ## yet, and — unlike settings_list()'s in-memory-only fallback elsewhere — writes that
+    ## seed straight back to QSettings.
+    ## @note Found the hard way on an existing installation: ModuleRegistry.check_first_run()
+    ## gates entirely on "modules/connectors" existing, so an install that predates T089 never
+    ## re-runs it and "processors/instances" is never written by that path. Without persisting
+    ## the fallback here, the first "Add ..." in the Modules menu reads the true (empty) list,
+    ## appends just the new instance, and silently drops every implicit default — csv_writer
+    ## included — since they only ever existed in this constructor's local variable.
     def __init__(self, parent=None):
         super().__init__(parent)
         s = app_settings()
-        active = settings_list(s, "modules/processors", PROCESSOR_DEFAULTS)
-        self._processors = ModuleLoader.instantiate('ppc.processors', active, PROCESSOR_CONFIG)
+        instances = read_instances(s, "processors/instances")
+        if not instances:
+            instances = [{"key": t, "type": t} for t in PROCESSOR_DEFAULTS]
+            write_instances(s, "processors/instances", instances)
+        self._processors = ModuleLoader.instantiate_instances(
+            'ppc.processors', instances, PROCESSOR_CONFIG)
         self._log = logging.getLogger('ppc.processing_manager')
+
+    ## @brief Read every processor's own persisted settings and apply them.
+    ## @note Must run before Wiring's first resolve() — a processor's get_field() may change
+    ## here (see QtDataFilter), and resolve() connects by whatever get_field() returns at
+    ## that moment. Mirrors ConnectorManager.load_settings(), but no auto-open equivalent:
+    ## Processors have no analogous "start doing something" side effect.
+    def load_settings(self):
+        s = app_settings()
+        for p in self._processors:
+            p.load_settings(s)
+
+    ## @brief Write every processor's current settings to QSettings.
+    ## @note Called on any single processor's configChanged, same "just save everything"
+    ## approach UiElementManager.save_subscriptions() already uses for subscriptions.
+    def save_settings(self):
+        s = app_settings()
+        for p in self._processors:
+            p.save_settings(s)
+
+    ## @brief Return all active processor instances, for ModuleManager to wire configChanged.
+    def get_processors(self) -> list:
+        return self._processors
 
     ## @brief Fan out one ContractPayload to every active processor.
     ## @note Guards the bus boundary once here rather than in each processor: a record missing
