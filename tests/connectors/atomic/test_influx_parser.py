@@ -1,18 +1,22 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Unit tests for InfluxParser.
+
 import pytest
 from ppc.connectors.atomic.influx_parser import InfluxParser
-
-Testclass = InfluxParser()
 
 
 @pytest.fixture
 def parser():
     return InfluxParser()
 
-def test_valid():
+def test_valid(parser):
 
     happy_path = "measurments temperature=97.5,level=99i,state=\"active\" 1778061600000000000"
 
-    result = Testclass.parse(happy_path)
+    result = parser.parse(happy_path)
 
     assert result["temperature"] == 97.5
     assert result["level"] == 99
@@ -24,31 +28,25 @@ def test_valid():
     assert isinstance(result["state"], str)
     assert isinstance(result["time"], float)
 
-    assert "temperature" in result
-    assert "level" in result
-    assert "state" in result
-    assert "time" in result
 
-def test_invalid_payload():
+@pytest.mark.parametrize("payload", [
+    "measurements temperature97.5,level99i,state\"active\" 1778061600000000000",  # no "=" anywhere
+    "measurmentstemperature=97.5,level=99i,state=\"active\"1778061600000000000",  # no space separators
+    "",
+])
+def test_invalid_payload_returns_empty_dict(parser, payload):
+    assert parser.parse(payload) == {}
 
-    payload_no_equals = "measurements temperature97.5,level99i,state\"active\" 1778061600000000000"
-    payload_partial_equal = "measurments temperature=97.5,level99i,state=\"active\" 1778061600000000000"
-    payload_no_space = "measurmentstemperature=97.5,level=99i,state=\"active\"1778061600000000000"
-    payload_empty = ""
 
-    result = Testclass.parse(payload_no_equals)
-    assert result == {}
+def test_partial_equal_skips_only_the_broken_field(parser):
+    payload = "measurments temperature=97.5,level99i,state=\"active\" 1778061600000000000"
 
-    result = Testclass.parse(payload_partial_equal)
+    result = parser.parse(payload)
+
     assert result["temperature"] == 97.5
-    assert result["state"]== "active"
+    assert result["state"] == "active"
     assert result["time"] == pytest.approx(1778061600.0, abs=1e-3)
-
-    result = Testclass.parse(payload_no_space)
-    assert result == {}
-
-    result = Testclass.parse(payload_empty)
-    assert result == {}
+    assert "level" not in result
 
 
 # ── Bool detection ─────────────────────────────────────────────────────────────
@@ -108,7 +106,7 @@ def test_no_timestamp_uses_wall_clock(parser):
     assert result["temp"] == pytest.approx(91.5)
 
 
-# ── Corrupted field values ───────────────────────────────────────────────────
+# ── Corrupted field values ─────────────────────────────────────────────────────
 
 ## @note Regression test — raw_value[-1]/[0] previously ran with no empty-string guard,
 ## so an empty value (e.g. a truncated payload) raised an unhandled IndexError instead of
