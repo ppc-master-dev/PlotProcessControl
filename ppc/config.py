@@ -28,7 +28,8 @@ PROCESSOR_DEFAULTS = ["csv_writer", "data_filter"]
 # instance of a type starts from these same bootstrap values; per-instance state then diverges
 # via QtDataFilter's own load_settings(), not from here.
 PROCESSOR_CONFIG = {
-    "data_filter": {"field": "t_act", "min_val": 0.0, "max_val": 130.0},
+    "data_filter": {"field": "t_act", "min_val": 0.0, "max_val": 130.0,
+                     "window": 5, "max_delta": None},
     "csv_writer":  {},
 }
 

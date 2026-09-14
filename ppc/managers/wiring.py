@@ -69,3 +69,18 @@ class Wiring:
         for w in self._ui.get_input_widgets():
             w.valueOutput.connect(self._connectors.send)
             self._connections.append((w.valueOutput, self._connectors.send))
+
+    ## @brief Return the fields currently produced by active Filters, sorted for stable dialog
+    ## ordering — the selection list behind QtPlotTemplate's "Subscribe to..." dialog.
+    ## @note Pure passthrough to ProcessingManager, which already owns this data via
+    ## get_producers_by_field() — Wiring doesn't track it itself, just exposes it at the one
+    ## place a UI widget already has a reference to (see set_wiring()).
+    def get_available_filter_fields(self) -> list[str]:
+        return sorted(self._processing.get_producers_by_field().keys())
+
+    ## @brief Return every field name ever seen arriving from a Connector, sorted for stable
+    ## dialog ordering — the selection list behind QtDataFilter's "Set Field..." dialog.
+    ## @note Pure passthrough to ProcessingManager.get_known_incoming_fields() — same reasoning
+    ## as get_available_filter_fields().
+    def get_available_connector_fields(self) -> list[str]:
+        return sorted(self._processing.get_known_incoming_fields())

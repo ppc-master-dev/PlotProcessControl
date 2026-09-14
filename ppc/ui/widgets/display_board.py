@@ -19,9 +19,11 @@ from ppc.contracts import FieldSample
 ## @ingroup ui
 class QtDisplayBoard(QWidget):
 
-    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
-    output_type = None         ##< Pure display sink — no output signal.
-    capability  = "in"
+    input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
+    output_type  = None         ##< Pure display sink — no output signal.
+    capability   = "in"
+    display_name = "Display Board"  ##< Human-readable label for ModuleRegistry's "Add ..." menu
+    ## action — the Entry Point key ("display_board") stays internal/technical.
 
     subscriptionChanged = Signal(list)  ##< Emitted with the new field list when changed via
     ## the "Subscribe to..." dialog — ModuleManager reacts by updating UiElementManager's

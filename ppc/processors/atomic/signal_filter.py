@@ -22,6 +22,7 @@ class SignalFilter:
     ## @param max_delta Maximum allowed absolute change between consecutive accepted values.
     ##                  Pass None to disable outlier rejection.
     def __init__(self, window: int = 5, max_delta: float | None = None):
+        self._window_size = window
         self._window    = deque(maxlen=window)
         self._max_delta = max_delta
         self._last      = None
@@ -42,3 +43,26 @@ class SignalFilter:
     def reset(self):
         self._window.clear()
         self._last = None
+
+    ## @brief Current moving-average window size.
+    @property
+    def window(self) -> int:
+        return self._window_size
+
+    ## @brief Change the moving-average window size. Clears accumulated state — samples taken
+    ## at the old window size don't have a well-defined meaning at the new one.
+    def set_window(self, window: int):
+        self._window_size = window
+        self._window = deque(maxlen=window)
+        self._last = None
+
+    ## @brief Current outlier-rejection threshold, or None if outlier rejection is disabled.
+    @property
+    def max_delta(self) -> float | None:
+        return self._max_delta
+
+    ## @brief Change the outlier-rejection threshold. Pass None to disable outlier rejection.
+    ## Unlike set_window(), this does not reset accumulated state — the moving-average window
+    ## and outlier baseline remain meaningful regardless of the threshold applied to future samples.
+    def set_max_delta(self, max_delta: float | None):
+        self._max_delta = max_delta

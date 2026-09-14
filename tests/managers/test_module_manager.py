@@ -58,6 +58,48 @@ def test_init_loads_processor_settings(manager):
     mock_processing.load_settings.assert_called_once()
 
 
+def test_wire_gives_wiring_reference_to_elements_and_processors_that_want_it(qtbot):
+    # Standalone (not the shared `manager` fixture) — needs get_processors()/get_elements()
+    # populated before ModuleManager() runs _wire(), which happens at fixture-construction
+    # time for `manager`, too late to override per-test.
+    from unittest.mock import MagicMock
+    with patch('ppc.managers.module_manager.ModuleRegistry'), \
+         patch('ppc.managers.module_manager.ConnectorManager'), \
+         patch('ppc.managers.module_manager.ProcessingManager') as MockProcessing, \
+         patch('ppc.managers.module_manager.UiElementManager') as MockUi, \
+         patch('ppc.managers.module_manager.Wiring') as MockWiring:
+        mock_processing = MockProcessing.return_value
+        mock_ui         = MockUi.return_value
+        mock_wiring     = MockWiring.return_value
+
+        data_filter = MagicMock()
+        plot        = MagicMock()
+        mock_processing.get_processors.return_value = [data_filter]
+        mock_ui.get_elements.return_value = {"plot_t_act": plot}
+
+        ModuleManager()
+
+        data_filter.set_wiring.assert_called_once_with(mock_wiring)
+        plot.set_wiring.assert_called_once_with(mock_wiring)
+
+
+def test_wire_does_not_call_set_wiring_on_elements_without_it(qtbot):
+    from unittest.mock import MagicMock
+    with patch('ppc.managers.module_manager.ModuleRegistry'), \
+         patch('ppc.managers.module_manager.ConnectorManager'), \
+         patch('ppc.managers.module_manager.ProcessingManager') as MockProcessing, \
+         patch('ppc.managers.module_manager.UiElementManager') as MockUi, \
+         patch('ppc.managers.module_manager.Wiring'):
+        mock_processing = MockProcessing.return_value
+        mock_ui         = MockUi.return_value
+
+        csv_writer = MagicMock(spec=["load_settings", "save_settings", "process"])
+        mock_processing.get_processors.return_value = [csv_writer]
+        mock_ui.get_elements.return_value = {}
+
+        ModuleManager()  # must not raise despite csv_writer having no set_wiring
+
+
 # ── delegation ────────────────────────────────────────────────────────────────
 
 def test_open_delegates_to_connectors(manager):

@@ -69,10 +69,16 @@ class ModuleManager(QObject):
             subscription_changed = getattr(w, 'subscriptionChanged', None)
             if subscription_changed is not None:
                 subscription_changed.connect(lambda fields, k=key: self._on_subscription_changed(k, fields))
+            set_wiring = getattr(w, 'set_wiring', None)
+            if set_wiring is not None:
+                set_wiring(self._wiring)
         for p in self._processing.get_processors():
             config_changed = getattr(p, 'configChanged', None)
             if config_changed is not None:
                 config_changed.connect(self._on_processor_config_changed)
+            set_wiring = getattr(p, 'set_wiring', None)
+            if set_wiring is not None:
+                set_wiring(self._wiring)
         self._wiring.resolve()
 
     ## @brief Re-wire after a single-field subscription change (QtInputTemplate's "Set Field...").

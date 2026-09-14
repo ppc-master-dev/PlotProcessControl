@@ -78,7 +78,8 @@ def test_value_at_max_boundary_emits(qtbot, filt):
 
 def test_menu_has_configure_and_reset_actions(filt):
     titles = [a.text() for a in filt.get_menu().actions() if not a.isSeparator()]
-    assert titles == ["Set Field...", "Set Range...", "Reset"]
+    assert titles == ["Set Field...", "Set Name...", "Set Range...", "Set Window...",
+                       "Set Outlier Threshold...", "Reset"]
 
 
 # ── settings_group ──────────────────────────────────────────────────────────────
@@ -96,7 +97,10 @@ def test_settings_group_uses_module_key_when_set(filt):
 
 def test_save_then_load_settings_roundtrip(filt):
     filt._module_key = "data_filter_test"
+    filt._name = "Reservoir Level"
     filt._field, filt._min_val, filt._max_val = "r_lvl", 0.0, 100.0
+    filt._signal_filter.set_window(7)
+    filt._signal_filter.set_max_delta(2.5)
     s = app_settings()
     filt.save_settings(s)
 
@@ -104,7 +108,23 @@ def test_save_then_load_settings_roundtrip(filt):
     other._module_key = "data_filter_test"
     other.load_settings(s)
 
+    assert other._name == "Reservoir Level"
     assert (other._field, other._min_val, other._max_val) == ("r_lvl", 0.0, 100.0)
+    assert other._signal_filter.window == 7
+    assert other._signal_filter.max_delta == pytest.approx(2.5)
+    s.remove("data_filter_test")
+
+
+def test_save_then_load_settings_roundtrip_keeps_max_delta_disabled(filt):
+    filt._module_key = "data_filter_test"
+    s = app_settings()
+    filt.save_settings(s)  # filt's max_delta is None (fixture default)
+
+    other = QtDataFilter("placeholder", min_val=0.0, max_val=1.0, max_delta=99.0)
+    other._module_key = "data_filter_test"
+    other.load_settings(s)
+
+    assert other._signal_filter.max_delta is None
     s.remove("data_filter_test")
 
 
@@ -112,7 +132,39 @@ def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(filt):
     s = app_settings()
     s.remove(filt.settings_group)
     filt.load_settings(s)
+    assert filt._name == "Filter"
     assert (filt._field, filt._min_val, filt._max_val) == ("temperature", 0.0, 100.0)
+    assert filt._signal_filter.window == 1
+    assert filt._signal_filter.max_delta is None
+
+
+# ── Set Name... dialog ────────────────────────────────────────────────────────────
+
+def test_set_name_dialog_updates_name_and_emits_config_changed(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText",
+        lambda *a, **kw: ("Reservoir Level", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_name_dialog()
+    assert filt._name == "Reservoir Level"
+
+
+def test_set_name_dialog_retitles_menu(filt, monkeypatch):
+    from ppc.processors.filter import qt_data_filter
+    menu = filt.get_menu()
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText",
+        lambda *a, **kw: ("Reservoir Level", True))
+    filt._open_name_dialog()
+    assert menu.title() == "Reservoir Level (temperature)"
+
+
+def test_set_name_dialog_cancel_keeps_name(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText",
+        lambda *a, **kw: ("Reservoir Level", False))
+    with qtbot.assertNotEmitted(filt.configChanged):
+        filt._open_name_dialog()
+    assert filt._name == "Filter"
 
 
 # ── Set Field.../Set Range... dialogs ────────────────────────────────────────────
@@ -123,6 +175,57 @@ def test_set_field_dialog_updates_field_and_emits_config_changed(filt, monkeypat
     with qtbot.waitSignal(filt.configChanged):
         filt._open_field_dialog()
     assert filt.get_field() == "r_lvl"
+
+
+def test_set_field_dialog_falls_back_to_text_without_wiring(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getItem",
+        MagicMock(side_effect=AssertionError("getItem must not be called without a Wiring")))
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: ("r_lvl", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_field_dialog()
+    assert filt.get_field() == "r_lvl"
+
+
+def test_set_field_dialog_falls_back_to_text_when_wiring_has_no_fields_yet(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    wiring = MagicMock()
+    wiring.get_available_connector_fields.return_value = []
+    filt.set_wiring(wiring)
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: ("r_lvl", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_field_dialog()
+    assert filt.get_field() == "r_lvl"
+
+
+def test_set_field_dialog_offers_selection_from_wiring(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    wiring = MagicMock()
+    wiring.get_available_connector_fields.return_value = ["r_lvl", "t_act", "t_set"]
+    filt.set_wiring(wiring)
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getItem",
+        lambda *a, **kw: ("t_set", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_field_dialog()
+    assert filt.get_field() == "t_set"
+
+
+def test_set_field_dialog_preselects_current_field_even_if_not_yet_seen(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    wiring = MagicMock()
+    wiring.get_available_connector_fields.return_value = ["r_lvl", "t_set"]  # "temperature" absent
+    filt.set_wiring(wiring)
+    captured = {}
+
+    def fake_get_item(parent, title, label, items, current, editable):
+        captured["items"] = items
+        captured["current"] = current
+        return items[current], False
+
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getItem", fake_get_item)
+    filt._open_field_dialog()
+    assert captured["items"][captured["current"]] == "temperature"
+    assert set(captured["items"]) == {"temperature", "r_lvl", "t_set"}
 
 
 def test_set_field_dialog_resets_signal_filter(filt, monkeypatch):
@@ -164,3 +267,53 @@ def test_set_range_dialog_cancel_on_min_keeps_bounds(filt, monkeypatch, qtbot):
     with qtbot.assertNotEmitted(filt.configChanged):
         filt._open_range_dialog()
     assert (filt._min_val, filt._max_val) == (0.0, 100.0)
+
+
+def test_set_window_dialog_updates_window_and_emits_config_changed(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getInt", lambda *a, **kw: (7, True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_window_dialog()
+    assert filt._signal_filter.window == 7
+
+
+def test_set_window_dialog_cancel_keeps_window(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getInt", lambda *a, **kw: (7, False))
+    with qtbot.assertNotEmitted(filt.configChanged):
+        filt._open_window_dialog()
+    assert filt._signal_filter.window == 1
+
+
+def test_set_max_delta_dialog_updates_threshold_and_emits_config_changed(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: ("2.5", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_max_delta_dialog()
+    assert filt._signal_filter.max_delta == pytest.approx(2.5)
+
+
+def test_set_max_delta_dialog_empty_text_disables_outlier_rejection(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    filt._signal_filter.set_max_delta(5.0)
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: ("", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_max_delta_dialog()
+    assert filt._signal_filter.max_delta is None
+
+
+def test_set_max_delta_dialog_cancel_keeps_threshold(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: ("2.5", False))
+    with qtbot.assertNotEmitted(filt.configChanged):
+        filt._open_max_delta_dialog()
+    assert filt._signal_filter.max_delta is None
+
+
+def test_set_max_delta_dialog_invalid_text_keeps_threshold(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    filt._signal_filter.set_max_delta(5.0)
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: ("not-a-number", True))
+    with qtbot.assertNotEmitted(filt.configChanged):
+        filt._open_max_delta_dialog()
+    assert filt._signal_filter.max_delta == pytest.approx(5.0)

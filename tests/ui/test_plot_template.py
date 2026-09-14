@@ -5,6 +5,7 @@
 ## @brief Unit tests for QtPlotTemplate.
 
 import pytest
+from unittest.mock import MagicMock
 from ppc.ui.widgets.plot import QtPlotTemplate
 
 
@@ -129,3 +130,137 @@ def test_right_axis_label_not_overwritten_by_third_field(plot):
     plot.on_field_sample("r_lvl", 1000.0, 42.0)
     plot.on_field_sample("h_pwr", 1000.0, 5.0)
     assert plot._right_label == "r_lvl"
+
+
+# ── "Subscribe to..." dialog ─────────────────────────────────────────────────────
+
+def test_menu_has_subscribe_action(plot):
+    titles = [a.text() for a in plot.get_menu().actions() if not a.isSeparator()]
+    assert "Subscribe to..." in titles
+
+
+def test_subscribe_dialog_without_wiring_or_plotted_fields_does_nothing(plot, monkeypatch):
+    from ppc.ui.widgets import plot as plot_module
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "__init__",
+        lambda *a, **kw: (_ for _ in ()).throw(AssertionError("dialog must not open — no items")))
+    plot._open_subscribe_dialog()  # nothing to choose from — must return before constructing
+
+
+def test_subscribe_dialog_offers_available_and_current_fields(plot, monkeypatch, qtbot):
+    from ppc.ui.widgets import plot as plot_module
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    wiring = MagicMock()
+    wiring.get_available_filter_fields.return_value = ["r_lvl", "t_set"]
+    plot.set_wiring(wiring)
+    captured = {}
+
+    def fake_init(self, title, label, items, selected, parent=None):
+        captured["items"] = items
+        captured["selected"] = selected
+
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "__init__", fake_init)
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "exec", lambda self: 0)  # Rejected
+
+    plot._open_subscribe_dialog()
+
+    assert captured["items"] == ["r_lvl", "t_act", "t_set"]
+    assert captured["selected"] == ["t_act"]
+
+
+def test_subscribe_dialog_accept_emits_selection_and_clears_plot(plot, monkeypatch, qtbot):
+    from ppc.ui.widgets import plot as plot_module
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "__init__",
+        lambda self, *a, **kw: None)
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "exec", lambda self: 1)  # Accepted
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "get_selected", lambda self: ["r_lvl"])
+
+    with qtbot.waitSignal(plot.subscriptionChanged) as sig:
+        plot._open_subscribe_dialog()
+
+    assert sig.args == [["r_lvl"]]
+    assert plot.get_fields() == []  # cleared — "t_act" curve is gone
+
+
+def test_subscribe_dialog_cancel_does_not_clear_or_emit(plot, monkeypatch, qtbot):
+    from ppc.ui.widgets import plot as plot_module
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "__init__",
+        lambda self, *a, **kw: None)
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "exec", lambda self: 0)  # Rejected
+
+    with qtbot.assertNotEmitted(plot.subscriptionChanged):
+        plot._open_subscribe_dialog()
+
+    assert plot.get_fields() == ["t_act"]
+
+
+def test_field_re_allocates_a_fresh_curve_after_reconfigure(plot, monkeypatch, qtbot):
+    from ppc.ui.widgets import plot as plot_module
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "__init__",
+        lambda self, *a, **kw: None)
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "exec", lambda self: 1)  # Accepted
+    monkeypatch.setattr(plot_module.MultiSelectDialog, "get_selected", lambda self: ["r_lvl"])
+    plot._open_subscribe_dialog()
+
+    plot.on_field_sample("r_lvl", 1001.0, 42.0)
+
+    assert plot.get_fields() == ["r_lvl"]
+    assert list(plot._value_buffers["r_lvl"]) == [42.0]
+
+
+# ── _clear_plot() — reset for both axes ──────────────────────────────────────────
+
+def test_clear_plot_removes_watchdogs(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    watchdog = plot._watchdogs["t_act"]
+    plot._clear_plot()
+    assert plot._watchdogs == {}
+    assert not watchdog.isActive()
+
+
+def test_clear_plot_tears_down_right_axis(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)
+    assert plot._right_vb is not None
+    plot._clear_plot()
+    assert plot._right_vb is None
+    assert plot._right_label == ""
+
+
+def test_clear_plot_then_ensure_right_axis_connects_sync_exactly_once(plot, monkeypatch):
+    # Regression guard: without disconnecting sigResized in _clear_plot(), a second
+    # subscribe cycle would leave _sync_right_view() connected twice, so a single emit
+    # would fire it twice. Patch at the class level so both connect() calls (before and
+    # after _clear_plot()) pick up the counting wrapper.
+    from ppc.ui.widgets.plot import QtPlotTemplate
+    calls = []
+    original = QtPlotTemplate._sync_right_view
+
+    def counting(self):
+        calls.append(1)
+        original(self)
+
+    monkeypatch.setattr(QtPlotTemplate, "_sync_right_view", counting)
+
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)   # first _ensure_right_axis()
+    plot._clear_plot()
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 42.0)   # second _ensure_right_axis()
+    calls.clear()  # ignore the two connect-time calls already inside _ensure_right_axis()
+
+    assert plot.plotItem is not None and plot.plotItem.vb is not None
+    plot.plotItem.vb.sigResized.emit(plot.plotItem.vb)
+
+    assert calls == [1]
+
+
+def test_clear_plot_resets_y_label(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot._clear_plot()
+    assert plot._y_label == ""

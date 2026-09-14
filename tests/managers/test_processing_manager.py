@@ -44,6 +44,32 @@ def test_process_drops_payload_missing_time_key(manager, caplog):
     assert "missing minimum required keys" in caplog.text
 
 
+# ── get_known_incoming_fields() ─────────────────────────────────────────────────
+
+def test_get_known_incoming_fields_empty_before_any_process_call(manager):
+    mgr, *_ = manager
+    assert mgr.get_known_incoming_fields() == set()
+
+
+def test_get_known_incoming_fields_accumulates_across_calls(manager):
+    mgr, *_ = manager
+    mgr.process({"t_act": 90.0, "time": 1000.0})
+    mgr.process({"t_set": 93.0, "r_lvl": 42.0, "time": 1001.0})
+    assert mgr.get_known_incoming_fields() == {"t_act", "t_set", "r_lvl"}
+
+
+def test_get_known_incoming_fields_excludes_time_key(manager):
+    mgr, *_ = manager
+    mgr.process({"t_act": 90.0, "time": 1000.0})
+    assert "time" not in mgr.get_known_incoming_fields()
+
+
+def test_get_known_incoming_fields_ignores_dropped_payload(manager):
+    mgr, *_ = manager
+    mgr.process({"t_act": 90.0})  # missing 'time' — dropped before reaching the tracker
+    assert mgr.get_known_incoming_fields() == set()
+
+
 # ── get_field_producers() ─────────────────────────────────────────────────────
 
 def test_get_field_producers_returns_only_field_sample_output(manager):

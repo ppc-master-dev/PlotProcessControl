@@ -5,10 +5,11 @@
 ## @brief Scrolling time-series plot widget based on pyqtgraph.
 
 from collections import deque
-from PySide6.QtCore import QDateTime, QEvent, QTimer
+from PySide6.QtCore import QDateTime, QEvent, QTimer, Signal
 from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
 from ppc.contracts import FieldSample
+from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 import pyqtgraph as pg
 ## @note Stub-resolution workaround, not a real dependency change: pyqtgraph's own type stubs
 ## resolve `pg.ViewBox` ambiguously against the identically-named submodule it lives in,
@@ -42,9 +43,16 @@ _COLORS = [
 ## @ingroup ui
 class QtPlotTemplate(pg.PlotWidget):
 
-    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
-    output_type = None         ##< Pure display sink — no output signal.
-    capability  = "in"
+    input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
+    output_type  = None         ##< Pure display sink — no output signal.
+    capability   = "in"
+    display_name = "Plot"       ##< Human-readable label for ModuleRegistry's "Add ..." menu
+    ## action — the Entry Point key ("plot_t_act") stays internal/technical.
+
+    subscriptionChanged = Signal(list)  ##< Emitted with the new field list when changed via
+    ## the "Subscribe to..." dialog — same contract as QtDisplayBoard's; ModuleManager reacts
+    ## generically (_wire()'s getattr(w, 'subscriptionChanged', None) already covers any UI
+    ## element that has it, Plot included, with no ModuleManager change needed).
 
     ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
     ## @param window_minutes Width of the visible time window in minutes.
@@ -55,6 +63,10 @@ class QtPlotTemplate(pg.PlotWidget):
         self._plot_name  = name
         self._window_sec = window_minutes * 60
         self._buffer_size = buffer_size if buffer_size is not None else self._window_sec
+        self._wiring = None  ##< Set post-construction via set_wiring() — gives "Subscribe to..."
+        ## a live list of fields active Filters produce. None until then (e.g. in tests, or
+        ## before ModuleManager finishes wiring), in which case the dialog offers only fields
+        ## already being plotted.
 
         self._y_label    = ""
         self._auto_range = True
@@ -111,6 +123,13 @@ class QtPlotTemplate(pg.PlotWidget):
     def get_fields(self) -> list[str]:
         return list(self._curves.keys())
 
+    ## @brief Give this widget a reference to Wiring, for "Subscribe to..." to offer a live
+    ## selection of fields active Filters produce, not just what's already plotted.
+    ## @note Setter, not a constructor param — ModuleLoader.instantiate() builds this instance
+    ## from Entry Points before Wiring exists; ModuleManager calls this once, right after.
+    def set_wiring(self, wiring):
+        self._wiring = wiring
+
     def _allocate_curve(self, field: str):
         color = _COLORS[len(self._curves) % len(_COLORS)]
         self._time_buffers[field]  = deque(maxlen=self._buffer_size)
@@ -143,6 +162,37 @@ class QtPlotTemplate(pg.PlotWidget):
         watchdog.timeout.connect(lambda f=field: self._inject_nan(f))
         watchdog.start()
         self._watchdogs[field] = watchdog
+
+    ## @brief Remove every curve, watchdog and right-axis allocation — mirrors QtDisplayBoard's
+    ## full reset on subscription change (found live there: an unsubscribed field stayed frozen
+    ## otherwise). Curves for fields that remain subscribed re-accumulate from their next
+    ## sample; history prior to the change is lost, same trade-off QtDisplayBoard already
+    ## accepts. A partial removal (keep still-subscribed curves, drop the rest) was considered
+    ## and rejected — the main-vs-right axis ownership depends on allocation *order*
+    ## ("first field gets the main axis"), which a partial removal would leave ambiguous.
+    ## @note Disconnects sigResized before dropping _right_vb — _ensure_right_axis() reconnects
+    ## it unconditionally on next use; without disconnecting first, a second subscribe cycle
+    ## would leave _sync_right_view() connected twice, tripling on a third, etc.
+    def _clear_plot(self):
+        for watchdog in self._watchdogs.values():
+            watchdog.stop()
+        if self.plotItem is not None:
+            self.plotItem.clear()
+            if self.plotItem.legend is not None:
+                self.plotItem.legend.clear()
+        if self._right_vb is not None:
+            assert self.plotItem is not None and self.plotItem.vb is not None
+            self.plotItem.vb.sigResized.disconnect(self._sync_right_view)
+            self._right_vb.clear()
+            self.scene().removeItem(self._right_vb)
+            self._right_vb = None
+            self.showAxis('right', False)
+        self._right_label = ""
+        self._y_label = ""
+        self._time_buffers.clear()
+        self._value_buffers.clear()
+        self._curves.clear()
+        self._watchdogs.clear()
 
     ## @brief Create the secondary ViewBox/right axis on first use (pyqtgraph's standard
     ## multi-axis recipe: a second ViewBox sharing the scene, X-linked to the main one, with
@@ -188,6 +238,9 @@ class QtPlotTemplate(pg.PlotWidget):
         act_rename = QAction("Rename...", menu)
         act_rename.triggered.connect(self._open_rename_dialog)
 
+        act_subscribe = QAction("Subscribe to...", menu)
+        act_subscribe.triggered.connect(self._open_subscribe_dialog)
+
         self._act_auto = QAction("Auto Range", menu)
         self._act_auto.setCheckable(True)
         self._act_auto.setChecked(True)
@@ -201,6 +254,7 @@ class QtPlotTemplate(pg.PlotWidget):
         act_label.triggered.connect(self._open_label_dialog)
 
         menu.addAction(act_rename)
+        menu.addAction(act_subscribe)
         menu.addSeparator()
         menu.addAction(self._act_auto)
         menu.addAction(self._act_range)
@@ -213,6 +267,22 @@ class QtPlotTemplate(pg.PlotWidget):
         if ok and text:
             self._plot_name = text
             self._menu.setTitle(text)
+
+    ## @brief Prompt for the set of fields to plot, from a checklist of fields active Filters
+    ## produce (Wiring.get_available_filter_fields()) plus whatever is already plotted — the
+    ## latter guarantees a currently-plotted field stays selectable even if it briefly drops
+    ## out of the live Filter list (e.g. mid-reconfigure elsewhere).
+    def _open_subscribe_dialog(self):
+        current = self.get_fields()
+        available = self._wiring.get_available_filter_fields() if self._wiring is not None else []
+        items = sorted(set(available) | set(current))
+        if not items:
+            return
+        dialog = MultiSelectDialog("Subscribe", "Fields:", items, current, parent=self)
+        if not dialog.exec():
+            return
+        self._clear_plot()
+        self.subscriptionChanged.emit(dialog.get_selected())
 
     def _on_auto_range(self, checked: bool):
         self._auto_range = checked

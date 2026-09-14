@@ -56,6 +56,8 @@ class ProcessingManager(QObject):
         self._processors = ModuleLoader.instantiate_instances(
             'ppc.processors', instances, PROCESSOR_CONFIG)
         self._log = logging.getLogger('ppc.processing_manager')
+        self._known_fields: set[str] = set()  ##< Union of field names ever seen in process() —
+        ## lets a Filter's "Set Field..." dialog offer a selection instead of free text.
 
     ## @brief Read every processor's own persisted settings and apply them.
     ## @note Must run before Wiring's first resolve() — a processor's get_field() may change
@@ -87,8 +89,15 @@ class ProcessingManager(QObject):
             self._log.warning("ContractPayload missing minimum required keys "
                                "('time' + at least one field): %s", data)
             return
+        self._known_fields |= data.keys() - {'time'}
         for p in self._processors:
             p.process(data)
+
+    ## @brief Return every field name ever seen in a valid ContractPayload, 'time' excluded.
+    ## @note Empty until the first record arrives — a Filter's field-selection dialog falls
+    ## back to free text when this is empty (nothing to choose from yet).
+    def get_known_incoming_fields(self) -> set[str]:
+        return set(self._known_fields)
 
     ## @brief Return processors that produce FieldSample output (output_type is FieldSample).
     def get_field_producers(self) -> list:

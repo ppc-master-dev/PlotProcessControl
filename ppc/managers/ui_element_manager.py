@@ -6,7 +6,7 @@
 
 from typing import Protocol, cast
 from PySide6.QtCore import QObject, QSettings
-from ppc.platform.app_identity import app_settings, settings_list
+from ppc.platform.app_identity import app_settings, settings_list, read_instances, write_instances
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
 from ppc.contracts import SetPoint
@@ -37,25 +37,38 @@ class FieldConsumer(Protocol):
 ## @ingroup managers
 class UiElementManager(QObject):
 
-    ## @brief Instantiate the active UI elements from QSettings (modules/ui_elements).
-    ## @note QSettings returns a plain str instead of a list when only one entry was saved; normalized to a list here.
-    ## @note "subscribe" is stripped from each element's config before passing kwargs to the constructor.
+    ## @brief Instantiate the active UI elements from QSettings ("ui_elements/instances").
+    ## @note T123: several instances can share one type (e.g. two QtPlotTemplate instances
+    ## showing different fields) — the persisted form is a list of {key, type} pairs, not a
+    ## flat list of type keys (mirrors T089's Processor treatment). Falls back to one default
+    ## instance per UI_DEFAULTS type (key == type) if nothing is persisted yet, migrating the
+    ## pre-T123 flat "modules/ui_elements" list if present — not auto-migrated beyond that;
+    ## per-instance state from before T123 didn't exist to lose (UI elements have no
+    ## load_settings()/save_settings() hooks, only the subscription table, itself already
+    ## keyed by what becomes the instance key here).
+    ## @note "subscribe" is stripped from each element's type config before passing the
+    ## remaining kwargs to the constructor — it isn't a constructor kwarg.
     def __init__(self, parent=None):
         super().__init__(parent)
         s = app_settings()
-        active = settings_list(s, "modules/ui_elements", UI_DEFAULTS)
+        instances = read_instances(s, "ui_elements/instances")
+        if not instances:
+            active = settings_list(s, "modules/ui_elements", UI_DEFAULTS)
+            instances = [{"key": t, "type": t} for t in active]
+            write_instances(s, "ui_elements/instances", instances)
 
         available = ModuleLoader.available('ppc.ui_elements')
         self._elements: dict[str, object] = {}
         self._subscriptions: dict[str, list[str]] = {}
 
-        for key in active:
-            if key not in available:
+        for inst in instances:
+            key, type_ = inst["key"], inst["type"]
+            if type_ not in available:
                 continue
-            cfg = dict(UI_CONFIG.get(key, {}))
+            cfg = dict(UI_CONFIG.get(type_, {}))
             if 'subscribe' in cfg:
                 self._subscriptions[key] = list(cfg.pop('subscribe'))
-            self._elements[key] = available[key](**cfg)
+            self._elements[key] = available[type_](**cfg)
 
         for key in list(self._subscriptions.keys()):
             self._subscriptions[key] = settings_list(

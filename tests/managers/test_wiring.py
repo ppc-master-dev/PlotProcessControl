@@ -153,6 +153,28 @@ def test_reset_then_resolve_connects_exactly_once():
     assert producer.filterOutput.disconnect.call_count == 1  # once on reset()
 
 
+# ── get_available_filter_fields() / get_available_connector_fields() ────────────
+
+def test_get_available_filter_fields_sorted_from_processing():
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {"t_set": None, "r_lvl": None, "t_act": None}
+    ui = _make_ui(subscriptions={}, elements={})
+
+    fields = Wiring(MagicMock(), processing, ui).get_available_filter_fields()
+
+    assert fields == ["r_lvl", "t_act", "t_set"]
+
+
+def test_get_available_connector_fields_sorted_from_processing():
+    processing = MagicMock()
+    processing.get_known_incoming_fields.return_value = {"t_set", "r_lvl", "t_act"}
+    ui = _make_ui(subscriptions={}, elements={})
+
+    fields = Wiring(MagicMock(), processing, ui).get_available_connector_fields()
+
+    assert fields == ["r_lvl", "t_act", "t_set"]
+
+
 def test_resolve_twice_without_reset_is_a_noop_with_warning(caplog):
     # T097 point 2: resolve() called again while a previous resolve()'s connections
     # are still live must not duplicate them — no reset() happened in between.

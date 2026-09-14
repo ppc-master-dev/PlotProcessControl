@@ -27,7 +27,9 @@ def _make_input_mock():
 @pytest.fixture
 def manager(qtbot):
     from ppc.platform.app_identity import app_settings
-    app_settings().remove("ui/subscriptions")
+    s = app_settings()
+    s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")  # T123: __init__ seeds+persists UI_DEFAULTS if absent
 
     mock_plot  = _make_plot_mock()
     mock_input = _make_input_mock()
@@ -39,7 +41,8 @@ def manager(qtbot):
         mgr = UiElementManager()
         yield mgr, mock_plot, mock_input
 
-    app_settings().remove("ui/subscriptions")
+    s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")
 
 
 # ── get_plot_widgets() ──────────────────────────────────────────────────────────
@@ -123,6 +126,7 @@ def test_init_loads_persisted_subscription_over_config_default(qtbot):
     from ppc.contracts import SetPoint
 
     s = app_settings()
+    s.remove("ui_elements/instances")
     s.setValue("ui/subscriptions/plot_t_act", ["t_set"])   # override the config.py default
 
     mock_plot  = MagicMock(); mock_plot.output_type  = None
@@ -137,6 +141,7 @@ def test_init_loads_persisted_subscription_over_config_default(qtbot):
 
     assert mgr.get_subscriptions()["plot_t_act"] == ["t_set"]
     app_settings().remove("ui/subscriptions")
+    app_settings().remove("ui_elements/instances")
 
 
 # ── set_subscriptions() — multi-field counterpart to set_subscription() ─────────
@@ -153,3 +158,66 @@ def test_set_subscriptions_does_not_persist(manager):
     mgr.set_subscriptions("plot_t_act", ["t_act", "r_lvl"])
     s = app_settings()
     assert not s.contains("ui/subscriptions/plot_t_act")
+
+
+# ── multi-instance construction (T123) ───────────────────────────────────────────
+
+def test_init_seeds_and_persists_ui_defaults_when_nothing_persisted(qtbot):
+    from ppc.platform.app_identity import app_settings, read_instances
+    from ppc.config import UI_DEFAULTS
+    s = app_settings()
+    s.remove("ui_elements/instances")
+    s.remove("modules/ui_elements")
+
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: MagicMock(),
+                              "input_t_set": lambda **kw: MagicMock(),
+                              "display_board": lambda **kw: MagicMock()}):
+        UiElementManager()
+
+    assert read_instances(s, "ui_elements/instances") == [{"key": t, "type": t} for t in UI_DEFAULTS]
+    s.remove("ui_elements/instances")
+
+
+def test_init_migrates_legacy_flat_ui_elements_list(qtbot):
+    # Pre-T123 installs persisted a flat "modules/ui_elements" type list, no "ui_elements/
+    # instances" array yet. Not migrated by an explicit script (same call T089 made for
+    # Processors) — picked up lazily as the seed the first time __init__ finds no instances.
+    from ppc.platform.app_identity import app_settings, read_instances
+    s = app_settings()
+    s.remove("ui_elements/instances")
+    s.setValue("modules/ui_elements", ["plot_t_act"])  # display_board/input_t_set were unchecked
+
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: MagicMock(),
+                              "input_t_set": lambda **kw: MagicMock(),
+                              "display_board": lambda **kw: MagicMock()}):
+        UiElementManager()
+
+    assert read_instances(s, "ui_elements/instances") == [{"key": "plot_t_act", "type": "plot_t_act"}]
+    s.remove("ui_elements/instances")
+    s.remove("modules/ui_elements")
+
+
+def test_multiple_instances_of_same_type_get_independent_subscriptions(qtbot):
+    from ppc.platform.app_identity import app_settings, write_instances
+    s = app_settings()
+    s.remove("ui/subscriptions")
+    write_instances(s, "ui_elements/instances",
+                     [{"key": "plot_t_act", "type": "plot_t_act"},
+                      {"key": "plot_r_lvl", "type": "plot_t_act"}])
+    s.setValue("ui/subscriptions/plot_r_lvl", ["r_lvl"])  # override for the second instance only
+
+    mock_a = _make_plot_mock()
+    mock_b = _make_plot_mock()
+    created = iter([mock_a, mock_b])
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: next(created)}):
+        mgr = UiElementManager()
+
+    assert mgr.get_elements()["plot_t_act"] is mock_a
+    assert mgr.get_elements()["plot_r_lvl"] is mock_b
+    assert mgr.get_subscriptions()["plot_t_act"] == ["t_act", "r_lvl"]  # UI_CONFIG default, unoverridden
+    assert mgr.get_subscriptions()["plot_r_lvl"] == ["r_lvl"]           # persisted override
+    s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")

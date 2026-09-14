@@ -25,9 +25,11 @@ import logging
 ## @ingroup ui
 class QtInputTemplate(QWidget):
 
-    input_type  = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample() for display.
-    output_type = SetPoint     ##< Produces (tag, value) via valueOutput.
-    capability  = "inout"
+    input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample() for display.
+    output_type  = SetPoint     ##< Produces (tag, value) via valueOutput.
+    capability   = "inout"
+    display_name = "Input Widget"  ##< Human-readable label for ModuleRegistry's "Add ..." menu
+    ## action — the Entry Point key ("input_t_set") stays internal/technical.
 
     valueOutput = Signal(str, float)  ##< (tag: str, value: float)
     tagChanged  = Signal(str)         ##< Emitted when the field tag is changed via the config menu.
