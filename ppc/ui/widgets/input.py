@@ -4,7 +4,7 @@
 ## @file
 ## @brief Labeled numeric input widget with configurable bounds and live setpoint display.
 
-from PySide6.QtCore import Qt, QEvent, Signal
+from PySide6.QtCore import Qt, QEvent, QLocale, Signal
 from PySide6.QtGui import QDoubleValidator, QAction
 from PySide6.QtWidgets import (
     QWidget,
@@ -61,6 +61,9 @@ class QtInputTemplate(QWidget):
         self._setValueLabel.setText(self.tr("Set Value") + ": ")
 
         self._validator = QDoubleValidator(self._min, self._max, 2)
+        # Fixed locale, not QLocale::system() — sendValue() assumes comma decimal
+        # separator regardless of the host OS locale (CI runners default to C/en_US).
+        self._validator.setLocale(QLocale(QLocale.Language.German, QLocale.Country.Germany))
 
         self._edit = QLineEdit()
         self._edit.setValidator(self._validator)
