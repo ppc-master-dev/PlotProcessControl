@@ -88,6 +88,55 @@ class MainWindow(QMainWindow):
         self._mainWidget.setLayout(self._masterLayout)
         self.setCentralWidget(self._mainWidget)
 
+        # A UI Element added/removed live (via the Modules menu, no restart) must join/leave
+        # these same two layouts, not just ModuleManager's internal bookkeeping.
+        self.module_manager.plotWidgetAdded.connect(self._on_plot_widget_added)
+        self.module_manager.inputWidgetAdded.connect(self._on_input_widget_added)
+        self.module_manager.uiWidgetRemoved.connect(self._on_ui_widget_removed)
+
+        # Same for a Connector's status QLabel — live toggling a Connector in the Modules menu
+        # must join/leave the status bar too, not just ConnectorManager's list.
+        self.module_manager.connectorStatusWidgetAdded.connect(self._on_status_widget_added)
+        self.module_manager.connectorStatusWidgetRemoved.connect(self._on_status_widget_removed)
+
+    ## @brief Add a live-added plot widget to the plot layout.
+    ## @note Not connected directly to self._plotLayout.addWidget — PySide6/Shiboken can fail to
+    ## synthesize a dynamic slot wrapper for an overloaded built-in Qt method
+    ## (QBoxLayout.addWidget(QWidget*, int stretch=0, Qt::Alignment=...)) connected straight to a
+    ## Signal, raising "addMetaMethod: ... No Wrapper found" at connect() time. A plain Python
+    ## slot sidesteps it — same reasoning as _on_status_widget_added() below.
+    def _on_plot_widget_added(self, widget):
+        self._plotLayout.addWidget(widget)
+
+    ## @brief Insert a live-added input widget before the trailing addStretch() — plain
+    ## addWidget() would land it visually below the stretch's empty space instead of
+    ## immediately after the last existing input widget.
+    def _on_input_widget_added(self, widget):
+        self._numericLayout.insertWidget(self._numericLayout.count() - 1, widget)
+
+    ## @brief Add a live-added Connector's status QLabel to the status bar.
+    ## @note Not connected directly to self.statusBar().addPermanentWidget — same
+    ## PySide6/Shiboken "No Wrapper found" failure as _on_plot_widget_added() above;
+    ## addPermanentWidget(QWidget*, int stretch=0) is the overloaded built-in that broke it.
+    def _on_status_widget_added(self, widget):
+        self.statusBar().addPermanentWidget(widget)
+
+    ## @brief Detach a live-removed UI element from whichever layout it was in and schedule
+    ## its deletion. setParent(None) alone removes it from its layout — Qt layouts track
+    ## membership via widget parentage, so no need to know (or search for) which of the two
+    ## layouts it came from.
+    def _on_ui_widget_removed(self, widget):
+        widget.setParent(None)
+        widget.deleteLater()
+
+    ## @brief Remove a live-removed Connector's status QLabel from the status bar and schedule
+    ## its deletion. Unlike _on_ui_widget_removed(), QStatusBar has its own removeWidget() —
+    ## a permanent status bar widget isn't managed through a QLayout the way plot/input
+    ## widgets are, so setParent(None) alone wouldn't detach it the same way.
+    def _on_status_widget_removed(self, widget):
+        self.statusBar().removeWidget(widget)
+        widget.deleteLater()
+
     ## @note Qt calls this automatically on QEvent.Type.LanguageChange (e.g. after installTranslator()).
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:

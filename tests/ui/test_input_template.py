@@ -48,8 +48,9 @@ def test_set_tag_changes_field(widget):
 
 # ── sendValue() ───────────────────────────────────────────────────────────────
 
-## @note "55,0" not "55.0" — QDoubleValidator follows the system locale (German comma
-## decimal separator here); sendValue() converts back to a dot before float() itself.
+## @note "55,0" not "55.0" — the validator's fixed German locale expects a comma decimal
+## separator; sendValue() parses via that same locale (QLocale.toDouble()), no manual
+## comma->dot replace.
 def test_send_value_emits_when_input_valid_and_changed(widget, qtbot):
     widget._edit.setText("55,0")
     with qtbot.waitSignal(widget.valueOutput, timeout=1000) as blocker:

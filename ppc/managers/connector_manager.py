@@ -33,6 +33,13 @@ class ConnectorManager(QObject):
             c.dataReady.connect(self.dataReady)
             c.statusChanged.connect(self.connectionStatus)
 
+        self._menu = QMenu("Connection")  ##< Persistent, mirrors ProcessingManager's
+        ## "Processing" / UiElementManager's "UI Widget" — kept alive across
+        ## add_instance()/remove_instance() so ModuleManager only ever adds one "Connection"
+        ## QAction to "PPC". Left unpopulated here rather than refreshed eagerly — same
+        ## reasoning as the other two Managers: collect_menus() does the first refresh.
+        self._menu.setObjectName("ppc_connection")
+
     ## @brief Load each connector's own persisted settings and auto-connect where declared.
     ## @note Side effect: a connector may open a connection from should_auto_connect(), i.e. calling
     ## load_settings() can implicitly open a network connection.
@@ -43,6 +50,43 @@ class ConnectorManager(QObject):
             c.load_settings(s)
             if c.should_auto_connect(s):
                 c.open()
+
+    ## @brief Instantiate and register one new Connector by type at runtime — the live
+    ## counterpart to the flat type list __init__ bootstraps from. Connectors are
+    ## single-instance-per-type (no user-chosen instance key like Processors/UI Elements — see
+    ## ModuleRegistry's "Connectors stay one-checkbox-per-type" note), so type_ doubles as the
+    ## instance identity, matching ModuleLoader.instantiate()'s own `_module_key = key` tagging.
+    ## @return The new instance, or None if type_ isn't a registered Entry Point.
+    def add_instance(self, type_: str):
+        new = ModuleLoader.instantiate('ppc.connectors', [type_], CONNECTOR_CONFIG)
+        if not new:
+            return None
+        c = new[0]
+        c.dataReady.connect(self.dataReady)
+        c.statusChanged.connect(self.connectionStatus)
+        self._connectors.append(c)
+        s = app_settings()
+        c.load_settings(s)
+        if c.should_auto_connect(s):
+            c.open()
+        self._refresh_menu()
+        return c
+
+    ## @brief Close and remove one Connector by type — the live counterpart to
+    ## unchecking it in the Modules menu. Its QSettings group is left untouched (unlike
+    ## Processor/UI instance removal) — re-enabling the same type later should remember its
+    ## prior configuration, the same way toggling it off and back on always has.
+    ## @return The removed instance, or None if no active connector has that type.
+    def remove_instance(self, type_: str):
+        for i, c in enumerate(self._connectors):
+            if getattr(c, '_module_key', None) == type_:
+                c.close()
+                c.dataReady.disconnect(self.dataReady)
+                c.statusChanged.disconnect(self.connectionStatus)
+                removed = self._connectors.pop(i)
+                self._refresh_menu()
+                return removed
+        return None
 
     ## @brief Open every active connector.
     def open(self):
@@ -65,16 +109,24 @@ class ConnectorManager(QObject):
         for c in self._connectors:
             c.open_config_dialog(parent)
 
-    ## @brief Wrap each connector's QMenu under a parent "Connection" menu.
-    ## @return [] if no connector contributed a menu, to avoid an empty menu bar entry.
+    ## @brief Return the persistent "Connection" QMenu — always the same object, so
+    ## ModuleManager only ever adds it to "PPC" once — its content can change live after
+    ## startup, unlike before. Mirrors ProcessingManager/UiElementManager.
     def collect_menus(self) -> list:
-        parent = QMenu("Connection")
-        parent.setObjectName("ppc_connection")
+        self._refresh_menu()
+        return [self._menu]
+
+    ## @brief Rebuild the "Connection" menu's content from the current connector list. Called
+    ## at first collect_menus() and again on every add_instance()/remove_instance() —
+    ## eager, not lazy-on-open, since the menu is hidden via menuAction().setVisible() when
+    ## empty and a hidden QMenu can never fire its own aboutToShow.
+    def _refresh_menu(self):
+        self._menu.clear()
         for c in self._connectors:
             m = c.get_menu()
             if m is not None:
-                parent.addMenu(m)
-        return [parent] if not parent.isEmpty() else []
+                self._menu.addMenu(m)
+        self._menu.menuAction().setVisible(not self._menu.isEmpty())
 
     ## @brief Add each connector's status QLabel as a permanent widget on the given statusbar.
     def contribute_to_statusbar(self, statusbar) -> None:

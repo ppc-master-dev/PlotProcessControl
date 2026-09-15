@@ -6,6 +6,7 @@
 
 from typing import Protocol, cast
 from PySide6.QtCore import QObject, QSettings
+from PySide6.QtWidgets import QMenu
 from ppc.platform.app_identity import app_settings, settings_list, read_instances, write_instances
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
@@ -74,6 +75,13 @@ class UiElementManager(QObject):
             self._subscriptions[key] = settings_list(
                 s, f"ui/subscriptions/{key}", self._subscriptions[key])
 
+        self._menu = QMenu("UI Widget")  ##< Persistent, mirrors ProcessingManager's "Processing"
+        ## menu — kept alive across add_instance()/remove_instance() so ModuleManager
+        ## only ever adds one "UI Widget" QAction to "PPC". Left unpopulated here rather than
+        ## refreshed eagerly — collect_menus() does the first refresh, same reasoning as
+        ## ProcessingManager: every element mock in the test suite's shared fixtures would
+        ## otherwise need get_menu() stubbed just to survive __init__.
+
     ## @brief Return widgets that only consume data (output_type is None).
     def get_plot_widgets(self) -> list:
         return [e for e in self._elements.values() if e.output_type is None]
@@ -115,10 +123,54 @@ class UiElementManager(QObject):
         for key, fields in self._subscriptions.items():
             s.setValue(f"ui/subscriptions/{key}", fields)
 
-    ## @brief Collect QMenu contributions from all active UI elements.
+    ## @brief Instantiate and register one new UI element instance at runtime — the live
+    ## counterpart to the instance list __init__ bootstraps from.
+    ## @note No load_settings() counterpart — UI elements have none (only the subscription
+    ## table). Seeds it from UI_CONFIG's "subscribe" default the same way __init__'s tail loop
+    ## does, checking for a persisted override under this key first (relevant if the same key
+    ## was used before and removed — save_subscriptions() never retroactively clears a stale
+    ## entry, matching ModuleRegistry._remove_instance()'s own QSettings cleanup for the type's
+    ## OTHER settings, just not this one, which UiElementManager alone owns).
+    ## @return The new instance, or None if type_ isn't a registered Entry Point.
+    def add_instance(self, key: str, type_: str):
+        available = ModuleLoader.available('ppc.ui_elements')
+        if type_ not in available:
+            return None
+        cfg = dict(UI_CONFIG.get(type_, {}))
+        if 'subscribe' in cfg:
+            default_subscribe = list(cfg.pop('subscribe'))
+            self._subscriptions[key] = settings_list(
+                app_settings(), f"ui/subscriptions/{key}", default_subscribe)
+        element = available[type_](**cfg)
+        self._elements[key] = element
+        self._refresh_menu()
+        return element
+
+    ## @brief Remove and return one UI element instance by its key — the live
+    ## counterpart to dropping it from "ui_elements/instances".
+    ## @return The removed instance, or None if no active instance has that key.
+    def remove_instance(self, key: str):
+        element = self._elements.pop(key, None)
+        if element is None:
+            return None
+        self._subscriptions.pop(key, None)
+        self._refresh_menu()
+        return element
+
+    ## @brief Return the persistent "UI Widget" QMenu — always the same object, so ModuleManager
+    ## only ever adds it to "PPC" once — its content can change live after startup.
     def collect_menus(self) -> list:
-        menus = []
+        self._refresh_menu()
+        return [self._menu]
+
+    ## @brief Rebuild the "UI Widget" menu's content from the current element list. Called at
+    ## first collect_menus() and again on every add_instance()/remove_instance() —
+    ## eager, not lazy-on-open, since the menu is hidden via menuAction().setVisible() when
+    ## empty and a hidden QMenu can never fire its own aboutToShow. Mirrors
+    ## ProcessingManager._refresh_menu().
+    def _refresh_menu(self):
+        self._menu.clear()
         for e in self._elements.values():
             if hasattr(e, 'get_menu') and (m := e.get_menu()) is not None:
-                menus.append(m)
-        return menus
+                self._menu.addMenu(m)
+        self._menu.menuAction().setVisible(not self._menu.isEmpty())

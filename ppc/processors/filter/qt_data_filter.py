@@ -50,8 +50,12 @@ class QtDataFilter(QObject, Processor):
         self._max_val = max_val
         self._signal_filter = SignalFilter(window=window, max_delta=max_delta)
         self._log = logging.getLogger('ppc.data_filter')
-        self._menu: QMenu | None = None  ##< Kept to retitle on field rename — get_menu() is
-        ## called once at startup by ProcessingManager.collect_menus(), not rebuilt live.
+        self._menu: QMenu | None = None  ##< Kept to retitle on field rename. Reassigned to a
+        ## fresh QMenu on every get_menu() call — ProcessingManager._refresh_menu() calls
+        ## get_menu() again on *any* processor's live add/remove, not just once at startup.
+        ## Still correct: get_menu() is never called concurrently with a dialog
+        ## triggered from the menu it just built (dialogs are modal), so this always points at
+        ## whichever menu instance is actually open when a rename happens.
         self._wiring = None  ##< Set post-construction via set_wiring() — gives "Set Field..."
         ## a live list of fields arriving from Connectors. None until then (e.g. in tests, or
         ## before ModuleManager finishes wiring), in which case the dialog falls back to free text.

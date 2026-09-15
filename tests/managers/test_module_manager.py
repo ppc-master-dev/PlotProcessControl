@@ -83,6 +83,31 @@ def test_wire_gives_wiring_reference_to_elements_and_processors_that_want_it(qtb
         plot.set_wiring.assert_called_once_with(mock_wiring)
 
 
+def test_init_connects_registry_processor_added(manager):
+    mgr, mock_registry, *_ = manager
+    mock_registry.processorAdded.connect.assert_called_once_with(mgr._on_processor_added)
+
+
+def test_init_connects_registry_processor_removed(manager):
+    mgr, mock_registry, *_ = manager
+    mock_registry.processorRemoved.connect.assert_called_once_with(mgr._on_processor_removed)
+
+
+def test_init_connects_registry_ui_element_added(manager):
+    mgr, mock_registry, *_ = manager
+    mock_registry.uiElementAdded.connect.assert_called_once_with(mgr._on_ui_element_added)
+
+
+def test_init_connects_registry_ui_element_removed(manager):
+    mgr, mock_registry, *_ = manager
+    mock_registry.uiElementRemoved.connect.assert_called_once_with(mgr._on_ui_element_removed)
+
+
+def test_init_connects_registry_connector_toggled(manager):
+    mgr, mock_registry, *_ = manager
+    mock_registry.connectorToggled.connect.assert_called_once_with(mgr._on_connector_toggled)
+
+
 def test_wire_does_not_call_set_wiring_on_elements_without_it(qtbot):
     from unittest.mock import MagicMock
     with patch('ppc.managers.module_manager.ModuleRegistry'), \
@@ -201,7 +226,12 @@ def test_collect_menus_always_includes_registry_menu(manager):
     assert "Modules" in _submenu_titles(menus[0])
 
 
-def test_collect_menus_omits_controls_when_no_ui_menus(manager):
+def test_collect_menus_adds_nothing_when_ui_contributes_no_menu(manager):
+    # UiElementManager owns the "UI Widget" wrapper itself (mirrors
+    # ProcessingManager's "Processing") and hides it via menuAction().setVisible() when empty
+    # — ModuleManager no longer decides whether to wrap/omit it. That visibility behavior is
+    # covered in test_ui_element_manager.py; here we only check ModuleManager adds whatever
+    # UiElementManager.collect_menus() hands it, an empty list included.
     from PySide6.QtWidgets import QMenu
     mgr, mock_registry, mock_connectors, mock_processing, mock_ui, _ = manager
     mock_connectors.collect_menus.return_value = []
@@ -211,17 +241,241 @@ def test_collect_menus_omits_controls_when_no_ui_menus(manager):
 
     menus = mgr.collect_menus()
 
-    assert "Controls" not in _submenu_titles(menus[0])
+    assert "UI Widget" not in _submenu_titles(menus[0])
 
 
-def test_collect_menus_wraps_ui_menus_under_controls(manager):
+# ── _on_processor_added() / _on_processor_removed() — live add/remove ───────────
+
+def test_on_processor_added_wires_and_reresolves(manager):
+    from unittest.mock import MagicMock
+    mgr, _, _, mock_processing, _, mock_wiring = manager
+    mock_wiring.reset_mock()  # clear the resolve() call recorded during __init__
+    new_proc = MagicMock()
+    mock_processing.add_instance.return_value = new_proc
+
+    mgr._on_processor_added("data_filter_level", "data_filter")
+
+    mock_processing.add_instance.assert_called_once_with("data_filter_level", "data_filter")
+    new_proc.configChanged.connect.assert_called_once_with(mgr._on_processor_config_changed)
+    new_proc.set_wiring.assert_called_once_with(mock_wiring)
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+
+
+def test_on_processor_added_noop_when_type_unknown(manager):
+    mgr, _, _, mock_processing, _, mock_wiring = manager
+    mock_wiring.reset_mock()
+    mock_processing.add_instance.return_value = None
+
+    mgr._on_processor_added("bogus", "bogus_type")
+
+    mock_wiring.reset.assert_not_called()
+    mock_wiring.resolve.assert_not_called()
+
+
+def test_on_processor_removed_disconnects_and_reresolves(manager):
+    from unittest.mock import MagicMock
+    mgr, _, _, mock_processing, _, mock_wiring = manager
+    mock_wiring.reset_mock()
+    old_proc = MagicMock()
+    mock_processing.remove_instance.return_value = old_proc
+
+    mgr._on_processor_removed("data_filter_level")
+
+    mock_processing.remove_instance.assert_called_once_with("data_filter_level")
+    old_proc.configChanged.disconnect.assert_called_once_with(mgr._on_processor_config_changed)
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+
+
+def test_on_processor_removed_noop_when_key_not_found(manager):
+    mgr, _, _, mock_processing, _, mock_wiring = manager
+    mock_wiring.reset_mock()
+    mock_processing.remove_instance.return_value = None
+
+    mgr._on_processor_removed("nonexistent")
+
+    mock_wiring.reset.assert_not_called()
+    mock_wiring.resolve.assert_not_called()
+
+
+def test_on_processor_removed_tolerates_already_disconnected_signal(manager):
+    from unittest.mock import MagicMock
+    mgr, _, _, mock_processing, _, mock_wiring = manager
+    mock_wiring.reset_mock()
+    old_proc = MagicMock()
+    old_proc.configChanged.disconnect.side_effect = RuntimeError
+    mock_processing.remove_instance.return_value = old_proc
+
+    mgr._on_processor_removed("data_filter_level")  # must not raise
+
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+
+
+# ── _on_ui_element_added() / _on_ui_element_removed() — live add/remove ─────────
+
+def test_on_ui_element_added_wires_reresolves_and_emits_plot_widget_added(manager, qtbot):
+    from unittest.mock import MagicMock
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()
+    new_elem = MagicMock()
+    new_elem.output_type = None  # plot widget
+    mock_ui.add_instance.return_value = new_elem
+
+    with qtbot.waitSignal(mgr.plotWidgetAdded, timeout=1000) as blocker:
+        mgr._on_ui_element_added("plot_r_lvl", "plot_t_act")
+
+    mock_ui.add_instance.assert_called_once_with("plot_r_lvl", "plot_t_act")
+    new_elem.set_wiring.assert_called_once_with(mock_wiring)
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+    assert blocker.args == [new_elem]
+
+
+def test_on_ui_element_added_emits_input_widget_added_for_setpoint_output(manager, qtbot):
+    from unittest.mock import MagicMock
+    from ppc.contracts import SetPoint
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()
+    new_elem = MagicMock()
+    new_elem.output_type = SetPoint
+    mock_ui.add_instance.return_value = new_elem
+
+    with qtbot.waitSignal(mgr.inputWidgetAdded, timeout=1000) as blocker:
+        mgr._on_ui_element_added("input_t_set2", "input_t_set")
+
+    assert blocker.args == [new_elem]
+
+
+def test_on_ui_element_added_noop_when_type_unknown(manager):
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()
+    mock_ui.add_instance.return_value = None
+
+    mgr._on_ui_element_added("bogus", "bogus_type")
+
+    mock_wiring.reset.assert_not_called()
+    mock_wiring.resolve.assert_not_called()
+
+
+def test_on_ui_element_removed_disconnects_reresolves_and_emits_removed(manager, qtbot):
+    from unittest.mock import MagicMock
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()
+    old_elem = MagicMock()
+    mock_ui.remove_instance.return_value = old_elem
+
+    with qtbot.waitSignal(mgr.uiWidgetRemoved, timeout=1000) as blocker:
+        mgr._on_ui_element_removed("plot_r_lvl")
+
+    mock_ui.remove_instance.assert_called_once_with("plot_r_lvl")
+    old_elem.tagChanged.disconnect.assert_called_once_with()
+    old_elem.subscriptionChanged.disconnect.assert_called_once_with()
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+    assert blocker.args == [old_elem]
+
+
+def test_on_ui_element_removed_noop_when_key_not_found(manager):
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()
+    mock_ui.remove_instance.return_value = None
+
+    mgr._on_ui_element_removed("nonexistent")
+
+    mock_wiring.reset.assert_not_called()
+    mock_wiring.resolve.assert_not_called()
+
+
+def test_on_ui_element_removed_tolerates_already_disconnected_signals(manager):
+    from unittest.mock import MagicMock
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()
+    old_elem = MagicMock()
+    old_elem.tagChanged.disconnect.side_effect = RuntimeError
+    old_elem.subscriptionChanged.disconnect.side_effect = RuntimeError
+    mock_ui.remove_instance.return_value = old_elem
+
+    mgr._on_ui_element_removed("plot_r_lvl")  # must not raise
+
+    mock_wiring.reset.assert_called_once()
+    mock_wiring.resolve.assert_called_once()
+
+
+# ── _on_connector_toggled() — live add/remove ────────────────────────────────────
+
+def test_on_connector_toggled_checked_adds_and_emits_status_widget(manager, qtbot):
+    from unittest.mock import MagicMock
+    mgr, _, mock_connectors, *_ = manager
+    new_conn = MagicMock()
+    status_widget = MagicMock()
+    new_conn.get_status_widget.return_value = status_widget
+    mock_connectors.add_instance.return_value = new_conn
+
+    with qtbot.waitSignal(mgr.connectorStatusWidgetAdded, timeout=1000) as blocker:
+        mgr._on_connector_toggled("serial", True)
+
+    mock_connectors.add_instance.assert_called_once_with("serial")
+    assert blocker.args == [status_widget]
+
+
+def test_on_connector_toggled_checked_noop_when_type_unknown(manager):
+    mgr, _, mock_connectors, *_ = manager
+    mock_connectors.add_instance.return_value = None
+
+    mgr._on_connector_toggled("bogus", True)  # must not raise / emit
+
+
+def test_on_connector_toggled_unchecked_removes_and_emits_status_widget(manager, qtbot):
+    from unittest.mock import MagicMock
+    mgr, _, mock_connectors, *_ = manager
+    old_conn = MagicMock()
+    status_widget = MagicMock()
+    old_conn.get_status_widget.return_value = status_widget
+    mock_connectors.remove_instance.return_value = old_conn
+
+    with qtbot.waitSignal(mgr.connectorStatusWidgetRemoved, timeout=1000) as blocker:
+        mgr._on_connector_toggled("serial", False)
+
+    mock_connectors.remove_instance.assert_called_once_with("serial")
+    assert blocker.args == [status_widget]
+
+
+def test_on_connector_toggled_unchecked_noop_when_type_not_found(manager):
+    mgr, _, mock_connectors, *_ = manager
+    mock_connectors.remove_instance.return_value = None
+
+    mgr._on_connector_toggled("nonexistent", False)  # must not raise / emit
+
+
+def test_on_connector_toggled_does_not_touch_wiring(manager):
+    # No Connector connects to Wiring individually (see _on_connector_toggled()'s own note) —
+    # confirms reset()/resolve() genuinely aren't called, unlike the Processor/UI counterparts.
+    from unittest.mock import MagicMock
+    mgr, _, mock_connectors, _, _, mock_wiring = manager
+    mock_wiring.reset_mock()
+    new_conn = MagicMock()
+    mock_connectors.add_instance.return_value = new_conn
+
+    mgr._on_connector_toggled("serial", True)
+
+    mock_wiring.reset.assert_not_called()
+    mock_wiring.resolve.assert_not_called()
+
+
+def test_collect_menus_adds_whatever_ui_contributes(manager):
+    # Whatever UiElementManager.collect_menus() returns gets added to "PPC" as-is —
+    # in production that's always [self._menu] titled "UI Widget" (see UiElementManager's own
+    # test suite for the wrapping/visibility behavior); here a differently-titled stand-in
+    # proves ModuleManager doesn't hardcode or re-derive that title itself.
     from PySide6.QtWidgets import QMenu
     mgr, mock_registry, mock_connectors, mock_processing, mock_ui, _ = manager
     mock_connectors.collect_menus.return_value = []
     mock_processing.collect_menus.return_value = []
-    mock_ui.collect_menus.return_value = [QMenu("InputWidget")]
+    mock_ui.collect_menus.return_value = [QMenu("UI Widget")]
     mock_registry.get_menu.return_value = QMenu("Modules")
 
     menus = mgr.collect_menus()
 
-    assert "Controls" in _submenu_titles(menus[0])
+    assert "UI Widget" in _submenu_titles(menus[0])

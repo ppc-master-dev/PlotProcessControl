@@ -58,6 +58,15 @@ class ProcessingManager(QObject):
         self._log = logging.getLogger('ppc.processing_manager')
         self._known_fields: set[str] = set()  ##< Union of field names ever seen in process() —
         ## lets a Filter's "Set Field..." dialog offer a selection instead of free text.
+        self._menu = QMenu("Processing")  ##< Persistent — kept alive across add_instance()/
+        ## remove_instance() so ModuleManager only ever adds one "Processing" QAction to the
+        ## "PPC" menu; its content is refreshed in place (see _refresh_menu()) instead of the
+        ## whole submenu needing to be rebuilt and re-added by whoever collects menus. Left
+        ## unpopulated here rather than refreshed eagerly — collect_menus() does the first
+        ## refresh, same as before add_instance()/remove_instance() existed; calling
+        ## get_menu() on every active processor this early would need every processor mock in
+        ## the test suite's shared `manager` fixture to return a real QMenu, not just the ones
+        ## that opt into menu-related assertions.
 
     ## @brief Read every processor's own persisted settings and apply them.
     ## @note Must run before Wiring's first resolve() — a processor's get_field() may change
@@ -80,6 +89,35 @@ class ProcessingManager(QObject):
     ## @brief Return all active processor instances, for ModuleManager to wire configChanged.
     def get_processors(self) -> list:
         return self._processors
+
+    ## @brief Instantiate and register one new Processor instance at runtime — the live
+    ## counterpart to the instance list __init__ bootstraps from.
+    ## @note load_settings() runs right after construction, same ordering __init__ uses:
+    ## ModuleRegistry's "Add ..." dialog already wrote the chosen bootstrap kwargs straight to
+    ## this instance's own QSettings group (keyed by `key`) before emitting processorAdded —
+    ## construction alone would only apply the type's generic PROCESSOR_CONFIG defaults.
+    ## @return The new instance, or None if type_ isn't a registered Entry Point.
+    def add_instance(self, key: str, type_: str):
+        new = ModuleLoader.instantiate_instances(
+            'ppc.processors', [{"key": key, "type": type_}], PROCESSOR_CONFIG)
+        if not new:
+            return None
+        p = new[0]
+        p.load_settings(app_settings())
+        self._processors.append(p)
+        self._refresh_menu()
+        return p
+
+    ## @brief Remove and return one Processor instance by its settings key — the live
+    ## counterpart to dropping it from "processors/instances".
+    ## @return The removed instance, or None if no active instance has that key.
+    def remove_instance(self, key: str):
+        for i, p in enumerate(self._processors):
+            if getattr(p, '_module_key', None) == key:
+                removed = self._processors.pop(i)
+                self._refresh_menu()
+                return removed
+        return None
 
     ## @brief Fan out one ContractPayload to every active processor.
     ## @note Guards the bus boundary once here rather than in each processor: a record missing
@@ -120,11 +158,25 @@ class ProcessingManager(QObject):
             producers[field] = p
         return producers
 
-    ## @brief Wrap each processor's QMenu under a parent "Processing" menu.
-    ## @return [] if no processor contributed a menu, to avoid an empty menu bar entry.
+    ## @brief Return the persistent "Processing" QMenu — always the same object, so
+    ## ModuleManager only ever adds it to "PPC" once — its content can change live after
+    ## startup, unlike before.
     def collect_menus(self) -> list:
-        parent = QMenu("Processing")
+        self._refresh_menu()
+        return [self._menu]
+
+    ## @brief Rebuild the "Processing" menu's content from the current processor list. Called
+    ## at construction and again on every add_instance()/remove_instance() — eager, not
+    ## lazy-on-open, since the menu is hidden via menuAction().setVisible() when empty and a
+    ## hidden QMenu can never fire its own aboutToShow to refresh itself lazily.
+    ## @note Calls each processor's get_menu() again on every refresh, not just once at
+    ## startup — QtDataFilter's own get_menu() docstring/comments still describe the old
+    ## once-only assumption; its retitle-on-rename logic stays correct regardless (always
+    ## targets whichever menu instance get_menu() most recently created), so this is a stale
+    ## comment to fix there, not a functional bug here.
+    def _refresh_menu(self):
+        self._menu.clear()
         for p in self._processors:
             if hasattr(p, 'get_menu') and (m := p.get_menu()) is not None:
-                parent.addMenu(m)
-        return [parent] if not parent.isEmpty() else []
+                self._menu.addMenu(m)
+        self._menu.menuAction().setVisible(not self._menu.isEmpty())

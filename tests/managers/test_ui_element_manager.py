@@ -14,6 +14,10 @@ def _make_plot_mock():
     m = MagicMock()
     m.output_type = None
     m.capability  = "in"
+    m.get_menu.return_value = None  # neutral default — real QMenu only where a test opts in
+    # (test_collect_menus_includes_elements_with_get_menu), so _refresh_menu() (runs from
+    # add_instance()/remove_instance() too, not just collect_menus()) never hands PySide6's
+    # addMenu() something that isn't a real QMenu.
     return m
 
 
@@ -21,6 +25,7 @@ def _make_input_mock():
     m = MagicMock()
     m.output_type = SetPoint
     m.capability  = "inout"
+    m.get_menu.return_value = None
     return m
 
 
@@ -86,11 +91,34 @@ def test_get_elements_keyed_by_config_key(manager):
 # ── collect_menus() ─────────────────────────────────────────────────────────────
 
 def test_collect_menus_includes_elements_with_get_menu(manager):
+    # collect_menus() returns the persistent "UI Widget" wrapper (mirrors
+    # ProcessingManager's "Processing"), with each contributing element's menu nested inside
+    # it, not a flat list of the elements' own menus.
+    from PySide6.QtWidgets import QMenu
     mgr, mock_plot, mock_input = manager
-    mock_menu = MagicMock()
+    mock_menu = QMenu("Plot")
     mock_plot.get_menu.return_value = mock_menu
     mock_input.get_menu.return_value = None
-    assert mock_menu in mgr.collect_menus()
+
+    menus = mgr.collect_menus()
+
+    assert len(menus) == 1
+    assert menus[0].title() == "UI Widget"
+    assert menus[0].menuAction().isVisible()
+    submenu_titles = [a.menu().title() for a in menus[0].actions() if a.menu()]
+    assert "Plot" in submenu_titles
+
+
+def test_collect_menus_hides_ui_widget_entry_when_no_element_has_menu(manager):
+    mgr, mock_plot, mock_input = manager
+    mock_plot.get_menu.return_value = None
+    mock_input.get_menu.return_value = None
+
+    menus = mgr.collect_menus()
+
+    assert len(menus) == 1
+    assert menus[0].isEmpty()
+    assert not menus[0].menuAction().isVisible()
 
 
 # ── set_subscription() / save_subscriptions() — runtime vs. persistence split ──
@@ -197,6 +225,82 @@ def test_init_migrates_legacy_flat_ui_elements_list(qtbot):
     assert read_instances(s, "ui_elements/instances") == [{"key": "plot_t_act", "type": "plot_t_act"}]
     s.remove("ui_elements/instances")
     s.remove("modules/ui_elements")
+
+
+# ── add_instance() / remove_instance() — live add/remove ────────────────────────
+
+def test_add_instance_registers_and_returns_new_element(manager):
+    mgr, *_ = manager
+    new_plot = _make_plot_mock()
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: new_plot}):
+        result = mgr.add_instance("plot_r_lvl", "plot_t_act")
+
+    assert result is new_plot
+    assert mgr.get_elements()["plot_r_lvl"] is new_plot
+
+
+def test_add_instance_seeds_subscription_from_type_default(manager):
+    mgr, *_ = manager
+    new_plot = _make_plot_mock()
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: new_plot}):
+        mgr.add_instance("plot_r_lvl", "plot_t_act")
+
+    assert mgr.get_subscriptions()["plot_r_lvl"] == ["t_act", "r_lvl"]  # UI_CONFIG default
+
+
+def test_add_instance_returns_none_for_unknown_type(manager):
+    mgr, *_ = manager
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available', return_value={}):
+        result = mgr.add_instance("bogus", "bogus_type")
+
+    assert result is None
+    assert "bogus" not in mgr.get_elements()
+
+
+def test_add_instance_makes_new_elements_menu_reachable_without_restart(manager):
+    from PySide6.QtWidgets import QMenu
+    mgr, *_ = manager
+    new_plot = _make_plot_mock()
+    new_plot.get_menu.return_value = QMenu("Plot (r_lvl)")
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: new_plot}):
+        mgr.add_instance("plot_r_lvl", "plot_t_act")
+
+    menus = mgr.collect_menus()
+    submenu_titles = [a.menu().title() for a in menus[0].actions() if a.menu()]
+    assert "Plot (r_lvl)" in submenu_titles
+
+
+def test_remove_instance_drops_element_and_subscription(manager):
+    mgr, mock_plot, _ = manager
+    mgr.set_subscription("plot_t_act", "t_set")
+
+    result = mgr.remove_instance("plot_t_act")
+
+    assert result is mock_plot
+    assert "plot_t_act" not in mgr.get_elements()
+    assert "plot_t_act" not in mgr.get_subscriptions()
+
+
+def test_remove_instance_returns_none_when_key_not_found(manager):
+    mgr, mock_plot, mock_input = manager
+    result = mgr.remove_instance("nonexistent")
+    assert result is None
+    assert mgr.get_elements() == {"plot_t_act": mock_plot, "input_t_set": mock_input}
+
+
+def test_remove_instance_drops_its_menu_without_restart(manager):
+    from PySide6.QtWidgets import QMenu
+    mgr, mock_plot, _ = manager
+    mock_plot.get_menu.return_value = QMenu("Plot (t_act)")
+
+    mgr.remove_instance("plot_t_act")
+
+    menus = mgr.collect_menus()
+    submenu_titles = [a.menu().title() for a in menus[0].actions() if a.menu()]
+    assert "Plot (t_act)" not in submenu_titles
 
 
 def test_multiple_instances_of_same_type_get_independent_subscriptions(qtbot):

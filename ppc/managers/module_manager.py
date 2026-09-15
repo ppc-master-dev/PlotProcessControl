@@ -19,12 +19,18 @@
 ## ConnectorManager.send(), which dispatches only to connectors whose accepts_tag() accepts
 ## that tag (T092/T095).
 ##
-## @todo ModuleRegistry's module selection still requires an app restart to take effect
-## ("Restart required to apply changes"). Planned direction: replace the static Registry with
-## a Factory that can swap modules live — ModuleManager.unload() is the teardown hook reserved
-## for that, currently unused.
+## No module selection in ModuleRegistry's "Modules" menu requires an app restart anymore.
+## All three domains take effect live: ModuleRegistry's processorAdded/processorRemoved,
+## uiElementAdded/uiElementRemoved and connectorToggled drive ModuleManager's
+## _on_processor_added()/_on_processor_removed(), _on_ui_element_added()/
+## _on_ui_element_removed() and _on_connector_toggled(), which instantiate/tear down through
+## each domain Manager's add_instance()/remove_instance() and re-resolve Wiring (Connectors are
+## the exception — see _on_connector_toggled()'s note on why no Wiring re-resolve is needed
+## there). A prior no-arg unload() hook this note used to point to never matched the eventual
+## shape (per-instance teardown driven by ModuleRegistry's own signals, not a generic
+## "unload everything" call) and has been removed.
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu
 
 from ppc.platform.app_identity import app_settings
@@ -39,6 +45,17 @@ from ppc.managers.wiring import Wiring
 ## Owns ConnectorManager (left of contract) and ProcessingManager (right of contract).
 ## @ingroup managers
 class ModuleManager(QObject):
+
+    plotWidgetAdded  = Signal(object)  ##< A live-added UI element with output_type None —
+    ## MainWindow adds it to its plot layout.
+    inputWidgetAdded = Signal(object)  ##< A live-added UI element with output_type SetPoint —
+    ## MainWindow adds it to its input layout.
+    uiWidgetRemoved  = Signal(object)  ##< A live-removed UI element, either kind —
+    ## MainWindow detaches it from whichever layout it was in and schedules deleteLater().
+    connectorStatusWidgetAdded   = Signal(object)  ##< A live-added Connector's status QLabel —
+    ## MainWindow adds it to the status bar as a permanent widget.
+    connectorStatusWidgetRemoved = Signal(object)  ##< A live-removed Connector's status QLabel —
+    ## MainWindow removes it from the status bar and schedules deleteLater().
 
 
     ## @brief Wire connectors, processing and widgets together; load persisted settings last.
@@ -59,27 +76,132 @@ class ModuleManager(QObject):
         self._wiring     = Wiring(self._connectors, self._processing, self._ui)
         self._wire()
         self._connectors.load_settings()
+        self._registry.processorAdded.connect(self._on_processor_added)
+        self._registry.processorRemoved.connect(self._on_processor_removed)
+        self._registry.uiElementAdded.connect(self._on_ui_element_added)
+        self._registry.uiElementRemoved.connect(self._on_ui_element_removed)
+        self._registry.connectorToggled.connect(self._on_connector_toggled)
 
     def _wire(self):
         self._connectors.dataReady.connect(self._processing.process)
         for key, w in self._ui.get_elements().items():
-            tag_changed = getattr(w, 'tagChanged', None)
-            if tag_changed is not None:
-                tag_changed.connect(lambda field, k=key: self._on_tag_changed(k, field))
-            subscription_changed = getattr(w, 'subscriptionChanged', None)
-            if subscription_changed is not None:
-                subscription_changed.connect(lambda fields, k=key: self._on_subscription_changed(k, fields))
-            set_wiring = getattr(w, 'set_wiring', None)
-            if set_wiring is not None:
-                set_wiring(self._wiring)
+            self._wire_ui_element(key, w)
         for p in self._processing.get_processors():
-            config_changed = getattr(p, 'configChanged', None)
-            if config_changed is not None:
-                config_changed.connect(self._on_processor_config_changed)
-            set_wiring = getattr(p, 'set_wiring', None)
-            if set_wiring is not None:
-                set_wiring(self._wiring)
+            self._wire_processor(p)
         self._wiring.resolve()
+
+    ## @brief Connect one UI element's tagChanged/subscriptionChanged/set_wiring — shared by
+    ## the startup loop in _wire() and _on_ui_element_added()'s live-add path.
+    def _wire_ui_element(self, key: str, w):
+        tag_changed = getattr(w, 'tagChanged', None)
+        if tag_changed is not None:
+            tag_changed.connect(lambda field, k=key: self._on_tag_changed(k, field))
+        subscription_changed = getattr(w, 'subscriptionChanged', None)
+        if subscription_changed is not None:
+            subscription_changed.connect(lambda fields, k=key: self._on_subscription_changed(k, fields))
+        set_wiring = getattr(w, 'set_wiring', None)
+        if set_wiring is not None:
+            set_wiring(self._wiring)
+
+    ## @brief Connect one Processor's configChanged/set_wiring — shared by the startup loop in
+    ## _wire() and _on_processor_added()'s live-add path, so both go through one place.
+    def _wire_processor(self, p):
+        config_changed = getattr(p, 'configChanged', None)
+        if config_changed is not None:
+            config_changed.connect(self._on_processor_config_changed)
+        set_wiring = getattr(p, 'set_wiring', None)
+        if set_wiring is not None:
+            set_wiring(self._wiring)
+
+    ## @brief Live counterpart to ModuleRegistry's "Add <Processor>..." — instantiate
+    ## immediately, wire it in, and fold it into the active Wiring graph. No-op if type_ isn't
+    ## a registered Entry Point (ProcessingManager.add_instance() already logged why).
+    def _on_processor_added(self, key: str, type_: str):
+        p = self._processing.add_instance(key, type_)
+        if p is None:
+            return
+        self._wire_processor(p)
+        self._wiring.reset()
+        self._wiring.resolve()
+
+    ## @brief Live counterpart to unchecking a Processor instance in the Modules menu.
+    ## Disconnects configChanged explicitly rather than relying on GC — the instance may still
+    ## be briefly referenced elsewhere (e.g. a pending Qt event) after this call returns.
+    def _on_processor_removed(self, key: str):
+        p = self._processing.remove_instance(key)
+        if p is None:
+            return
+        config_changed = getattr(p, 'configChanged', None)
+        if config_changed is not None:
+            try:
+                config_changed.disconnect(self._on_processor_config_changed)
+            except RuntimeError:
+                pass
+        self._wiring.reset()
+        self._wiring.resolve()
+
+    ## @brief Live counterpart to ModuleRegistry's "Add <UI Element>..." — instantiate
+    ## immediately, wire it in, fold it into the active Wiring graph, and tell MainWindow which
+    ## layout to add it to. No-op if type_ isn't a registered Entry Point (UiElementManager.
+    ## add_instance() has nothing to log — unlike ProcessingManager, since ModuleRegistry
+    ## already validated type_ against the same ModuleLoader.available() the dialog offered
+    ## choices from; only kept here for symmetry with _on_processor_added()'s guard).
+    def _on_ui_element_added(self, key: str, type_: str):
+        w = self._ui.add_instance(key, type_)
+        if w is None:
+            return
+        self._wire_ui_element(key, w)
+        self._wiring.reset()
+        self._wiring.resolve()
+        if w.output_type is None:
+            self.plotWidgetAdded.emit(w)
+        else:
+            self.inputWidgetAdded.emit(w)
+
+    ## @brief Live counterpart to unchecking a UI Element instance in the Modules menu.
+    ## Disconnects tagChanged/subscriptionChanged explicitly rather than relying on GC, same
+    ## reasoning as _on_processor_removed(). Uses disconnect() with no target — these are
+    ## per-instance bound signals (not shared across elements), so dropping every slot on this
+    ## one instance's signal is safe and avoids needing to reconstruct the exact lambda
+    ## identity _wire_ui_element() connected.
+    def _on_ui_element_removed(self, key: str):
+        w = self._ui.remove_instance(key)
+        if w is None:
+            return
+        for signal_name in ('tagChanged', 'subscriptionChanged'):
+            signal = getattr(w, signal_name, None)
+            if signal is not None:
+                try:
+                    signal.disconnect()
+                except RuntimeError:
+                    pass
+        self._wiring.reset()
+        self._wiring.resolve()
+        self.uiWidgetRemoved.emit(w)
+
+    ## @brief Live counterpart to checking/unchecking a Connector type in the Modules menu.
+    ## @note No Wiring.reset()/resolve() here, unlike the other two domains — Wiring never
+    ## connects to an individual Connector. It wires UI input widgets to the *aggregate*
+    ## ConnectorManager.send() (which re-dispatches to whichever connectors currently
+    ## accept_tag() a given tag, queried fresh on every send() call) and ConnectorManager
+    ## re-emits every member connector's dataReady/statusChanged through its own aggregate
+    ## signals — both already wired once in _wire()/ModuleManager.__init__ and unaffected by
+    ## which concrete connectors are currently in ConnectorManager._connectors.
+    def _on_connector_toggled(self, type_: str, active: bool):
+        if active:
+            c = self._connectors.add_instance(type_)
+            if c is None:
+                return
+            w = c.get_status_widget()
+            if w is not None:
+                self.connectorStatusWidgetAdded.emit(w)
+        else:
+            c = self._connectors.remove_instance(type_)
+            if c is None:
+                return
+            w = c.get_status_widget()
+            if w is not None:
+                self.connectorStatusWidgetRemoved.emit(w)
 
     ## @brief Re-wire after a single-field subscription change (QtInputTemplate's "Set Field...").
     def _on_tag_changed(self, ui_key: str, new_field: str):
@@ -132,18 +254,17 @@ class ModuleManager(QObject):
 
     ## @brief Return a single "PPC" top-level menu containing all module submenus.
     ## Language stays a separate top-level entry in MainWindow — it is not a PPC domain concern.
+    ## @note All three domain Managers each own a persistent submenu ("Connection"/
+    ## "Processing"/"UI Widget") that hides itself via menuAction().setVisible() when empty —
+    ## no conditional wrapping/omission here.
     def collect_menus(self) -> list:
         ppc = QMenu("PPC")
         for m in self._connectors.collect_menus():
             ppc.addMenu(m)
         for m in self._processing.collect_menus():
             ppc.addMenu(m)
-        ui_menus = self._ui.collect_menus()
-        if ui_menus:
-            controls = QMenu("Controls")
-            for m in ui_menus:
-                controls.addMenu(m)
-            ppc.addMenu(controls)
+        for m in self._ui.collect_menus():
+            ppc.addMenu(m)
         ppc.addSeparator()
         ppc.addMenu(self._registry.get_menu())
         return [ppc]
@@ -151,12 +272,3 @@ class ModuleManager(QObject):
     ## @brief Add each connector's status widget to the given QStatusBar.
     def contribute_to_statusbar(self, statusbar) -> None:
         self._connectors.contribute_to_statusbar(statusbar)
-
-    ## @brief Teardown hook for runtime module unloading.
-    ## @note Currently unused — module selection (ModuleRegistry) requires an app restart to
-    ## take effect, so nothing ever unloads at runtime yet. Kept intentionally: once
-    ## ModuleRegistry's static restart-required model is replaced by a Factory-driven one
-    ## (a "MenuFactory" — instantiates/tears down modules live and places their menus by role,
-    ## e.g. Connection vs. Processing vs. Modules), live unload becomes real and needs this hook.
-    def unload(self):
-        pass

@@ -327,3 +327,98 @@ def test_toggle_removes_key_when_unchecked(registry):
     s.setValue("modules/connectors", ["mqtt", "serial"])
     registry._toggle("modules/connectors", "serial", False)
     assert s.value("modules/connectors") == ["mqtt"]
+
+
+# ── processorAdded / processorRemoved signals — live add/remove ─────────────────
+
+def test_add_processor_instance_emits_processor_added(registry, monkeypatch, qtbot):
+    from ppc.managers import module_registry
+    monkeypatch.setattr(
+        module_registry.QInputDialog, "getText",
+        lambda *a, **kw: ("data_filter_level", True) if "name" in a[2].lower()
+        else ("", True) if "max_delta" in a[2].lower()
+        else ("r_lvl", True)
+    )
+    monkeypatch.setattr(module_registry.QInputDialog, "getDouble", lambda *a, **kw: (0.0, True))
+    monkeypatch.setattr(module_registry.QInputDialog, "getInt", lambda *a, **kw: (5, True))
+    s = app_settings()
+    write_instances(s, "processors/instances", [])
+
+    with qtbot.waitSignal(registry.processorAdded, timeout=1000) as blocker:
+        registry._add_processor_instance("data_filter")
+
+    assert blocker.args == ["data_filter_level", "data_filter"]
+    s.remove("data_filter_level")
+
+
+def test_add_processor_instance_cancel_does_not_emit_processor_added(registry, monkeypatch, qtbot):
+    from ppc.managers import module_registry
+    monkeypatch.setattr(
+        module_registry.QInputDialog, "getText", lambda *a, **kw: ("data_filter_level", False)
+    )
+    s = app_settings()
+    write_instances(s, "processors/instances", [{"key": "data_filter", "type": "data_filter"}])
+
+    with qtbot.assertNotEmitted(registry.processorAdded):
+        registry._add_processor_instance("data_filter")
+
+
+def test_remove_processor_instance_emits_processor_removed(registry, qtbot):
+    s = app_settings()
+    write_instances(s, "processors/instances",
+                     [{"key": "data_filter", "type": "data_filter"},
+                      {"key": "data_filter_level", "type": "data_filter"}])
+
+    with qtbot.waitSignal(registry.processorRemoved, timeout=1000) as blocker:
+        registry._remove_processor_instance("data_filter_level")
+
+    assert blocker.args == ["data_filter_level"]
+
+
+# ── persistent Modules menu refreshes on reopen ──────────────────────────────────
+
+def test_modules_menu_reflects_processor_added_without_a_fresh_get_menu_call(registry):
+    def _available(group):
+        return {
+            'ppc.connectors':  {"mqtt": None},
+            'ppc.processors':  {"data_filter": None},
+            'ppc.ui_elements': {"plot_t_act": None},
+        }[group]
+
+    with patch('ppc.managers.module_registry.ModuleLoader.available', side_effect=_available):
+        menu = registry.get_menu()
+        proc_menu = next(a.menu() for a in menu.actions()
+                          if a.menu() and a.menu().title() == "Processors")
+        assert "data_filter_new" not in [a.text() for a in proc_menu.actions()]
+
+        s = app_settings()
+        write_instances(s, "processors/instances", [{"key": "data_filter_new", "type": "data_filter"}])
+        menu.aboutToShow.emit()
+
+    titles = [a.text() for a in proc_menu.actions() if not a.isSeparator()]
+    assert "data_filter_new" in titles
+    s.remove("processors/instances")
+
+
+# ── _toggle_connector() — emits connectorToggled ─────────────────────────────────
+
+def test_toggle_connector_persists_and_emits_when_checked(registry, qtbot):
+    s = app_settings()
+    s.setValue("modules/connectors", ["mqtt"])
+
+    with qtbot.waitSignal(registry.connectorToggled, timeout=1000) as blocker:
+        registry._toggle_connector("serial", True)
+
+    assert set(s.value("modules/connectors")) == {"mqtt", "serial"}
+    assert blocker.args == ["serial", True]
+
+
+def test_toggle_connector_persists_and_emits_when_unchecked(registry, qtbot):
+    s = app_settings()
+    s.setValue("modules/connectors", ["mqtt", "serial"])
+
+    with qtbot.waitSignal(registry.connectorToggled, timeout=1000) as blocker:
+        registry._toggle_connector("serial", False)
+
+    assert s.value("modules/connectors") == ["mqtt"]
+    assert blocker.args == ["serial", False]

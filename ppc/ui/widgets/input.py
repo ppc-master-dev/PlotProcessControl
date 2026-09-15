@@ -181,7 +181,12 @@ class QtInputTemplate(QWidget):
         if not self._edit.hasAcceptableInput():
             self._log.warning("Invalid input rejected for tag '%s': %s", self._tag, self._edit.text())
             return
-        value = float(self._edit.text().replace(',', '.'))
+        # Parse via the validator's own locale instead of a hardcoded comma->dot
+        # replace — keeps validation and parsing on a single source of truth.
+        value, ok = self._validator.locale().toDouble(self._edit.text())
+        if not ok:
+            self._log.warning("Locale parse failed for tag '%s': %s", self._tag, self._edit.text())
+            return
         if value != self._now_value:
             self._log.debug("Value sent: %s = %s", self._tag, value)
             self.valueOutput.emit(self._tag, value)

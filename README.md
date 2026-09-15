@@ -5,7 +5,7 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
 A PySide6 desktop application for live monitoring and setpoint control of the
-[DiYPressoOne](https://github.com/...) DIY espresso machine via MQTT.
+[DiYPressoOne](https://github.com/...) DIY espresso machine over MQTT or Serial.
 
 Designed with industrial HMI conventions in mind — scrolling trend display,
 validated setpoint input, and clear signal-loss indication.
@@ -18,8 +18,11 @@ validated setpoint input, and clear signal-loss indication.
 - **Live trend** — scrolling time window, NaN gap on signal loss (no false interpolation)
 - **Signal conditioning** — outlier rejection and configurable moving average via `SignalFilter`
 - **Setpoint control** — labeled input widget with configurable range validation
-- **MQTT** — connect / disconnect / configure without restart; status indicator
-- **Persistence** — broker, port, topic and language saved via QSettings
+- **MQTT and Serial** — connect / disconnect / configure without restart; status indicator per connection
+- **Live module management** — add or remove Connectors, Processors and UI widgets from a
+  running instance via the Modules menu; changes take effect immediately, no restart required
+- **Persistence** — active modules, their instance settings, field subscriptions and language
+  all saved via QSettings
 - **CSV export** — every received data point written to timestamped file
 - **i18n** — DE / EN; runtime language switch without restart
 
@@ -27,26 +30,27 @@ validated setpoint input, and clear signal-loss indication.
 
 - Python 3.12
 - Dependencies: `pip install -e .`
-  - PySide6 6.x, paho-mqtt 2.1.x, pyqtgraph 0.14.x
-- MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended
-- DiYPressoOne hardware or compatible MQTT source
+  - PySide6 ≥6.6, paho-mqtt ≥2.1, pyqtgraph ≥0.13, pyserial ≥3.5
+- MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended (only if using the MQTT connector)
+- DiYPressoOne hardware or compatible MQTT/Serial source
 
 ## Installation
 
 ```bash
-git clone https://github.com/your-user/plot-process-control.git
-cd plot-process-control
+git clone git@github.com:ppc-master-dev/PlotProcessControl.git
+cd PlotProcessControl
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
 python main.py
 ```
 
-First start: **Connectors → Configure** — enter broker address, save with OK.
-Subsequent starts auto-connect if a broker is configured.
+First start: a setup dialog lets you pick which Connectors, Processors and UI widgets to
+activate. **Connectors → Configure** — enter broker address (MQTT) or port (Serial), save
+with OK. Subsequent starts auto-connect if a connection is configured.
 
 ## Data Format
 
-Plot, Process & Control expects InfluxDB Line Protocol payloads over MQTT:
+Plot, Process & Control expects InfluxDB Line Protocol payloads:
 
 ```
 measurement field=value[,field=value] [timestamp_ns]
@@ -77,16 +81,30 @@ espresso temperature=93.5,pressure=9.1 1778061600000000000
                            ╎
         ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┴╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐
 
- MqttConnector ─┬─► QtDataFilter ──► PlotTemplate
-                └─► QtCsvWriter  ──► CSV file
+ MqttConnector   ─┬─► QtDataFilter ──► UI widgets (Plot, DisplayBoard, ...)
+ SerialConnector ─┴─► QtCsvWriter  ──► CSV file
 ```
 
-- **ModuleManager** — Facade; the only interface `main.py` touches
-- **ConnectorManager** — owns all active Connectors; emits `dataReady({fields})` (internal contract)
-- **ProcessingManager** — fans the dict out to all active Processors
-- **UiElementManager** — owns PlotTemplate and InputTemplate widgets; maintains the field subscription table
-- **Wiring** — Mediator (dashed); connects `QtDataFilter.filterOutput → PlotTemplate.replot` per subscribed field, and `InputTemplate.valueOutput → ConnectorManager.send()` (broadcast; tag gating deferred)
+- **ModuleManager** — Facade; the only interface `main.py` touches. Also reacts to module
+  add/remove/toggle events (see below) and re-resolves Wiring accordingly.
+- **ConnectorManager** — owns all active Connectors (MQTT, Serial); emits `dataReady({fields})`
+  (internal contract)
+- **ProcessingManager** — fans the dict out to all active Processors (e.g. `QtDataFilter`,
+  `QtCsvWriter`)
+- **UiElementManager** — owns active Plot, Input and DisplayBoard widgets; maintains the field
+  subscription table
+- **Wiring** — Mediator (dashed); connects each Processor's `filterOutput` to every subscribed
+  UI widget's `on_field_sample()`, and each Input widget's `valueOutput` to
+  `ConnectorManager.send()`, which routes only to the Connector(s) that accept that tag
 - **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable), thin Qt wrapper on top
+
+### Live module management
+
+Connectors, Processors and UI widgets are discovered dynamically via Python Entry Points, not
+hardcoded. Which ones are active is configurable at any time from the **Modules** menu — adding
+or removing an instance takes effect immediately in the running application: it's instantiated
+(or torn down) on the spot, wired into the live signal graph, and its menu/status widget/layout
+placement appears (or disappears) without restarting. No module selection requires a restart.
 
 ## Tests
 
@@ -110,7 +128,8 @@ Built for the [DiYPressoOne](https://github.com/...) open hardware project.
 
 ## Contributing
 
-Found a bug or have a suggestion? [Open an issue](https://github.com/your-user/plot-process-control/issues).
+Found a bug or have a suggestion?
+[Open an issue](https://github.com/ppc-master-dev/PlotProcessControl/issues).
 Please open an issue before starting significant work so we can discuss direction first.
 
 ## License

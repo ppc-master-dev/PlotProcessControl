@@ -16,8 +16,13 @@ def manager(qtbot):
     mock_filter = MagicMock()
     mock_filter.output_type = FieldSample
     mock_filter.get_field.return_value = "t_act"
+    mock_filter.get_menu.return_value = None  # neutral default — real QMenu only where a
+    # test opts in (test_collect_menus_wraps_contributed_menus_under_processing), so
+    # _refresh_menu() (runs from add_instance()/remove_instance() too, not just
+    # collect_menus()) never hands PySide6's addMenu() something that isn't a real QMenu.
     mock_writer = MagicMock()
     mock_writer.output_type = None
+    mock_writer.get_menu.return_value = None
     with patch('ppc.managers.processing_manager.ModuleLoader.instantiate_instances',
                return_value=[mock_filter, mock_writer]):
         mgr = ProcessingManager()
@@ -105,11 +110,17 @@ def test_get_producers_by_field_warns_on_duplicate_field(manager, caplog):
 
 # ── collect_menus() ────────────────────────────────────────────────────────────
 
-def test_collect_menus_empty_when_no_processor_has_menu(manager):
+def test_collect_menus_hides_processing_entry_when_no_processor_has_menu(manager):
+    # The "Processing" QMenu is persistent (always the same object, so add_instance()/
+    # remove_instance() can refresh it in place) — an empty state hides its menuAction()
+    # instead of omitting it from collect_menus()'s return list.
     mgr, mock_filter, mock_writer = manager
     del mock_filter.get_menu   # hasattr() must return False, not a MagicMock stub
     del mock_writer.get_menu
-    assert mgr.collect_menus() == []
+    menus = mgr.collect_menus()
+    assert len(menus) == 1
+    assert menus[0].isEmpty()
+    assert not menus[0].menuAction().isVisible()
 
 
 def test_collect_menus_wraps_contributed_menus_under_processing(manager):
@@ -120,6 +131,7 @@ def test_collect_menus_wraps_contributed_menus_under_processing(manager):
     menus = mgr.collect_menus()
     assert len(menus) == 1
     assert menus[0].title() == "Processing"
+    assert menus[0].menuAction().isVisible()
 
 
 # ── load_settings() / save_settings() / get_processors() ────────────────────────
@@ -172,3 +184,86 @@ def test_seeding_is_skipped_when_instances_already_persisted(qtbot):
 
     assert read_instances(s, "processors/instances") == [{"key": "csv_writer", "type": "csv_writer"}]
     s.remove("processors/instances")
+
+
+# ── add_instance() / remove_instance() — live add/remove ────────────────────────
+
+def test_add_instance_appends_loads_settings_and_returns_new_processor(manager):
+    mgr, *_ = manager
+    new_proc = MagicMock()
+    new_proc.get_menu.return_value = None  # add_instance() refreshes the menu
+    with patch('ppc.managers.processing_manager.ModuleLoader.instantiate_instances',
+               return_value=[new_proc]) as mock_instantiate:
+        result = mgr.add_instance("data_filter_level", "data_filter")
+
+    args, _ = mock_instantiate.call_args
+    assert args[0] == 'ppc.processors'
+    assert args[1] == [{"key": "data_filter_level", "type": "data_filter"}]
+    assert result is new_proc
+    new_proc.get_menu.assert_called_once()  # menu refreshed — new instance's own menu
+    # would be reachable without a restart, even though this stand-in returns None
+
+
+def test_add_instance_makes_new_processors_menu_reachable_without_restart(manager):
+    # The actual point of _refresh_menu() firing from add_instance(): a live-added
+    # processor's own config menu (e.g. QtDataFilter's "Set Field...") must show up in
+    # ProcessingManager's persistent "Processing" QMenu right away, not just on next restart.
+    from PySide6.QtWidgets import QMenu
+    mgr, *_ = manager
+    new_proc = MagicMock()
+    new_proc.get_menu.return_value = QMenu("Filter (r_lvl)")
+    with patch('ppc.managers.processing_manager.ModuleLoader.instantiate_instances',
+               return_value=[new_proc]):
+        mgr.add_instance("data_filter_level", "data_filter")
+
+    menus = mgr.collect_menus()
+    submenu_titles = [a.menu().title() for a in menus[0].actions() if a.menu()]
+    assert "Filter (r_lvl)" in submenu_titles
+    assert new_proc in mgr.get_processors()
+    new_proc.load_settings.assert_called_once()
+
+
+def test_add_instance_returns_none_for_unknown_type(manager):
+    mgr, mock_filter, mock_writer = manager
+    with patch('ppc.managers.processing_manager.ModuleLoader.instantiate_instances', return_value=[]):
+        result = mgr.add_instance("bogus", "bogus_type")
+
+    assert result is None
+    assert mgr.get_processors() == [mock_filter, mock_writer]
+
+
+def test_remove_instance_drops_matching_key_and_returns_it(manager):
+    mgr, mock_filter, mock_writer = manager
+    mock_filter._module_key = "data_filter"
+    mock_writer._module_key = "csv_writer"
+
+    result = mgr.remove_instance("data_filter")
+
+    assert result is mock_filter
+    assert mgr.get_processors() == [mock_writer]
+
+
+def test_remove_instance_returns_none_when_key_not_found(manager):
+    mgr, mock_filter, mock_writer = manager
+    mock_filter._module_key = "data_filter"
+    mock_writer._module_key = "csv_writer"
+
+    result = mgr.remove_instance("nonexistent")
+
+    assert result is None
+    assert mgr.get_processors() == [mock_filter, mock_writer]
+
+
+def test_remove_instance_drops_its_menu_without_restart(manager):
+    # Counterpart to test_add_instance_makes_new_processors_menu_reachable_without_restart —
+    # a live-removed processor's config menu must disappear from "Processing" right away too.
+    from PySide6.QtWidgets import QMenu
+    mgr, mock_filter, mock_writer = manager
+    mock_filter._module_key = "data_filter"
+    mock_filter.get_menu.return_value = QMenu("Filter (t_act)")
+
+    mgr.remove_instance("data_filter")
+
+    menus = mgr.collect_menus()
+    submenu_titles = [a.menu().title() for a in menus[0].actions() if a.menu()]
+    assert "Filter (t_act)" not in submenu_titles
