@@ -10,11 +10,8 @@ from collections import deque
 ##
 ## Outlier rejection compares each incoming value against the last accepted value.
 ## If the absolute delta exceeds max_delta the sample is dropped and update() returns None.
-## Accepted values enter a fixed-size deque; update() returns their mean.
-##
-## Dual purpose:
-##   - Plot quality: suppresses sensor spikes before display.
-##   - FMI readiness: produces a time-discrete, conditioned sample suitable for FMI master pull.
+## Accepted values enter a fixed-size deque; update() returns their mean — suppresses sensor
+## spikes before display.
 ## @ingroup processing
 class SignalFilter:
 

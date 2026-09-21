@@ -2,74 +2,96 @@
 <!DOCTYPE TS>
 <TS version="2.1">
 <context>
+    <name>InputView</name>
+    <message>
+        <location filename="../ppc/ui/widgets/input/input_view.py" line="39"/>
+        <location filename="../ppc/ui/widgets/input/input_view.py" line="81"/>
+        <source>Setpoint: No Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/ui/widgets/input/input_view.py" line="42"/>
+        <location filename="../ppc/ui/widgets/input/input_view.py" line="105"/>
+        <source>Set Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/ui/widgets/input/input_view.py" line="83"/>
+        <source>Setpoint</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main.py" line="51"/>
-        <location filename="../main.py" line="94"/>
+        <location filename="../main.py" line="55"/>
+        <location filename="../main.py" line="147"/>
         <source>Plot, Process &amp; Control</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../main.py" line="58"/>
-        <location filename="../main.py" line="95"/>
+        <location filename="../main.py" line="62"/>
+        <location filename="../main.py" line="148"/>
         <source>Language</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ModuleSetupDialog</name>
+    <message>
+        <location filename="../ppc/managers/module_setup_dialog.py" line="24"/>
+        <source>Module Setup</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/managers/module_setup_dialog.py" line="31"/>
+        <source>Connectors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/managers/module_setup_dialog.py" line="40"/>
+        <source>Processors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/managers/module_setup_dialog.py" line="49"/>
+        <source>UI Elements</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>MqttConfigDialog</name>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="24"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="23"/>
         <source>MQTT Configuration</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="37"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="36"/>
         <source>Broker</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="38"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="37"/>
         <source>Port</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="39"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="38"/>
         <source>Topic</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="40"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="39"/>
         <source>Keep Alive (s)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>QtInputTemplate</name>
+    <name>PlotView</name>
     <message>
-        <location filename="../ppc/ui/widgets/input.py" line="56"/>
-        <location filename="../ppc/ui/widgets/input.py" line="132"/>
-        <source>Setpoint: No Value</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../ppc/ui/widgets/input.py" line="59"/>
-        <location filename="../ppc/ui/widgets/input.py" line="130"/>
-        <source>Set Value</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../ppc/ui/widgets/input.py" line="106"/>
-        <location filename="../ppc/ui/widgets/input.py" line="134"/>
-        <source>Setpoint</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>QtPlotTemplate</name>
-    <message>
-        <location filename="../ppc/ui/widgets/plot.py" line="56"/>
-        <location filename="../ppc/ui/widgets/plot.py" line="80"/>
+        <location filename="../ppc/ui/widgets/plot/plot_view.py" line="48"/>
+        <location filename="../ppc/ui/widgets/plot/plot_view.py" line="66"/>
         <source>Time</source>
         <translation type="unfinished"></translation>
     </message>

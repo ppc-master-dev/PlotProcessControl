@@ -21,14 +21,14 @@ class ModuleSetupDialog(QDialog):
     def __init__(self, available_connectors: list[str], available_processors: list[str],
                  available_ui_elements: list[str], parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Module Setup")
+        self.setWindowTitle(self.tr("Module Setup"))
         self._conn_checks: dict[str, QCheckBox] = {}
         self._proc_checks: dict[str, QCheckBox] = {}
         self._ui_checks: dict[str, QCheckBox] = {}
 
         layout = QVBoxLayout(self)
 
-        conn_group = QGroupBox("Connectors")
+        conn_group = QGroupBox(self.tr("Connectors"))
         conn_layout = QVBoxLayout(conn_group)
         for key in available_connectors:
             cb = QCheckBox(key)
@@ -37,7 +37,7 @@ class ModuleSetupDialog(QDialog):
             conn_layout.addWidget(cb)
         layout.addWidget(conn_group)
 
-        proc_group = QGroupBox("Processors")
+        proc_group = QGroupBox(self.tr("Processors"))
         proc_layout = QVBoxLayout(proc_group)
         for key in available_processors:
             cb = QCheckBox(key)
@@ -46,7 +46,7 @@ class ModuleSetupDialog(QDialog):
             proc_layout.addWidget(cb)
         layout.addWidget(proc_group)
 
-        ui_group = QGroupBox("UI Elements")
+        ui_group = QGroupBox(self.tr("UI Elements"))
         ui_layout = QVBoxLayout(ui_group)
         for key in available_ui_elements:
             cb = QCheckBox(key)

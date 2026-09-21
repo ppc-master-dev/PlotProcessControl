@@ -6,6 +6,7 @@
 
 import pytest
 from unittest.mock import MagicMock
+from ppc.platform.app_identity import app_settings
 from ppc.processors.csv_writer.qt_csv_writer import QtCsvWriter
 from ppc.processors.abc.processor import Processor
 
@@ -88,3 +89,49 @@ def test_fields_dialog_cancel_keeps_selection(writer, monkeypatch):
     )
     writer._open_fields_dialog()
     assert writer._writer.get_fields() == ["t_act"]
+
+
+# ── configChanged ──────────────────────────────────────────────────────────────────
+
+def test_fields_dialog_emits_config_changed(writer, monkeypatch, qtbot):
+    from ppc.processors.csv_writer import qt_csv_writer
+    monkeypatch.setattr(
+        qt_csv_writer.QInputDialog, "getText", lambda *a, **kw: ("t_act", True)
+    )
+    with qtbot.waitSignal(writer.configChanged, timeout=1000):
+        writer._open_fields_dialog()
+
+
+def test_fields_dialog_cancel_does_not_emit_config_changed(writer, monkeypatch, qtbot):
+    from ppc.processors.csv_writer import qt_csv_writer
+    monkeypatch.setattr(
+        qt_csv_writer.QInputDialog, "getText", lambda *a, **kw: ("t_act", False)
+    )
+    with qtbot.assertNotEmitted(writer.configChanged):
+        writer._open_fields_dialog()
+
+
+# ── load_settings() / save_settings() ───────────────────────────────────────────────
+
+def test_save_then_load_settings_roundtrip(writer, qtbot):
+    writer._module_key = "csv_writer_test"
+    writer._writer.set_fields(["t_act", "t_set"])
+    writer._writer.set_labels({"t_act": "Actual Temp"})
+    s = app_settings()
+    writer.save_settings(s)
+
+    other = QtCsvWriter()
+    other._module_key = "csv_writer_test"
+    other.load_settings(s)
+
+    assert other._writer.get_fields() == ["t_act", "t_set"]
+    assert other._writer.get_labels() == {"t_act": "Actual Temp"}
+    s.remove("csv_writer_test")
+
+
+def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(writer):
+    s = app_settings()
+    s.remove(writer.settings_group)
+    writer.load_settings(s)
+    assert writer._writer.get_fields() is None
+    assert writer._writer.get_labels() == {}
