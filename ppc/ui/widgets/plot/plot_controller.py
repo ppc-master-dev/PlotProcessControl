@@ -1,0 +1,205 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Controller half of the Plot widget — buffering, watchdogs, menu/dialogs, signals.
+## Composes PlotView for all rendering; see plot_view.py.
+
+from PySide6.QtCore import QDateTime, QTimer, Signal
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QMenu, QInputDialog
+from PySide6.QtGui import QAction
+from ppc.contracts import FieldSample
+from ppc.ui.atomic.field_buffer import FieldBuffer
+from ppc.ui.widgets.menu_dialogs import prompt_new_name
+from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
+from ppc.ui.widgets.plot.plot_view import PlotView
+
+## @defgroup ui UI Elements
+## @brief How UI widgets are built: QtPlotTemplate and QtInputTemplate are discovered via Entry Points
+## ("ppc.ui_elements") and managed by UiElementManager, mirroring the Connector/Processor pattern.
+
+## @brief Field-agnostic at construction time; field set grows as data arrives. Owns per-field
+## sample buffering and stale-data watchdogs; delegates all pyqtgraph rendering to PlotView.
+## Instance identity (name) is fully decoupled from which fields end up being displayed.
+## @ingroup ui
+class QtPlotTemplate(QWidget):
+
+    input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
+    output_type  = None         ##< Pure display sink — no output signal.
+    capability   = "in"
+    display_name = "Plot"       ##< Human-readable label for ModuleRegistry's "Add ..." menu
+    ## action — the Entry Point key ("plot_t_act") stays internal/technical.
+
+    subscriptionChanged = Signal(list)  ##< Emitted with the new field list when changed via
+    ## the "Subscribe to..." dialog — same contract as QtDisplayBoard's; ModuleManager reacts
+    ## generically (_wire()'s getattr(w, 'subscriptionChanged', None) already covers any UI
+    ## element that has it, Plot included, with no ModuleManager change needed).
+
+    ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
+    ## @param window_minutes Width of the visible time window in minutes.
+    ## @param buffer_size    Samples to keep per field. Defaults to window_minutes * 60 (1 Hz assumption).
+    def __init__(self, name: str = "Plotmenu",
+                 window_minutes: int = 10, buffer_size: int | None = None):
+        super().__init__()
+        self._name = name
+        window_sec = window_minutes * 60
+        self._buffer_size = buffer_size if buffer_size is not None else window_sec
+        self._wiring = None  ##< Set post-construction via set_wiring() — gives "Subscribe to..."
+        ## a live list of fields active Filters produce. None until then (e.g. in tests, or
+        ## before ModuleManager finishes wiring), in which case the dialog offers only fields
+        ## already being plotted.
+
+        self._auto_range = True
+        self._y_min      = 0.0
+        self._y_max      = 100.0
+
+        self._buffers: dict[str, FieldBuffer] = {}
+        self._watchdogs: dict[str, QTimer] = {}  ##< One per field — see _start_watchdog().
+
+        self._view = PlotView(window_sec)
+
+        layout = QVBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._view)
+        self.setLayout(layout)
+        self.setSizePolicy(self._view.sizePolicy())  ##< Match pyqtgraph's own default (expanding)
+        ## instead of QWidget's Preferred/Preferred — otherwise the wrapper would constrain the
+        ## plot's growth in MainWindow's layout even though the view itself wants to expand.
+
+    ## @brief Receive a field sample, allocating a new curve on first encounter of a field.
+    ## @param field     Field name — curve is created lazily if not yet seen.
+    ## @param timestamp Unix timestamp in seconds.
+    ## @param value     Numeric value to plot.
+    def on_field_sample(self, field: str, timestamp: float, value: float):
+        if field not in self._buffers:
+            self._buffers[field] = FieldBuffer(maxlen=self._buffer_size)
+            self._view.allocate_curve(field)
+            self._start_watchdog(field)
+        self._watchdogs[field].start()
+        self._buffers[field].append(value, timestamp)
+        self._view.update_curve(
+            field, self._buffers[field].get_times(), self._buffers[field].get_values(), timestamp
+        )
+
+    ## @brief Return the fields currently displayed (grows as new fields arrive via on_field_sample()).
+    def get_fields(self) -> list[str]:
+        return list(self._buffers.keys())
+
+    ## @brief Give this widget a reference to Wiring, for "Subscribe to..." to offer a live
+    ## selection of fields active Filters produce, not just what's already plotted.
+    ## @note Setter, not a constructor param — ModuleLoader.instantiate() builds this instance
+    ## from Entry Points before Wiring exists; ModuleManager calls this once, right after.
+    def set_wiring(self, wiring):
+        self._wiring = wiring
+
+    def _start_watchdog(self, field: str):
+        watchdog = QTimer(self)
+        watchdog.setInterval(10_000)
+        watchdog.timeout.connect(lambda f=field: self._inject_nan(f))
+        watchdog.start()
+        self._watchdogs[field] = watchdog
+
+    ## @brief Remove every curve, watchdog and right-axis allocation — mirrors QtDisplayBoard's
+    ## full reset on subscription change (found live there: an unsubscribed field stayed frozen
+    ## otherwise). Curves for fields that remain subscribed re-accumulate from their next
+    ## sample; history prior to the change is lost, same trade-off QtDisplayBoard already
+    ## accepts. A partial removal (keep still-subscribed curves, drop the rest) was considered
+    ## and rejected — the main-vs-right axis ownership depends on allocation *order*
+    ## ("first field gets the main axis"), which a partial removal would leave ambiguous.
+    def _clear_plot(self):
+        for watchdog in self._watchdogs.values():
+            watchdog.stop()
+        self._view.reset()
+        self._buffers.clear()
+        self._watchdogs.clear()
+
+    ## @brief Return a fresh "Rename.../Auto Range/Set Range.../Set Label..." QMenu reflecting
+    ## current state. Rebuilt on every call, not cached — UiElementManager calls this again on
+    ## any live add/remove (see UiElementManager._refresh_menu()), same convention as
+    ## QtDataFilter/Connector; a rename just updates self._name, the next build picks it up.
+    def get_menu(self) -> QMenu:
+        return self._build_menu()
+
+    def _build_menu(self) -> QMenu:
+        menu = QMenu(self._name, self)
+
+        act_rename = QAction("Rename...", menu)
+        act_rename.triggered.connect(self._open_rename_dialog)
+
+        act_subscribe = QAction("Subscribe to...", menu)
+        act_subscribe.triggered.connect(self._open_subscribe_dialog)
+
+        self._act_auto = QAction("Auto Range", menu)
+        self._act_auto.setCheckable(True)
+        self._act_auto.setChecked(self._auto_range)
+        self._act_auto.toggled.connect(self._on_auto_range)
+
+        self._act_range = QAction("Set Range...", menu)
+        self._act_range.setEnabled(not self._auto_range)
+        self._act_range.triggered.connect(self._open_range_dialog)
+
+        act_label = QAction("Set Label...", menu)
+        act_label.triggered.connect(self._open_label_dialog)
+
+        menu.addAction(act_rename)
+        menu.addAction(act_subscribe)
+        menu.addSeparator()
+        menu.addAction(self._act_auto)
+        menu.addAction(self._act_range)
+        menu.addSeparator()
+        menu.addAction(act_label)
+        return menu
+
+    def _open_rename_dialog(self):
+        text = prompt_new_name(self, self._name)
+        if text:
+            self._name = text
+
+    ## @brief Prompt for the set of fields to plot, from a checklist of fields active Filters
+    ## produce (Wiring.get_available_filter_fields()) plus whatever is already plotted — the
+    ## latter guarantees a currently-plotted field stays selectable even if it briefly drops
+    ## out of the live Filter list (e.g. mid-reconfigure elsewhere).
+    def _open_subscribe_dialog(self):
+        current = self.get_fields()
+        available = self._wiring.get_available_filter_fields() if self._wiring is not None else []
+        items = sorted(set(available) | set(current))
+        if not items:
+            return
+        dialog = MultiSelectDialog("Subscribe", "Fields:", items, current, parent=self)
+        if not dialog.exec():
+            return
+        self._clear_plot()
+        self.subscriptionChanged.emit(dialog.get_selected())
+
+    def _on_auto_range(self, checked: bool):
+        self._auto_range = checked
+        self._act_range.setEnabled(not checked)
+        if checked:
+            self._view.enable_auto_range()
+        else:
+            self._view.set_y_range(self._y_min, self._y_max)
+
+    def _open_range_dialog(self):
+        y_min, ok = QInputDialog.getDouble(self, "Y Range", "Min:", self._y_min, -1e6, 1e6, 1)
+        if not ok:
+            return
+        y_max, ok = QInputDialog.getDouble(self, "Y Range", "Max:", self._y_max, -1e6, 1e6, 1)
+        if not ok:
+            return
+        self._y_min = y_min
+        self._y_max = y_max
+        self._view.set_y_range(y_min, y_max)
+
+    def _open_label_dialog(self):
+        text, ok = QInputDialog.getText(self, "Y Label", "Label:", text=self._view.get_label())
+        if ok and text:
+            self._view.set_label(text)
+
+    ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
+    ## @param field The field whose watchdog timed out — only this curve gets the gap.
+    def _inject_nan(self, field: str):
+        now = QDateTime.currentDateTime().toSecsSinceEpoch()
+        self._buffers[field].append(float('nan'), now)
+        self._view.update_curve(
+            field, self._buffers[field].get_times(), self._buffers[field].get_values(), now
+        )

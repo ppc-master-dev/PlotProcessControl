@@ -56,7 +56,7 @@ def test_qt_csv_writer_contract():
 # --- UI widgets ---
 
 def test_plot_template_contract():
-    from ppc.ui.widgets.plot import QtPlotTemplate
+    from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
     assert QtPlotTemplate.input_type  is FieldSample
     assert QtPlotTemplate.output_type is None
     assert QtPlotTemplate.capability  in VALID_CAPABILITIES

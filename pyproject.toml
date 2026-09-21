@@ -60,14 +60,15 @@ files = [
     "ppc/ui/atomic/field_buffer.py",
     "ppc/ui/widgets/input/input_controller.py",
     "ppc/ui/widgets/input/input_view.py",
-    "ppc/ui/widgets/plot.py",
+    "ppc/ui/widgets/plot/plot_controller.py",
+    "ppc/ui/widgets/plot/plot_view.py",
     "ppc/ui/widgets/display_board.py",
     "ppc/ui/widgets/menu_dialogs.py",
     "ppc/ui/widgets/multi_select_dialog.py",
 ]
 
 [project.entry-points."ppc.ui_elements"]
-plot_t_act    = "ppc.ui.widgets.plot:QtPlotTemplate"
+plot_t_act    = "ppc.ui.widgets.plot.plot_controller:QtPlotTemplate"
 input_t_set   = "ppc.ui.widgets.input.input_controller:QtInputTemplate"
 display_board = "ppc.ui.widgets.display_board:QtDisplayBoard"
 
