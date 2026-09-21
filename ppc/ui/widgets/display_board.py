@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QWidget, QLabel, QGridLayout, QMenu, QInputDialog
 from ppc.contracts import FieldSample
+from ppc.ui.widgets.menu_dialogs import prompt_new_name
 
 ## @brief Displays the latest value of an arbitrary set of fields as a read-only label grid.
 ## Fields are not configured at construction time — a row is allocated lazily on first
@@ -38,8 +39,6 @@ class QtDisplayBoard(QWidget):
         self._grid = QGridLayout()
         self.setLayout(self._grid)
 
-        self._menu = self._build_menu()
-
         ## @note Same ID-selector pattern as QtInputTemplate: WA_StyledBackground + objectName
         ## scopes the border to this widget only, not its child QLabels (a bare setStyleSheet()
         ## on the widget would otherwise cascade the border rule to every descendant).
@@ -67,9 +66,10 @@ class QtDisplayBoard(QWidget):
         self._grid.addWidget(value_label, row, 1)
         self._value_labels[field] = value_label
 
-    ## @brief Return the "Rename.../Subscribe to..." QMenu built at construction time.
+    ## @brief Return a fresh "Rename.../Subscribe to..." QMenu reflecting current state.
+    ## Rebuilt on every call, not cached — see QtPlotTemplate.get_menu() for the rationale.
     def get_menu(self) -> QMenu:
-        return self._menu
+        return self._build_menu()
 
     def _build_menu(self) -> QMenu:
         menu = QMenu(self._name, self)
@@ -82,10 +82,9 @@ class QtDisplayBoard(QWidget):
         return menu
 
     def _open_rename_dialog(self):
-        text, ok = QInputDialog.getText(self, "Rename", "Name:", text=self._name)
-        if ok and text:
+        text = prompt_new_name(self, self._name)
+        if text:
             self._name = text
-            self._menu.setTitle(text)
 
     ## @brief Prompt for a comma-separated field list to subscribe to.
     ## @note Pre-fills from get_fields() — the fields that have actually delivered a sample

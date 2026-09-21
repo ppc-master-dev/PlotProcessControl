@@ -62,6 +62,33 @@ def test_display_board_get_menu_returns_a_menu(board):
     assert board.get_menu() is not None
 
 
+# ── "Rename..." — get_menu() rebuilds fresh, no cached menu to retitle ────────────
+
+def test_rename_updates_name(board, monkeypatch):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board, "prompt_new_name", lambda *a, **kw: "New Name")
+    board._open_rename_dialog()
+    assert board._name == "New Name"
+
+
+def test_rename_cancel_keeps_name(board, monkeypatch):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board, "prompt_new_name", lambda *a, **kw: None)
+    board._open_rename_dialog()
+    assert board._name == "TestBoard"
+
+
+def test_next_get_menu_reflects_renamed_title(board, monkeypatch):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board, "prompt_new_name", lambda *a, **kw: "New Name")
+    board._open_rename_dialog()
+    assert board.get_menu().title() == "New Name"
+
+
+def test_get_menu_returns_a_fresh_menu_each_call(board):
+    assert board.get_menu() is not board.get_menu()
+
+
 # ── "Subscribe to..." dialog ─────────────────────────────────────────────────────
 
 def test_menu_has_subscribe_action(board):

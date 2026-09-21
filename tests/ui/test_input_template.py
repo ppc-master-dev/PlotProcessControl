@@ -46,6 +46,22 @@ def test_set_tag_changes_field(widget):
     assert widget.get_field() == "t_new"
 
 
+# ── "Set Name..." dialog ─────────────────────────────────────────────────────────
+
+def test_set_name_dialog_updates_name(widget, monkeypatch):
+    from ppc.ui.widgets import input as input_module
+    monkeypatch.setattr(input_module, "prompt_new_name", lambda *a, **kw: "New Name")
+    widget._open_name_dialog()
+    assert widget._name == "New Name"
+
+
+def test_set_name_dialog_cancel_keeps_name(widget, monkeypatch):
+    from ppc.ui.widgets import input as input_module
+    monkeypatch.setattr(input_module, "prompt_new_name", lambda *a, **kw: None)
+    widget._open_name_dialog()
+    assert widget._name == "TestInput"
+
+
 # ── sendValue() ───────────────────────────────────────────────────────────────
 
 ## @note "55,0" not "55.0" — the validator's fixed German locale expects a comma decimal

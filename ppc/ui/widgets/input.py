@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 from ppc.contracts import FieldSample, SetPoint
 from ppc.ui.atomic.field_buffer import FieldBuffer
+from ppc.ui.widgets.menu_dialogs import prompt_new_name
 
 import logging
 
@@ -166,8 +167,8 @@ class QtInputTemplate(QWidget):
             self.tagChanged.emit(self._tag)
 
     def _open_name_dialog(self):
-        text, ok = QInputDialog.getText(self, "Set Name", "Display name:", text=self._name)
-        if ok and text:
+        text = prompt_new_name(self, self._name, title="Set Name", label="Display name:")
+        if text:
             self.setName(text)
 
     def _open_range_dialog(self):

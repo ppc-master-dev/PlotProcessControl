@@ -132,6 +132,43 @@ def test_right_axis_label_not_overwritten_by_third_field(plot):
     assert plot._right_label == "r_lvl"
 
 
+# ── "Rename..." — get_menu() rebuilds fresh, no cached menu to retitle ────────────
+
+def test_rename_updates_name(plot, monkeypatch):
+    from ppc.ui.widgets import plot as plot_module
+    monkeypatch.setattr(plot_module, "prompt_new_name", lambda *a, **kw: "New Name")
+    plot._open_rename_dialog()
+    assert plot._name == "New Name"
+
+
+def test_rename_cancel_keeps_name(plot, monkeypatch):
+    from ppc.ui.widgets import plot as plot_module
+    monkeypatch.setattr(plot_module, "prompt_new_name", lambda *a, **kw: None)
+    plot._open_rename_dialog()
+    assert plot._name == "TestPlot"
+
+
+def test_next_get_menu_reflects_renamed_title(plot, monkeypatch):
+    from ppc.ui.widgets import plot as plot_module
+    monkeypatch.setattr(plot_module, "prompt_new_name", lambda *a, **kw: "New Name")
+    plot._open_rename_dialog()
+    assert plot.get_menu().title() == "New Name"
+
+
+def test_get_menu_returns_a_fresh_menu_each_call(plot):
+    assert plot.get_menu() is not plot.get_menu()
+
+
+def test_get_menu_reflects_current_auto_range_state(plot):
+    plot.get_menu()  # first build — populates _act_range, used by _on_auto_range()
+    plot._on_auto_range(False)
+    menu = plot.get_menu()
+    auto_action = next(a for a in menu.actions() if a.text() == "Auto Range")
+    range_action = next(a for a in menu.actions() if a.text() == "Set Range...")
+    assert auto_action.isChecked() is False
+    assert range_action.isEnabled() is True
+
+
 # ── "Subscribe to..." dialog ─────────────────────────────────────────────────────
 
 def test_menu_has_subscribe_action(plot):

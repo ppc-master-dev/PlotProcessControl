@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
 from ppc.contracts import FieldSample
 from ppc.ui.atomic.field_buffer import FieldBuffer
+from ppc.ui.widgets.menu_dialogs import prompt_new_name
 from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 import pyqtgraph as pg
 ## @note Stub-resolution workaround, not a real dependency change: pyqtgraph's own type stubs
@@ -60,7 +61,7 @@ class QtPlotTemplate(pg.PlotWidget):
     def __init__(self, name: str = "Plotmenu",
                  window_minutes: int = 10, buffer_size: int | None = None):
         super().__init__()
-        self._plot_name  = name
+        self._name       = name
         self._window_sec = window_minutes * 60
         self._buffer_size = buffer_size if buffer_size is not None else self._window_sec
         self._wiring = None  ##< Set post-construction via set_wiring() — gives "Subscribe to..."
@@ -82,8 +83,6 @@ class QtPlotTemplate(pg.PlotWidget):
         self.setAxisItems({'bottom': self._dateAxis})
         self.enableAutoRange('y')
         self.disableAutoRange('x')
-
-        self._menu = self._build_menu()
 
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
         self.setXRange(now - self._window_sec, now, padding=0)
@@ -223,13 +222,15 @@ class QtPlotTemplate(pg.PlotWidget):
         self._right_vb.setGeometry(self.plotItem.vb.sceneBoundingRect())
         self._right_vb.linkedViewChanged(self.plotItem.vb, self._right_vb.XAxis)
 
-    ## @brief Return the "Rename.../Auto Range/Set Range.../Set Label..." QMenu built at
-    ## construction time.
+    ## @brief Return a fresh "Rename.../Auto Range/Set Range.../Set Label..." QMenu reflecting
+    ## current state. Rebuilt on every call, not cached — UiElementManager calls this again on
+    ## any live add/remove (see UiElementManager._refresh_menu()), same convention as
+    ## QtDataFilter/Connector; a rename just updates self._name, the next build picks it up.
     def get_menu(self) -> QMenu:
-        return self._menu
+        return self._build_menu()
 
     def _build_menu(self) -> QMenu:
-        menu = QMenu(self._plot_name, self)
+        menu = QMenu(self._name, self)
 
         act_rename = QAction("Rename...", menu)
         act_rename.triggered.connect(self._open_rename_dialog)
@@ -239,11 +240,11 @@ class QtPlotTemplate(pg.PlotWidget):
 
         self._act_auto = QAction("Auto Range", menu)
         self._act_auto.setCheckable(True)
-        self._act_auto.setChecked(True)
+        self._act_auto.setChecked(self._auto_range)
         self._act_auto.toggled.connect(self._on_auto_range)
 
         self._act_range = QAction("Set Range...", menu)
-        self._act_range.setEnabled(False)
+        self._act_range.setEnabled(not self._auto_range)
         self._act_range.triggered.connect(self._open_range_dialog)
 
         act_label = QAction("Set Label...", menu)
@@ -259,10 +260,9 @@ class QtPlotTemplate(pg.PlotWidget):
         return menu
 
     def _open_rename_dialog(self):
-        text, ok = QInputDialog.getText(self, "Rename", "Name:", text=self._plot_name)
-        if ok and text:
-            self._plot_name = text
-            self._menu.setTitle(text)
+        text = prompt_new_name(self, self._name)
+        if text:
+            self._name = text
 
     ## @brief Prompt for the set of fields to plot, from a checklist of fields active Filters
     ## produce (Wiring.get_available_filter_fields()) plus whatever is already plotted — the

@@ -57,9 +57,12 @@ files = [
     "ppc/platform/app_identity.py",
     "ppc/config.py",
     "ppc/contracts.py",
+    "ppc/ui/atomic/field_buffer.py",
     "ppc/ui/widgets/input.py",
     "ppc/ui/widgets/plot.py",
     "ppc/ui/widgets/display_board.py",
+    "ppc/ui/widgets/menu_dialogs.py",
+    "ppc/ui/widgets/multi_select_dialog.py",
 ]
 
 [project.entry-points."ppc.ui_elements"]
