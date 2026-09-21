@@ -90,10 +90,6 @@ class PlotView(pg.PlotWidget):
                 self._right_label = field
                 self.getAxis('right').setLabel(self._right_label)
 
-        ## @note OT-security relevant: surfaces silent data loss on THIS field (e.g. a stalled
-        ## connector that never fires statusChanged) as a visible gap instead of a flatline that
-        ## looks like valid data — see QtPlotTemplate._start_watchdog(), one per field.
-
     ## @brief Push new (times, values) into a field's curve and roll the visible window to `now`.
     def update_curve(self, field: str, times: list, values: list, now: float):
         self._curves[field].setData(times, values)

@@ -92,6 +92,10 @@ class QtPlotTemplate(QWidget):
     def set_wiring(self, wiring):
         self._wiring = wiring
 
+    ## @note OT-security relevant: surfaces silent data loss on THIS field (e.g. a stalled
+    ## connector that never fires statusChanged) as a visible gap instead of a flatline that
+    ## looks like valid data. One watchdog per field — a live field on the same widget must
+    ## not mask another field going silent (see T088, which made one widget multi-field).
     def _start_watchdog(self, field: str):
         watchdog = QTimer(self)
         watchdog.setInterval(10_000)

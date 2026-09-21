@@ -170,10 +170,10 @@ class ProcessingManager(QObject):
     ## lazy-on-open, since the menu is hidden via menuAction().setVisible() when empty and a
     ## hidden QMenu can never fire its own aboutToShow to refresh itself lazily.
     ## @note Calls each processor's get_menu() again on every refresh, not just once at
-    ## startup — QtDataFilter's own get_menu() docstring/comments still describe the old
-    ## once-only assumption; its retitle-on-rename logic stays correct regardless (always
-    ## targets whichever menu instance get_menu() most recently created), so this is a stale
-    ## comment to fix there, not a functional bug here.
+    ## startup — QtDataFilter documents this rebuild-per-call convention itself (see its
+    ## __init__ comment on self._menu): a rename's retitle-on-rename logic always targets
+    ## whichever menu instance get_menu() most recently created, regardless of how often
+    ## this method calls it.
     def _refresh_menu(self):
         self._menu.clear()
         for p in self._processors:
