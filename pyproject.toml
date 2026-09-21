@@ -58,7 +58,8 @@ files = [
     "ppc/config.py",
     "ppc/contracts.py",
     "ppc/ui/atomic/field_buffer.py",
-    "ppc/ui/widgets/input.py",
+    "ppc/ui/widgets/input/input_controller.py",
+    "ppc/ui/widgets/input/input_view.py",
     "ppc/ui/widgets/plot.py",
     "ppc/ui/widgets/display_board.py",
     "ppc/ui/widgets/menu_dialogs.py",
@@ -67,7 +68,7 @@ files = [
 
 [project.entry-points."ppc.ui_elements"]
 plot_t_act    = "ppc.ui.widgets.plot:QtPlotTemplate"
-input_t_set   = "ppc.ui.widgets.input:QtInputTemplate"
+input_t_set   = "ppc.ui.widgets.input.input_controller:QtInputTemplate"
 display_board = "ppc.ui.widgets.display_board:QtDisplayBoard"
 
 [project.entry-points."ppc.connectors"]

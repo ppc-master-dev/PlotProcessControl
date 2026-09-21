@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief Unit tests for QtInputTemplate.
+## @brief Unit tests for QtInputTemplate (controller half — see InputView for rendering tests).
 
 import pytest
-from ppc.ui.widgets.input import QtInputTemplate
+from ppc.ui.widgets.input.input_controller import QtInputTemplate
 
 
 @pytest.fixture
@@ -49,17 +49,30 @@ def test_set_tag_changes_field(widget):
 # ── "Set Name..." dialog ─────────────────────────────────────────────────────────
 
 def test_set_name_dialog_updates_name(widget, monkeypatch):
-    from ppc.ui.widgets import input as input_module
-    monkeypatch.setattr(input_module, "prompt_new_name", lambda *a, **kw: "New Name")
+    from ppc.ui.widgets.input import input_controller
+    monkeypatch.setattr(input_controller, "prompt_new_name", lambda *a, **kw: "New Name")
     widget._open_name_dialog()
     assert widget._name == "New Name"
 
 
 def test_set_name_dialog_cancel_keeps_name(widget, monkeypatch):
-    from ppc.ui.widgets import input as input_module
-    monkeypatch.setattr(input_module, "prompt_new_name", lambda *a, **kw: None)
+    from ppc.ui.widgets.input import input_controller
+    monkeypatch.setattr(input_controller, "prompt_new_name", lambda *a, **kw: None)
     widget._open_name_dialog()
     assert widget._name == "TestInput"
+
+
+def test_set_name_updates_view_label(widget):
+    widget.setName("New Name")
+    assert widget._view._nameLabel.text() == "New Name"
+
+
+# ── setBoundaries() ───────────────────────────────────────────────────────────────
+
+def test_set_boundaries_updates_view_validator_range(widget):
+    widget.setBoundaries(-10.0, 10.0)
+    assert widget._view._validator.bottom() == pytest.approx(-10.0)
+    assert widget._view._validator.top() == pytest.approx(10.0)
 
 
 # ── sendValue() ───────────────────────────────────────────────────────────────
@@ -68,7 +81,7 @@ def test_set_name_dialog_cancel_keeps_name(widget, monkeypatch):
 ## separator; sendValue() parses via that same locale (QLocale.toDouble()), no manual
 ## comma->dot replace.
 def test_send_value_emits_when_input_valid_and_changed(widget, qtbot):
-    widget._edit.setText("55,0")
+    widget._view._edit.setText("55,0")
     with qtbot.waitSignal(widget.valueOutput, timeout=1000) as blocker:
         widget.sendValue()
     assert blocker.args == ["t_set", 55.0]
@@ -76,13 +89,13 @@ def test_send_value_emits_when_input_valid_and_changed(widget, qtbot):
 
 def test_send_value_does_not_emit_when_unchanged(widget, qtbot):
     widget.setValue(55.0)
-    widget._edit.setText("55,0")
+    widget._view._edit.setText("55,0")
     with qtbot.assertNotEmitted(widget.valueOutput):
         widget.sendValue()
 
 
 def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
-    widget._edit.setText("not a number")
+    widget._view._edit.setText("not a number")
     with qtbot.assertNotEmitted(widget.valueOutput):
         widget.sendValue()
 

@@ -64,7 +64,7 @@ def test_plot_template_contract():
 
 
 def test_input_template_contract():
-    from ppc.ui.widgets.input import QtInputTemplate
+    from ppc.ui.widgets.input.input_controller import QtInputTemplate
     assert QtInputTemplate.input_type  is FieldSample
     assert QtInputTemplate.output_type is SetPoint
     assert QtInputTemplate.capability  in VALID_CAPABILITIES
