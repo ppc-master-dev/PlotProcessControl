@@ -115,8 +115,8 @@ def test_collect_menus_hides_processing_entry_when_no_processor_has_menu(manager
     # remove_instance() can refresh it in place) — an empty state hides its menuAction()
     # instead of omitting it from collect_menus()'s return list.
     mgr, mock_filter, mock_writer = manager
-    del mock_filter.get_menu   # hasattr() must return False, not a MagicMock stub
-    del mock_writer.get_menu
+    mock_filter.get_menu.return_value = None  # Processor's real ABC default — no processor
+    mock_writer.get_menu.return_value = None  # implements a menu here, not "hasattr is False"
     menus = mgr.collect_menus()
     assert len(menus) == 1
     assert menus[0].isEmpty()
@@ -127,7 +127,7 @@ def test_collect_menus_wraps_contributed_menus_under_processing(manager):
     from PySide6.QtWidgets import QMenu
     mgr, mock_filter, mock_writer = manager
     mock_filter.get_menu.return_value = QMenu("Filter")
-    del mock_writer.get_menu
+    mock_writer.get_menu.return_value = None
     menus = mgr.collect_menus()
     assert len(menus) == 1
     assert menus[0].title() == "Processing"

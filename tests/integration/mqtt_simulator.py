@@ -22,7 +22,8 @@ class MqttSimulator:
         self._broker  = broker
         self._port    = port
         self._topic   = topic
-        self._client  = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        # Same known paho stub gap as ppc/connectors/atomic/mqtt.py — see the comment there.
+        self._client  = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)  # pyright: ignore[reportPrivateImportUsage]
         self._running = False
         self._thread  = None
 

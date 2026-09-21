@@ -57,6 +57,7 @@ files = [
     "ppc/platform/app_identity.py",
     "ppc/config.py",
     "ppc/contracts.py",
+    "ppc/ui/abc/ui_element.py",
     "ppc/ui/atomic/field_buffer.py",
     "ppc/ui/widgets/input/input_controller.py",
     "ppc/ui/widgets/input/input_view.py",

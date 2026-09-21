@@ -6,6 +6,7 @@
 
 import pytest
 from unittest.mock import MagicMock
+from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
 
 
@@ -20,6 +21,12 @@ def plot(qtbot):
 
 def test_no_curves_at_construction(plot):
     assert plot.get_fields() == []
+
+
+# ── contract shape ────────────────────────────────────────────────────────────────
+
+def test_plot_template_satisfies_ui_element(plot):
+    assert isinstance(plot, UiElement)
 
 
 # ── lazy curve allocation ────────────────────────────────────────────────────────

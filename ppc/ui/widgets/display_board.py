@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QWidget, QLabel, QGridLayout, QMenu, QInputDialog
 from ppc.contracts import FieldSample
+from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.menu_dialogs import prompt_new_name
 
 ## @brief Displays the latest value of an arbitrary set of fields as a read-only label grid.
@@ -18,7 +19,7 @@ from ppc.ui.widgets.menu_dialogs import prompt_new_name
 ## Demonstrates that "shows multiple fields" and "keeps a time series" are independent axes
 ## (T104) — this widget has the first without the second.
 ## @ingroup ui
-class QtDisplayBoard(QWidget):
+class QtDisplayBoard(QWidget, UiElement):
 
     input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
     output_type  = None         ##< Pure display sink — no output signal.

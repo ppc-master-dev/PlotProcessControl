@@ -5,6 +5,7 @@
 ## @brief Unit tests for QtInputTemplate (controller half — see InputView for rendering tests).
 
 import pytest
+from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.input.input_controller import QtInputTemplate
 
 
@@ -101,10 +102,10 @@ def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
 
 
 # ── contract shape ────────────────────────────────────────────────────────────
-## @note T104: QtInputTemplate and QtPlotTemplate now share on_field_sample() under the
-## FieldConsumer Protocol (ppc/managers/ui_element_manager.py) — Wiring.resolve() connects
-## to this name generically instead of hardcoding .replot(), closing the crash risk
-## flagged in ppc_code_smells.txt point 13.
+## @note Generic on_field_sample() dispatch lets Wiring.resolve() connect to this name
+## instead of hardcoding .replot(), closing a crash risk flagged early in the project's own
+## code-smells review. The contract is now the UiElement base class (ppc/ui/abc/ui_element.py),
+## not a structural Protocol standing in for one.
 
-def test_input_template_satisfies_field_consumer(widget):
-    assert hasattr(widget, "on_field_sample")
+def test_input_template_satisfies_ui_element(widget):
+    assert isinstance(widget, UiElement)

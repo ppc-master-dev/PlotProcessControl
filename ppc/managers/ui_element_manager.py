@@ -4,27 +4,13 @@
 ## @file
 ## @brief Manages all UI widgets discovered via Entry Points.
 
-from typing import Protocol, cast
 from PySide6.QtCore import QObject, QSettings
 from PySide6.QtWidgets import QMenu
 from ppc.platform.app_identity import app_settings, settings_list, read_instances, write_instances
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import UI_DEFAULTS, UI_CONFIG
 from ppc.contracts import SetPoint
-
-
-## @brief Structural shape Wiring needs from a field-consuming UI element — the single
-## receiver slot both QtPlotTemplate and QtInputTemplate expose.
-## @note Protocol, not a shared base class: QtInputTemplate(QWidget) and QtPlotTemplate
-## (pg.PlotWidget) have different Qt base classes — a real ABC risks the Shiboken/metaclass
-## conflict already worked around differently for Connector/Processor (see T086). Mirrors
-## FieldProducer's placement precedent in processing_manager.py.
-class FieldConsumer(Protocol):
-    ## @brief Receive one field's latest sample.
-    ## @param field     Field name.
-    ## @param timestamp Unix timestamp in seconds.
-    ## @param value     Numeric value.
-    def on_field_sample(self, field: str, timestamp: float, value: float) -> None: ...
+from ppc.ui.abc.ui_element import UiElement
 
 
 ## @brief Owns and manages all active UI widgets (plots and inputs).
@@ -59,7 +45,7 @@ class UiElementManager(QObject):
             write_instances(s, "ui_elements/instances", instances)
 
         available = ModuleLoader.available('ppc.ui_elements')
-        self._elements: dict[str, object] = {}
+        self._elements: dict[str, UiElement] = {}
         self._subscriptions: dict[str, list[str]] = {}
 
         for inst in instances:
@@ -91,12 +77,8 @@ class UiElementManager(QObject):
         return [e for e in self._elements.values() if e.output_type is SetPoint]
 
     ## @brief Return all elements by key for selective lookup in Wiring.
-    ## @note self._elements is stored as dict[str, object] (T103's known typing gap —
-    ## Entry Points-loaded instances have no common static type); cast here documents that
-    ## Wiring's actual runtime requirement is narrower (FieldConsumer) without pretending
-    ## the whole class is typed that way yet.
-    def get_elements(self) -> dict[str, FieldConsumer]:
-        return cast(dict[str, FieldConsumer], self._elements)
+    def get_elements(self) -> dict[str, UiElement]:
+        return self._elements
 
     ## @brief Return the connection table: {ui_key: [field_name, ...]}.
     ## Used by Wiring to connect each element to its declared filter source(s).
@@ -171,6 +153,6 @@ class UiElementManager(QObject):
     def _refresh_menu(self):
         self._menu.clear()
         for e in self._elements.values():
-            if hasattr(e, 'get_menu') and (m := e.get_menu()) is not None:
+            if (m := e.get_menu()) is not None:
                 self._menu.addMenu(m)
         self._menu.menuAction().setVisible(not self._menu.isEmpty())

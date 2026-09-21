@@ -9,6 +9,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QMenu, QInputDialog
 from ppc.contracts import FieldSample, SetPoint
+from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.atomic.field_buffer import FieldBuffer
 from ppc.ui.widgets.input.input_view import InputView
 from ppc.ui.widgets.menu_dialogs import prompt_new_name
@@ -18,7 +19,7 @@ import logging
 ## @brief Labeled numeric input widget with configurable bounds and live setpoint display.
 ## Emits valueOutput(tag, value) on Enter when the input is valid and differs from the current setpoint.
 ## @ingroup ui
-class QtInputTemplate(QWidget):
+class QtInputTemplate(QWidget, UiElement):
 
     input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample() for display.
     output_type  = SetPoint     ##< Produces (tag, value) via valueOutput.

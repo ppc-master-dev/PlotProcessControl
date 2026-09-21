@@ -5,6 +5,7 @@
 ## @brief Unit tests for QtDisplayBoard.
 
 import pytest
+from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.display_board import QtDisplayBoard
 
 
@@ -50,8 +51,8 @@ def test_on_field_sample_shows_latest_value_only(board):
 
 # ── contract shape ────────────────────────────────────────────────────────────────
 
-def test_display_board_satisfies_field_consumer(board):
-    assert hasattr(board, "on_field_sample")
+def test_display_board_satisfies_ui_element(board):
+    assert isinstance(board, UiElement)
 
 
 def test_display_board_has_no_output_type(board):

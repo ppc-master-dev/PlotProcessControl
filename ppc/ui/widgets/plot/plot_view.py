@@ -51,7 +51,10 @@ class PlotView(pg.PlotWidget):
         self.disableAutoRange('x')
 
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
-        self.setXRange(now - self._window_sec, now, padding=0)
+        # pyright resolves setXRange() against a stub overload that pre-fills `padding`,
+        # flagging this explicit one as a duplicate — false positive, verified at runtime
+        # (pyqtgraph's real setXRange() takes padding as a normal keyword argument).
+        self.setXRange(now - self._window_sec, now, padding=0)  # pyright: ignore[reportCallIssue]
 
         self._curves: dict[str, pg.PlotDataItem] = {}
         self._right_vb: ViewBox | None = None  ##< Created lazily on the second distinct
@@ -93,7 +96,7 @@ class PlotView(pg.PlotWidget):
     ## @brief Push new (times, values) into a field's curve and roll the visible window to `now`.
     def update_curve(self, field: str, times: list, values: list, now: float):
         self._curves[field].setData(times, values)
-        self.setXRange(now - self._window_sec, now, padding=0)
+        self.setXRange(now - self._window_sec, now, padding=0)  # pyright: ignore[reportCallIssue]
 
     ## @brief Remove every curve and right-axis allocation. Buffers/watchdogs are the
     ## controller's own state — this only tears down what this view itself owns.

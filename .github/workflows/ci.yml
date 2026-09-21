@@ -41,10 +41,9 @@ jobs:
         run: pytest tests/ -v
 
       - name: Type check (pyright)
-        # T105: permissive start — pyright's config (pyproject.toml) points at the local
-        # .qtcreator dev venv, which doesn't exist here; --pythonpath overrides that to use
-        # the interpreter pip installed into above. continue-on-error until the 8 known
-        # findings (stub gaps, one output_type/get_menu typing gap — see docs/todo.md T094)
-        # are cleared; then flip this to a real gate.
-        continue-on-error: true
+        # pyright's config (pyproject.toml) points at the local .qtcreator dev venv, which
+        # doesn't exist here; --pythonpath overrides that to use the interpreter pip
+        # installed into above. Real gate — the remaining stub-noise findings (paho's
+        # CallbackAPIVersion, pyqtgraph's setXRange padding) are suppressed individually at
+        # their call sites, not blanket-ignored here.
         run: pyright --pythonpath "$(which python)"

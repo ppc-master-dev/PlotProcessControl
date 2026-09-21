@@ -177,6 +177,6 @@ class ProcessingManager(QObject):
     def _refresh_menu(self):
         self._menu.clear()
         for p in self._processors:
-            if hasattr(p, 'get_menu') and (m := p.get_menu()) is not None:
+            if (m := p.get_menu()) is not None:
                 self._menu.addMenu(m)
         self._menu.menuAction().setVisible(not self._menu.isEmpty())

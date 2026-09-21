@@ -12,7 +12,11 @@
 ## Pipes and Filters (POSA Vol. 1), not a sequential A→B→C chain. Active Processors are
 ## discovered via Entry Points ("ppc.processors") and owned by ProcessingManager (see @ref managers).
 
+from typing import TYPE_CHECKING
 from ppc.contracts import ContractPayload
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QMenu
 
 
 ## @brief Interface contract for all processing modules. Qt-free.
@@ -69,3 +73,8 @@ class Processor:
     ## @brief Write this processor's current settings to its own QSettings group.
     ## No-op by default; override in subclasses that persist settings.
     def save_settings(self, s) -> None: ...
+
+    ## @brief Return this processor's runtime-configuration QMenu, or None if it has none.
+    ## No-op by default; override in subclasses that offer one.
+    def get_menu(self) -> "QMenu | None":
+        return None

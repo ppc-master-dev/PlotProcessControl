@@ -11,6 +11,7 @@ from PySide6.QtGui import QAction
 from ppc.contracts import FieldSample
 from ppc.ui.atomic.field_buffer import FieldBuffer
 from ppc.ui.widgets.menu_dialogs import prompt_new_name
+from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 from ppc.ui.widgets.plot.plot_view import PlotView
 
@@ -22,7 +23,7 @@ from ppc.ui.widgets.plot.plot_view import PlotView
 ## sample buffering and stale-data watchdogs; delegates all pyqtgraph rendering to PlotView.
 ## Instance identity (name) is fully decoupled from which fields end up being displayed.
 ## @ingroup ui
-class QtPlotTemplate(QWidget):
+class QtPlotTemplate(QWidget, UiElement):
 
     input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
     output_type  = None         ##< Pure display sink — no output signal.
