@@ -62,8 +62,8 @@ def test_y_label_not_overwritten_by_second_curve(plot):
 
 def test_on_field_sample_stores_value_in_buffer(plot):
     plot.on_field_sample("t_act", 1000.0, 90.0)
-    assert list(plot._value_buffers["t_act"]) == [90.0]
-    assert list(plot._time_buffers["t_act"]) == [1000.0]
+    assert plot._buffers["t_act"].get_values() == [90.0]
+    assert plot._buffers["t_act"].get_times() == [1000.0]
 
 
 # ── _inject_nan() — one watchdog per field ────────────────────────────────────────
@@ -73,8 +73,8 @@ def test_inject_nan_only_affects_the_given_field(plot):
     plot.on_field_sample("t_act", 1000.0, 90.0)
     plot.on_field_sample("t_set", 1001.0, 85.0)
     plot._inject_nan("t_act")
-    assert math.isnan(list(plot._value_buffers["t_act"])[-1])
-    assert list(plot._value_buffers["t_set"])[-1] == pytest.approx(85.0)
+    assert math.isnan(plot._buffers["t_act"].get_values()[-1])
+    assert plot._buffers["t_set"].get_values()[-1] == pytest.approx(85.0)
 
 
 def test_each_field_gets_its_own_watchdog_timer(plot):
@@ -210,7 +210,7 @@ def test_field_re_allocates_a_fresh_curve_after_reconfigure(plot, monkeypatch, q
     plot.on_field_sample("r_lvl", 1001.0, 42.0)
 
     assert plot.get_fields() == ["r_lvl"]
-    assert list(plot._value_buffers["r_lvl"]) == [42.0]
+    assert plot._buffers["r_lvl"].get_values() == [42.0]
 
 
 # ── _clear_plot() — reset for both axes ──────────────────────────────────────────

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
 )
 from ppc.contracts import FieldSample, SetPoint
+from ppc.ui.atomic.field_buffer import FieldBuffer
 
 import logging
 
@@ -45,7 +46,8 @@ class QtInputTemplate(QWidget):
         self._name = name
         self._min = min_val
         self._max = max_val
-        self._now_value = None
+        self._buffer = FieldBuffer(maxlen=1)  ##< Holds only the latest setpoint — Input never
+        ## needs history, so a Plot buffer with window 1 covers it (see ui/atomic/field_buffer.py).
         self._tag = tag
         self._log = logging.getLogger('ppc.input')
 
@@ -107,8 +109,8 @@ class QtInputTemplate(QWidget):
 
     ## @brief Update the displayed current setpoint value.
     def setValue(self, now: float):
-        self._now_value = now
-        self._setpointLabel.setText(self.tr("Setpoint") + f": {self._now_value:.2f}")
+        self._buffer.append(now)
+        self._setpointLabel.setText(self.tr("Setpoint") + f": {now:.2f}")
 
     ## @brief Set the field tag used to match incoming data and label outgoing signals.
     def setTag(self, tag: str):
@@ -135,10 +137,11 @@ class QtInputTemplate(QWidget):
 
     def _retranslate(self):
         self._setValueLabel.setText(self.tr("Set Value") + ": ")
-        if self._now_value is None:
+        latest = self._buffer.latest()
+        if latest is None:
             self._setpointLabel.setText(self.tr("Setpoint: No Value"))
         else:
-            self._setpointLabel.setText(self.tr("Setpoint") + f": {self._now_value:.2f}")
+            self._setpointLabel.setText(self.tr("Setpoint") + f": {latest:.2f}")
 
     ## @brief Return a sysadmin QMenu for runtime reconfiguration of this widget.
     ## "Set Field" changes the tag (outgoing) and emits tagChanged for Wiring re-resolve.
@@ -187,6 +190,6 @@ class QtInputTemplate(QWidget):
         if not ok:
             self._log.warning("Locale parse failed for tag '%s': %s", self._tag, self._edit.text())
             return
-        if value != self._now_value:
+        if value != self._buffer.latest():
             self._log.debug("Value sent: %s = %s", self._tag, value)
             self.valueOutput.emit(self._tag, value)

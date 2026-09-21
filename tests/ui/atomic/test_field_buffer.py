@@ -1,0 +1,78 @@
+# This Python file uses the following encoding: utf-8
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sascha Schödl
+## @file
+## @brief Unit tests for FieldBuffer.
+
+import pytest
+from ppc.ui.atomic.field_buffer import FieldBuffer
+
+
+def test_empty_buffer_has_no_values():
+    b = FieldBuffer()
+    assert b.get_values() == []
+    assert b.get_times() == []
+
+
+def test_latest_none_when_empty():
+    b = FieldBuffer()
+    assert b.latest() is None
+
+
+def test_append_stores_value():
+    b = FieldBuffer()
+    b.append(42.0)
+    assert b.get_values() == [42.0]
+
+
+def test_append_without_timestamp_leaves_times_empty():
+    b = FieldBuffer()
+    b.append(42.0)
+    assert b.get_times() == []
+
+
+def test_append_with_timestamp_stores_both():
+    b = FieldBuffer()
+    b.append(42.0, timestamp=1000.0)
+    assert b.get_values() == [42.0]
+    assert b.get_times() == [1000.0]
+
+
+def test_latest_returns_most_recent_value():
+    b = FieldBuffer()
+    b.append(1.0)
+    b.append(2.0)
+    assert b.latest() == pytest.approx(2.0)
+
+
+def test_maxlen_drops_oldest_value():
+    b = FieldBuffer(maxlen=2)
+    b.append(1.0)
+    b.append(2.0)
+    b.append(3.0)
+    assert b.get_values() == [2.0, 3.0]
+
+
+def test_maxlen_drops_oldest_timestamp_in_lockstep():
+    b = FieldBuffer(maxlen=2)
+    b.append(1.0, timestamp=100.0)
+    b.append(2.0, timestamp=200.0)
+    b.append(3.0, timestamp=300.0)
+    assert b.get_times() == [200.0, 300.0]
+
+
+def test_maxlen_one_behaves_as_single_value_holder():
+    b = FieldBuffer(maxlen=1)
+    b.append(1.0)
+    b.append(2.0)
+    assert b.get_values() == [2.0]
+    assert b.latest() == pytest.approx(2.0)
+
+
+def test_clear_empties_both_deques():
+    b = FieldBuffer()
+    b.append(1.0, timestamp=100.0)
+    b.clear()
+    assert b.get_values() == []
+    assert b.get_times() == []
+    assert b.latest() is None

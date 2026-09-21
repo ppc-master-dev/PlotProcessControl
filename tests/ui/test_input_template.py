@@ -31,12 +31,12 @@ def test_tag_none_by_default(qtbot):
 
 def test_on_field_sample_updates_value_when_tag_matches(widget):
     widget.on_field_sample("t_set", 0.0, 42.0)
-    assert widget._now_value == 42.0
+    assert widget._buffer.latest() == 42.0
 
 
 def test_on_field_sample_ignores_mismatched_tag(widget):
     widget.on_field_sample("other_tag", 0.0, 42.0)
-    assert widget._now_value is None
+    assert widget._buffer.latest() is None
 
 
 # ── setTag() ──────────────────────────────────────────────────────────────────

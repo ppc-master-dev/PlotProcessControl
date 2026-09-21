@@ -4,11 +4,11 @@
 ## @file
 ## @brief Scrolling time-series plot widget based on pyqtgraph.
 
-from collections import deque
 from PySide6.QtCore import QDateTime, QEvent, QTimer, Signal
 from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
 from ppc.contracts import FieldSample
+from ppc.ui.atomic.field_buffer import FieldBuffer
 from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 import pyqtgraph as pg
 ## @note Stub-resolution workaround, not a real dependency change: pyqtgraph's own type stubs
@@ -88,8 +88,7 @@ class QtPlotTemplate(pg.PlotWidget):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
         self.setXRange(now - self._window_sec, now, padding=0)
 
-        self._time_buffers: dict[str, deque] = {}
-        self._value_buffers: dict[str, deque] = {}
+        self._buffers: dict[str, FieldBuffer] = {}
         self._curves: dict[str, pg.PlotDataItem] = {}
         self._watchdogs: dict[str, QTimer] = {}  ##< One per field — see _allocate_curve().
 
@@ -111,11 +110,10 @@ class QtPlotTemplate(pg.PlotWidget):
         if field not in self._curves:
             self._allocate_curve(field)
         self._watchdogs[field].start()
-        self._time_buffers[field].append(timestamp)
-        self._value_buffers[field].append(value)
+        self._buffers[field].append(value, timestamp)
         self._curves[field].setData(
-            list(self._time_buffers[field]),
-            list(self._value_buffers[field]),
+            self._buffers[field].get_times(),
+            self._buffers[field].get_values(),
         )
         self.setXRange(timestamp - self._window_sec, timestamp, padding=0)
 
@@ -132,8 +130,7 @@ class QtPlotTemplate(pg.PlotWidget):
 
     def _allocate_curve(self, field: str):
         color = _COLORS[len(self._curves) % len(_COLORS)]
-        self._time_buffers[field]  = deque(maxlen=self._buffer_size)
-        self._value_buffers[field] = deque(maxlen=self._buffer_size)
+        self._buffers[field] = FieldBuffer(maxlen=self._buffer_size)
 
         if not self._curves:
             # First field: unchanged behavior — main ViewBox, left axis.
@@ -189,8 +186,7 @@ class QtPlotTemplate(pg.PlotWidget):
             self.showAxis('right', False)
         self._right_label = ""
         self._y_label = ""
-        self._time_buffers.clear()
-        self._value_buffers.clear()
+        self._buffers.clear()
         self._curves.clear()
         self._watchdogs.clear()
 
@@ -313,10 +309,9 @@ class QtPlotTemplate(pg.PlotWidget):
     ## @param field The field whose watchdog timed out — only this curve gets the gap.
     def _inject_nan(self, field: str):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
-        self._time_buffers[field].append(now)
-        self._value_buffers[field].append(float('nan'))
+        self._buffers[field].append(float('nan'), now)
         self._curves[field].setData(
-            list(self._time_buffers[field]),
-            list(self._value_buffers[field]),
+            self._buffers[field].get_times(),
+            self._buffers[field].get_values(),
         )
         self.setXRange(now - self._window_sec, now, padding=0)
