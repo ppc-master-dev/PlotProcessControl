@@ -25,6 +25,15 @@ class UiElement:
     output_type  = None  ##< SetPoint for elements that also produce output, None for pure sinks.
     capability   = None  ##< "in" or "inout" — set by each subclass.
 
+    _module_key: str | None = None  ##< Set by ModuleLoader.instantiate_instances() to this
+    ## instance's unique settings identity (the Entry Point type for single-instance bootstraps,
+    ## or the instance key for multi-instance types). None for directly-constructed instances
+    ## (e.g. in tests) — settings_group falls back to a class-derived name in that case.
+    _module_type: str | None = None  ##< Set by instantiate_instances() to the Entry Point type
+    ## key this instance was created from (e.g. "plot_t_act" for both a "plot_t_act" and a
+    ## "plot_t_act_2" instance). None for single-instance-per-key modules and direct
+    ## construction, where the distinction between "key" and "type" doesn't arise.
+
     ## @note Enforces the interface contract at subclass-definition time, not at instantiation —
     ## same mechanism as Connector/Processor.
     def __init_subclass__(cls, **kwargs):
@@ -43,3 +52,19 @@ class UiElement:
     ## No-op by default; override in subclasses that offer one.
     def get_menu(self) -> "QMenu | None":
         return None
+
+    ## @brief Group name this element owns within QSettings. Defaults to its Entry Point key
+    ## (stable across a rename of whatever configurable state the element holds), falling back
+    ## to a class-derived name for instances not created via ModuleLoader.
+    @property
+    def settings_group(self) -> str:
+        return self._module_key or type(self).__name__.lower()
+
+    ## @brief Read this element's settings from its own QSettings group and apply them.
+    ## No-op by default; override in subclasses that persist settings.
+    ## @note Not type-hinted as QSettings — this file is Qt-free, same reasoning as Processor.
+    def load_settings(self, s) -> None: ...
+
+    ## @brief Write this element's current settings to its own QSettings group.
+    ## No-op by default; override in subclasses that persist settings.
+    def save_settings(self, s) -> None: ...

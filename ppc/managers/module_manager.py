@@ -73,6 +73,7 @@ class ModuleManager(QObject):
         self._processing = ProcessingManager(parent=self)
         self._processing.load_settings()
         self._ui         = UiElementManager(parent=self)
+        self._ui.load_settings()
         self._wiring     = Wiring(self._connectors, self._processing, self._ui)
         self._wire()
         self._connectors.load_settings()
@@ -99,6 +100,9 @@ class ModuleManager(QObject):
         subscription_changed = getattr(w, 'subscriptionChanged', None)
         if subscription_changed is not None:
             subscription_changed.connect(lambda fields, k=key: self._on_subscription_changed(k, fields))
+        config_changed = getattr(w, 'configChanged', None)
+        if config_changed is not None:
+            config_changed.connect(self._on_ui_element_config_changed)
         set_wiring = getattr(w, 'set_wiring', None)
         if set_wiring is not None:
             set_wiring(self._wiring)
@@ -168,7 +172,7 @@ class ModuleManager(QObject):
         w = self._ui.remove_instance(key)
         if w is None:
             return
-        for signal_name in ('tagChanged', 'subscriptionChanged'):
+        for signal_name in ('tagChanged', 'subscriptionChanged', 'configChanged'):
             signal = getattr(w, signal_name, None)
             if signal is not None:
                 try:
@@ -227,6 +231,13 @@ class ModuleManager(QObject):
         self._processing.save_settings()
         self._wiring.reset()
         self._wiring.resolve()
+
+    ## @brief Save every UI element's settings after one's rename/range/label (or similar
+    ## non-wiring-relevant) change. No Wiring reset/resolve needed here, unlike
+    ## _on_processor_config_changed() — a name or Y-range change doesn't affect which fields
+    ## connect to which element, only the subscription table (handled separately) does.
+    def _on_ui_element_config_changed(self):
+        self._ui.save_settings()
 
     ## @brief Open every active connector.
     def open(self):

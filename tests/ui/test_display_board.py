@@ -5,6 +5,7 @@
 ## @brief Unit tests for QtDisplayBoard.
 
 import pytest
+from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.display_board import QtDisplayBoard
 
@@ -149,3 +150,36 @@ def test_field_re_allocates_a_fresh_row_after_reconfigure(board, monkeypatch):
 
     assert board.get_fields() == ["r_lvl"]
     assert board._value_labels["r_lvl"].text() == "42.00"
+
+
+# ── configChanged ──────────────────────────────────────────────────────────────────
+
+def test_rename_emits_config_changed(board, monkeypatch, qtbot):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board, "prompt_new_name", lambda *a, **kw: "New Name")
+    with qtbot.waitSignal(board.configChanged, timeout=1000):
+        board._open_rename_dialog()
+
+
+# ── load_settings() / save_settings() ───────────────────────────────────────────────
+
+def test_save_then_load_settings_roundtrip(board, qtbot):
+    board._module_key = "display_board_test"
+    board._name = "Reservoir Board"
+    s = app_settings()
+    board.save_settings(s)
+
+    other = QtDisplayBoard(name="placeholder")
+    qtbot.addWidget(other)
+    other._module_key = "display_board_test"
+    other.load_settings(s)
+
+    assert other._name == "Reservoir Board"
+    s.remove("display_board_test")
+
+
+def test_load_settings_keeps_constructor_default_when_nothing_persisted(board):
+    s = app_settings()
+    s.remove(board.settings_group)
+    board.load_settings(s)
+    assert board._name == "TestBoard"

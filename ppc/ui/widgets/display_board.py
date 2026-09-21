@@ -30,6 +30,8 @@ class QtDisplayBoard(QWidget, UiElement):
     subscriptionChanged = Signal(list)  ##< Emitted with the new field list when changed via
     ## the "Subscribe to..." dialog — ModuleManager reacts by updating UiElementManager's
     ## subscription table, persisting it, and re-resolving Wiring.
+    configChanged = Signal()  ##< Emitted after a rename via the menu — ModuleManager reacts
+    ## the same generic getattr() way, saving every UI element's settings.
 
     ## @param name Widget display name — shown as menu title, user-renameable at runtime.
     def __init__(self, name: str = "DisplayBoard"):
@@ -86,6 +88,15 @@ class QtDisplayBoard(QWidget, UiElement):
         text = prompt_new_name(self, self._name)
         if text:
             self._name = text
+            self.configChanged.emit()
+
+    ## @brief Read the display name from this board's QSettings group and apply it.
+    def load_settings(self, s) -> None:
+        self._name = str(s.value(f"{self.settings_group}/name", self._name))
+
+    ## @brief Write the current display name to this board's QSettings group.
+    def save_settings(self, s) -> None:
+        s.setValue(f"{self.settings_group}/name", self._name)
 
     ## @brief Prompt for a comma-separated field list to subscribe to.
     ## @note Pre-fills from get_fields() — the fields that have actually delivered a sample

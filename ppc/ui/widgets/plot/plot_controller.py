@@ -35,6 +35,10 @@ class QtPlotTemplate(QWidget, UiElement):
     ## the "Subscribe to..." dialog — same contract as QtDisplayBoard's; ModuleManager reacts
     ## generically (_wire()'s getattr(w, 'subscriptionChanged', None) already covers any UI
     ## element that has it, Plot included, with no ModuleManager change needed).
+    configChanged = Signal()  ##< Emitted after name/auto-range/Y-range/label change via the
+    ## menu — ModuleManager reacts the same generic getattr() way, saving every UI element's
+    ## settings (not just this one), same "just persist everything" approach Processor's
+    ## configChanged already uses.
 
     ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
     ## @param window_minutes Width of the visible time window in minutes.
@@ -159,6 +163,7 @@ class QtPlotTemplate(QWidget, UiElement):
         text = prompt_new_name(self, self._name)
         if text:
             self._name = text
+            self.configChanged.emit()
 
     ## @brief Prompt for the set of fields to plot, from a checklist of fields active Filters
     ## produce (Wiring.get_available_filter_fields()) plus whatever is already plotted — the
@@ -183,6 +188,7 @@ class QtPlotTemplate(QWidget, UiElement):
             self._view.enable_auto_range()
         else:
             self._view.set_y_range(self._y_min, self._y_max)
+        self.configChanged.emit()
 
     def _open_range_dialog(self):
         y_min, ok = QInputDialog.getDouble(self, "Y Range", "Min:", self._y_min, -1e6, 1e6, 1)
@@ -194,11 +200,40 @@ class QtPlotTemplate(QWidget, UiElement):
         self._y_min = y_min
         self._y_max = y_max
         self._view.set_y_range(y_min, y_max)
+        self.configChanged.emit()
 
     def _open_label_dialog(self):
         text, ok = QInputDialog.getText(self, "Y Label", "Label:", text=self._view.get_label())
         if ok and text:
             self._view.set_label(text)
+            self.configChanged.emit()
+
+    ## @brief Read name/auto-range/Y-range/label from this plot's QSettings group and apply them.
+    ## @note Label read with the view's current label as fallback rather than "" — an empty
+    ## persisted value must not overwrite the field-name default PlotView.allocate_curve() sets
+    ## once the first sample arrives (this runs before any sample has, so nothing to clobber
+    ## yet in practice, but the guard makes the intent explicit either way).
+    def load_settings(self, s) -> None:
+        self._name = str(s.value(f"{self.settings_group}/name", self._name))
+        auto_range = s.value(f"{self.settings_group}/auto_range", self._auto_range)
+        self._auto_range = str(auto_range).lower() in ("true", "1")
+        self._y_min = float(str(s.value(f"{self.settings_group}/y_min", self._y_min)))
+        self._y_max = float(str(s.value(f"{self.settings_group}/y_max", self._y_max)))
+        label = str(s.value(f"{self.settings_group}/label", self._view.get_label()))
+        if label:
+            self._view.set_label(label)
+        if self._auto_range:
+            self._view.enable_auto_range()
+        else:
+            self._view.set_y_range(self._y_min, self._y_max)
+
+    ## @brief Write current name/auto-range/Y-range/label to this plot's QSettings group.
+    def save_settings(self, s) -> None:
+        s.setValue(f"{self.settings_group}/name", self._name)
+        s.setValue(f"{self.settings_group}/auto_range", self._auto_range)
+        s.setValue(f"{self.settings_group}/y_min", self._y_min)
+        s.setValue(f"{self.settings_group}/y_max", self._y_max)
+        s.setValue(f"{self.settings_group}/label", self._view.get_label())
 
     ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
     ## @param field The field whose watchdog timed out — only this curve gets the gap.

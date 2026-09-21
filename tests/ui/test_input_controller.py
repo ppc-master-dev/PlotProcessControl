@@ -5,6 +5,7 @@
 ## @brief Unit tests for QtInputTemplate (controller half — see InputView for rendering tests).
 
 import pytest
+from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.input.input_controller import QtInputTemplate
 
@@ -99,6 +100,63 @@ def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
     widget._view._edit.setText("not a number")
     with qtbot.assertNotEmitted(widget.valueOutput):
         widget.sendValue()
+
+
+# ── configChanged ──────────────────────────────────────────────────────────────────
+
+def test_set_field_dialog_emits_config_changed(widget, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.input.input_controller.QInputDialog.getText",
+        lambda *a, **kw: ("t_new", True),
+    )
+    with qtbot.waitSignal(widget.configChanged, timeout=1000):
+        widget._open_field_dialog()
+
+
+def test_set_name_dialog_emits_config_changed(widget, monkeypatch, qtbot):
+    from ppc.ui.widgets.input import input_controller
+    monkeypatch.setattr(input_controller, "prompt_new_name", lambda *a, **kw: "New Name")
+    with qtbot.waitSignal(widget.configChanged, timeout=1000):
+        widget._open_name_dialog()
+
+
+def test_set_range_dialog_emits_config_changed(widget, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.input.input_controller.QInputDialog.getDouble",
+        lambda *a, **kw: (5.0, True),
+    )
+    with qtbot.waitSignal(widget.configChanged, timeout=1000):
+        widget._open_range_dialog()
+
+
+# ── load_settings() / save_settings() ───────────────────────────────────────────────
+
+def test_save_then_load_settings_roundtrip(widget, qtbot):
+    widget._module_key = "input_test"
+    widget.setName("Reservoir Setpoint")
+    widget._tag = "r_set"
+    widget.setBoundaries(0.0, 50.0)
+    s = app_settings()
+    widget.save_settings(s)
+
+    other = QtInputTemplate(name="placeholder")
+    qtbot.addWidget(other)
+    other._module_key = "input_test"
+    other.load_settings(s)
+
+    assert other._name == "Reservoir Setpoint"
+    assert other.get_field() == "r_set"
+    assert (other._min, other._max) == (0.0, 50.0)
+    s.remove("input_test")
+
+
+def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(widget):
+    s = app_settings()
+    s.remove(widget.settings_group)
+    widget.load_settings(s)
+    assert widget._name == "TestInput"
+    assert widget.get_field() == "t_set"
+    assert (widget._min, widget._max) == (0.0, 100.0)
 
 
 # ── contract shape ────────────────────────────────────────────────────────────

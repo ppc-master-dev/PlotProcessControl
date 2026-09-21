@@ -29,12 +29,13 @@ class UiElementManager(QObject):
     ## showing different fields) — the persisted form is a list of {key, type} pairs, not a
     ## flat list of type keys (mirrors T089's Processor treatment). Falls back to one default
     ## instance per UI_DEFAULTS type (key == type) if nothing is persisted yet, migrating the
-    ## pre-T123 flat "modules/ui_elements" list if present — not auto-migrated beyond that;
-    ## per-instance state from before T123 didn't exist to lose (UI elements have no
-    ## load_settings()/save_settings() hooks, only the subscription table, itself already
-    ## keyed by what becomes the instance key here).
-    ## @note "subscribe" is stripped from each element's type config before passing the
-    ## remaining kwargs to the constructor — it isn't a constructor kwarg.
+    ## pre-T123 flat "modules/ui_elements" list if present — not auto-migrated beyond that.
+    ## @note Constructs via ModuleLoader.instantiate_instances() — same mechanism
+    ## ProcessingManager already uses, tags each instance with _module_key/_module_type for
+    ## free instead of assigning them by hand. "subscribe" is stripped from each type's config
+    ## first — it isn't a constructor kwarg, and instantiate_instances() applies the same
+    ## kwargs to every instance of a type, so it has to come out before construction rather
+    ## than being popped per-instance the way the old manual loop did.
     def __init__(self, parent=None):
         super().__init__(parent)
         s = app_settings()
@@ -44,22 +45,18 @@ class UiElementManager(QObject):
             instances = [{"key": t, "type": t} for t in active]
             write_instances(s, "ui_elements/instances", instances)
 
-        available = ModuleLoader.available('ppc.ui_elements')
+        type_config = {t: {k: v for k, v in cfg.items() if k != 'subscribe'}
+                       for t, cfg in UI_CONFIG.items()}
+        elements = ModuleLoader.instantiate_instances('ppc.ui_elements', instances, type_config)
+
         self._elements: dict[str, UiElement] = {}
         self._subscriptions: dict[str, list[str]] = {}
 
-        for inst in instances:
-            key, type_ = inst["key"], inst["type"]
-            if type_ not in available:
-                continue
-            cfg = dict(UI_CONFIG.get(type_, {}))
-            if 'subscribe' in cfg:
-                self._subscriptions[key] = list(cfg.pop('subscribe'))
-            self._elements[key] = available[type_](**cfg)
-
-        for key in list(self._subscriptions.keys()):
-            self._subscriptions[key] = settings_list(
-                s, f"ui/subscriptions/{key}", self._subscriptions[key])
+        for e in elements:
+            key = e._module_key
+            self._elements[key] = e
+            default_subscribe = UI_CONFIG.get(e._module_type, {}).get('subscribe')
+            self._apply_subscription_default(key, default_subscribe, s)
 
         self._menu = QMenu("UI Widget")  ##< Persistent, mirrors ProcessingManager's "Processing"
         ## menu — kept alive across add_instance()/remove_instance() so ModuleManager
@@ -67,6 +64,37 @@ class UiElementManager(QObject):
         ## refreshed eagerly — collect_menus() does the first refresh, same reasoning as
         ## ProcessingManager: every element mock in the test suite's shared fixtures would
         ## otherwise need get_menu() stubbed just to survive __init__.
+
+    ## @brief Apply a subscription default for one instance key, then let a persisted override
+    ## win if one exists.
+    ## @note Fixes a real gap: checking s.contains() directly, independent of whether a static
+    ## UI_CONFIG "subscribe" default exists, means every element key gets a chance to reload a
+    ## persisted override — not just the ones UI_CONFIG happens to pre-declare a default for.
+    ## QtInputTemplate has no static default, so before this a persisted subscription set via a
+    ## live tag change (set_subscription() + save_subscriptions()) was silently never reloaded
+    ## on the next start, even though it was correctly written.
+    def _apply_subscription_default(self, key: str, default_subscribe, s: QSettings) -> None:
+        settings_key = f"ui/subscriptions/{key}"
+        if s.contains(settings_key):
+            self._subscriptions[key] = settings_list(s, settings_key, list(default_subscribe or []))
+        elif default_subscribe is not None:
+            self._subscriptions[key] = list(default_subscribe)
+
+    ## @brief Read every active element's own settings from its own QSettings group and apply
+    ## them. Not called from __init__ — ModuleManager calls this explicitly, mirroring
+    ## ProcessingManager's load_settings() (external call, not self-invoked at construction).
+    def load_settings(self) -> None:
+        s = app_settings()
+        for e in self._elements.values():
+            e.load_settings(s)
+
+    ## @brief Write every active element's current settings to its own QSettings group.
+    ## Called on any single element's configChanged, same "just save everything" approach
+    ## ProcessingManager.save_settings() already takes for Processors.
+    def save_settings(self) -> None:
+        s = app_settings()
+        for e in self._elements.values():
+            e.save_settings(s)
 
     ## @brief Return widgets that only consume data (output_type is None).
     def get_plot_widgets(self) -> list:
@@ -107,24 +135,27 @@ class UiElementManager(QObject):
 
     ## @brief Instantiate and register one new UI element instance at runtime — the live
     ## counterpart to the instance list __init__ bootstraps from.
-    ## @note No load_settings() counterpart — UI elements have none (only the subscription
-    ## table). Seeds it from UI_CONFIG's "subscribe" default the same way __init__'s tail loop
-    ## does, checking for a persisted override under this key first (relevant if the same key
-    ## was used before and removed — save_subscriptions() never retroactively clears a stale
-    ## entry, matching ModuleRegistry._remove_instance()'s own QSettings cleanup for the type's
-    ## OTHER settings, just not this one, which UiElementManager alone owns).
+    ## @note load_settings() runs right after construction, same ordering ProcessingManager's
+    ## add_instance() uses — a bootstrap dialog that already wrote settings straight to this
+    ## key's QSettings group (before this call) would otherwise only see the type's generic
+    ## UI_CONFIG defaults. Subscription default applied the same way __init__ does — via
+    ## _apply_subscription_default(), which also picks up a persisted override left over from
+    ## the same key being used, removed, and re-added (save_subscriptions() never retroactively
+    ## clears a stale entry, matching ModuleRegistry._remove_instance()'s own QSettings cleanup
+    ## for the type's OTHER settings, just not this one, which UiElementManager alone owns).
     ## @return The new instance, or None if type_ isn't a registered Entry Point.
     def add_instance(self, key: str, type_: str):
-        available = ModuleLoader.available('ppc.ui_elements')
-        if type_ not in available:
-            return None
         cfg = dict(UI_CONFIG.get(type_, {}))
-        if 'subscribe' in cfg:
-            default_subscribe = list(cfg.pop('subscribe'))
-            self._subscriptions[key] = settings_list(
-                app_settings(), f"ui/subscriptions/{key}", default_subscribe)
-        element = available[type_](**cfg)
+        default_subscribe = cfg.pop('subscribe', None)
+        new = ModuleLoader.instantiate_instances(
+            'ppc.ui_elements', [{"key": key, "type": type_}], {type_: cfg})
+        if not new:
+            return None
+        element = new[0]
+        s = app_settings()
+        self._apply_subscription_default(key, default_subscribe, s)
         self._elements[key] = element
+        element.load_settings(s)
         self._refresh_menu()
         return element
 

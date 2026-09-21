@@ -79,6 +79,27 @@ def test_get_subscriptions_excludes_elements_without_subscribe(manager):
     assert "input_t_set" not in mgr.get_subscriptions()
 
 
+## @note Regression guard: input_t_set has no static UI_CONFIG "subscribe" default, so
+## before the fix __init__ never even checked QSettings for its persisted subscription — a
+## tag change made live via QtInputTemplate's "Set Field..." dialog (set_subscription() +
+## save_subscriptions()) was silently forgotten on the next start.
+def test_init_reloads_persisted_subscription_for_a_type_with_no_static_default(qtbot):
+    from ppc.platform.app_identity import app_settings
+    s = app_settings()
+    s.remove("ui_elements/instances")
+    s.setValue("ui/subscriptions/input_t_set", ["r_set"])
+
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act":  lambda **kw: _make_plot_mock(),
+                              "input_t_set": lambda **kw: _make_input_mock(),
+                              "display_board": lambda **kw: MagicMock()}):
+        mgr = UiElementManager()
+
+    assert mgr.get_subscriptions()["input_t_set"] == ["r_set"]
+    s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")
+
+
 # ── get_elements() ──────────────────────────────────────────────────────────────
 
 def test_get_elements_keyed_by_config_key(manager):
@@ -301,6 +322,43 @@ def test_remove_instance_drops_its_menu_without_restart(manager):
     menus = mgr.collect_menus()
     submenu_titles = [a.menu().title() for a in menus[0].actions() if a.menu()]
     assert "Plot (t_act)" not in submenu_titles
+
+
+# ── load_settings() / save_settings() ────────────────────────────────────────────
+
+def test_load_settings_calls_load_settings_on_every_element(manager):
+    mgr, mock_plot, mock_input = manager
+    mgr.load_settings()
+    mock_plot.load_settings.assert_called_once()
+    mock_input.load_settings.assert_called_once()
+
+
+def test_save_settings_calls_save_settings_on_every_element(manager):
+    mgr, mock_plot, mock_input = manager
+    mgr.save_settings()
+    mock_plot.save_settings.assert_called_once()
+    mock_input.save_settings.assert_called_once()
+
+
+def test_add_instance_tags_module_key_and_type(manager):
+    mgr, *_ = manager
+    new_plot = _make_plot_mock()
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: new_plot}):
+        mgr.add_instance("plot_r_lvl", "plot_t_act")
+
+    assert new_plot._module_key == "plot_r_lvl"
+    assert new_plot._module_type == "plot_t_act"
+
+
+def test_add_instance_calls_load_settings(manager):
+    mgr, *_ = manager
+    new_plot = _make_plot_mock()
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act": lambda **kw: new_plot}):
+        mgr.add_instance("plot_r_lvl", "plot_t_act")
+
+    new_plot.load_settings.assert_called_once()
 
 
 def test_multiple_instances_of_same_type_get_independent_subscriptions(qtbot):

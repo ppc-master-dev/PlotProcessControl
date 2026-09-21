@@ -29,6 +29,9 @@ class QtInputTemplate(QWidget, UiElement):
 
     valueOutput = Signal(str, float)  ##< (tag: str, value: float)
     tagChanged  = Signal(str)         ##< Emitted when the field tag is changed via the config menu.
+    configChanged = Signal()  ##< Emitted after name/tag/range change via the menu — ModuleManager
+    ## reacts the same generic getattr() way, saving every UI element's settings, same
+    ## "just persist everything" approach Processor's configChanged already uses.
 
     ## @param name    Display label shown above the input field.
     ## @param tag     Field name used to match incoming data and label outgoing signals.
@@ -109,11 +112,13 @@ class QtInputTemplate(QWidget, UiElement):
         if ok and text and text != self._tag:
             self._tag = text
             self.tagChanged.emit(self._tag)
+            self.configChanged.emit()
 
     def _open_name_dialog(self):
         text = prompt_new_name(self, self._name, title="Set Name", label="Display name:")
         if text:
             self.setName(text)
+            self.configChanged.emit()
 
     def _open_range_dialog(self):
         min_val, ok = QInputDialog.getDouble(self, "Set Range", "Min:", self._min, -1e6, 1e6, 2)
@@ -122,6 +127,23 @@ class QtInputTemplate(QWidget, UiElement):
         max_val, ok = QInputDialog.getDouble(self, "Set Range", "Max:", self._max, -1e6, 1e6, 2)
         if ok:
             self.setBoundaries(min_val, max_val)
+            self.configChanged.emit()
+
+    ## @brief Read name/tag/range from this input's QSettings group and apply them.
+    def load_settings(self, s) -> None:
+        self.setName(str(s.value(f"{self.settings_group}/name", self._name)))
+        tag = s.value(f"{self.settings_group}/tag", self._tag)
+        self._tag = str(tag) if tag is not None else None
+        min_val = float(str(s.value(f"{self.settings_group}/min_val", self._min)))
+        max_val = float(str(s.value(f"{self.settings_group}/max_val", self._max)))
+        self.setBoundaries(min_val, max_val)
+
+    ## @brief Write current name/tag/range to this input's QSettings group.
+    def save_settings(self, s) -> None:
+        s.setValue(f"{self.settings_group}/name", self._name)
+        s.setValue(f"{self.settings_group}/tag", self._tag or "")
+        s.setValue(f"{self.settings_group}/min_val", self._min)
+        s.setValue(f"{self.settings_group}/max_val", self._max)
 
     ## @brief Slot: validate and emit the entered value on Return press.
     ## Silently drops input that fails validation or matches the current setpoint.

@@ -6,6 +6,7 @@
 
 import pytest
 from unittest.mock import MagicMock
+from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
 
@@ -215,3 +216,68 @@ def test_clear_plot_clears_the_view(plot):
     plot.on_field_sample("t_act", 1000.0, 90.0)
     plot._clear_plot()
     assert plot._view.get_fields() == []
+
+
+# ── configChanged ──────────────────────────────────────────────────────────────────
+
+def test_rename_emits_config_changed(plot, monkeypatch, qtbot):
+    from ppc.ui.widgets.plot import plot_controller
+    monkeypatch.setattr(plot_controller, "prompt_new_name", lambda *a, **kw: "New Name")
+    with qtbot.waitSignal(plot.configChanged, timeout=1000):
+        plot._open_rename_dialog()
+
+
+def test_auto_range_toggle_emits_config_changed(plot, qtbot):
+    plot.get_menu()  # populates _act_range, used by _on_auto_range()
+    with qtbot.waitSignal(plot.configChanged, timeout=1000):
+        plot._on_auto_range(False)
+
+
+def test_range_dialog_emits_config_changed(plot, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.plot.plot_controller.QInputDialog.getDouble",
+        lambda *a, **kw: (5.0, True),
+    )
+    with qtbot.waitSignal(plot.configChanged, timeout=1000):
+        plot._open_range_dialog()
+
+
+def test_label_dialog_emits_config_changed(plot, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.plot.plot_controller.QInputDialog.getText",
+        lambda *a, **kw: ("Custom", True),
+    )
+    with qtbot.waitSignal(plot.configChanged, timeout=1000):
+        plot._open_label_dialog()
+
+
+# ── load_settings() / save_settings() ───────────────────────────────────────────────
+
+def test_save_then_load_settings_roundtrip(plot, qtbot):
+    plot._module_key = "plot_test"
+    plot._name = "Reservoir"
+    plot._auto_range = False
+    plot._y_min, plot._y_max = 5.0, 95.0
+    plot._view.set_label("Custom Label")
+    s = app_settings()
+    plot.save_settings(s)
+
+    other = QtPlotTemplate(name="placeholder")
+    qtbot.addWidget(other)
+    other._module_key = "plot_test"
+    other.load_settings(s)
+
+    assert other._name == "Reservoir"
+    assert other._auto_range is False
+    assert (other._y_min, other._y_max) == (5.0, 95.0)
+    assert other._view.get_label() == "Custom Label"
+    s.remove("plot_test")
+
+
+def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(plot):
+    s = app_settings()
+    s.remove(plot.settings_group)
+    plot.load_settings(s)
+    assert plot._name == "TestPlot"
+    assert plot._auto_range is True
+    assert (plot._y_min, plot._y_max) == (0.0, 100.0)

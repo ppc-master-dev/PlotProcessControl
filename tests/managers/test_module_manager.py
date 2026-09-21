@@ -58,6 +58,11 @@ def test_init_loads_processor_settings(manager):
     mock_processing.load_settings.assert_called_once()
 
 
+def test_init_loads_ui_element_settings(manager):
+    _, _, _, _, mock_ui, _ = manager
+    mock_ui.load_settings.assert_called_once()
+
+
 def test_wire_gives_wiring_reference_to_elements_and_processors_that_want_it(qtbot):
     # Standalone (not the shared `manager` fixture) — needs get_processors()/get_elements()
     # populated before ModuleManager() runs _wire(), which happens at fixture-construction
@@ -210,6 +215,19 @@ def test_processor_config_changed_saves_settings_and_re_resolves(manager):
     mock_wiring.resolve.assert_called_once()
 
 
+# ── _on_ui_element_config_changed() ─────────────────────────────────────────────
+
+def test_ui_element_config_changed_saves_settings_without_rewiring(manager):
+    mgr, _, _, _, mock_ui, mock_wiring = manager
+    mock_wiring.reset_mock()  # clear the resolve() call recorded during __init__
+
+    mgr._on_ui_element_config_changed()
+
+    mock_ui.save_settings.assert_called_once()
+    mock_wiring.reset.assert_not_called()  # unlike processor config changes — no wiring impact
+    mock_wiring.resolve.assert_not_called()
+
+
 # ── collect_menus() ───────────────────────────────────────────────────────────
 
 def test_collect_menus_always_includes_registry_menu(manager):
@@ -327,6 +345,7 @@ def test_on_ui_element_added_wires_reresolves_and_emits_plot_widget_added(manage
         mgr._on_ui_element_added("plot_r_lvl", "plot_t_act")
 
     mock_ui.add_instance.assert_called_once_with("plot_r_lvl", "plot_t_act")
+    new_elem.configChanged.connect.assert_called_once_with(mgr._on_ui_element_config_changed)
     new_elem.set_wiring.assert_called_once_with(mock_wiring)
     mock_wiring.reset.assert_called_once()
     mock_wiring.resolve.assert_called_once()
@@ -372,6 +391,7 @@ def test_on_ui_element_removed_disconnects_reresolves_and_emits_removed(manager,
     mock_ui.remove_instance.assert_called_once_with("plot_r_lvl")
     old_elem.tagChanged.disconnect.assert_called_once_with()
     old_elem.subscriptionChanged.disconnect.assert_called_once_with()
+    old_elem.configChanged.disconnect.assert_called_once_with()
     mock_wiring.reset.assert_called_once()
     mock_wiring.resolve.assert_called_once()
     assert blocker.args == [old_elem]
@@ -395,6 +415,7 @@ def test_on_ui_element_removed_tolerates_already_disconnected_signals(manager):
     old_elem = MagicMock()
     old_elem.tagChanged.disconnect.side_effect = RuntimeError
     old_elem.subscriptionChanged.disconnect.side_effect = RuntimeError
+    old_elem.configChanged.disconnect.side_effect = RuntimeError
     mock_ui.remove_instance.return_value = old_elem
 
     mgr._on_ui_element_removed("plot_r_lvl")  # must not raise
