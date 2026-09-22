@@ -14,8 +14,9 @@ from ppc.connectors.atomic.pipeline import Pipeline
 class SerialPipeline(Pipeline):
 
     ## @brief Compose a fresh SerialController into the shared Pipeline base.
-    def __init__(self):
-        super().__init__(SerialController(), "serial_pipeline")
+    ## @param measurement Forwarded to the shared Pipeline base — see InfluxBuilder's own note.
+    def __init__(self, measurement: str):
+        super().__init__(SerialController(), "serial_pipeline", measurement)
 
     ## @brief Serialize a tag/value pair via InfluxBuilder and write it to the serial port.
     def send(self, tag: str, value: float):

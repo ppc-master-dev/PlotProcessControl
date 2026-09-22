@@ -13,8 +13,9 @@
 CONNECTOR_DEFAULTS = ["mqtt", "serial"]
 
 CONNECTOR_CONFIG = {
-    "mqtt":   {"topic": "diyPressoOne/settings", "send_tags": ["t_set"]},
-    "serial": {},
+    "mqtt":   {"topic": "diyPressoOne/settings", "publish_topic": "diyPressoOne/settings",
+               "measurement": "input", "send_tags": ["t_set"]},
+    "serial": {"measurement": "input"},
 }
 
 # --- Processors ----------------------------------------------------------------

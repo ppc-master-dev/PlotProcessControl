@@ -26,12 +26,13 @@ class SerialConnector(Connector):
     _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
     _raw_status = Signal(str, bool)  # thread handoff: serial-thread → main thread
 
-    ## @param send_tags Tags this connector accepts via send(); None means accept all.
-    ## @param parent    Qt parent object.
-    def __init__(self, send_tags: list | None = None, parent=None):
+    ## @param measurement Forwarded to SerialPipeline/InfluxBuilder — see InfluxBuilder's own note.
+    ## @param send_tags   Tags this connector accepts via send(); None means accept all.
+    ## @param parent      Qt parent object.
+    def __init__(self, measurement: str, send_tags: list | None = None, parent=None):
         super().__init__(parent, name="Serial")
         self._send_tags = send_tags
-        self._pipeline = SerialPipeline()
+        self._pipeline = SerialPipeline(measurement)
         self._log      = logging.getLogger('ppc.connector.serial')
         self._raw_data.connect(self.dataReady, Qt.ConnectionType.QueuedConnection)
         self._raw_status.connect(self.statusChanged, Qt.ConnectionType.QueuedConnection)

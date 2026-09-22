@@ -15,7 +15,7 @@ def connector(qtbot):
         mock_pipeline = MagicMock()
         mock_pipeline.get_settings.return_value = {"port": "/dev/ttyACM0", "baudrate": 115200}
         MockPipeline.return_value = mock_pipeline
-        conn = SerialConnector()
+        conn = SerialConnector("input")
         yield conn, mock_pipeline
 
 

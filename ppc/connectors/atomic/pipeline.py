@@ -22,10 +22,12 @@ class Pipeline:
     ## set_settings/get_settings/start_connection/stop_connection (MqttController or
     ## SerialController) — send() stays subclass-specific, its signature differs per protocol.
     ## @param log_name Logger suffix, e.g. "mqtt_pipeline" / "serial_pipeline".
-    def __init__(self, transport, log_name: str):
+    ## @param measurement Measurement name for outgoing InfluxBuilder payloads (see
+    ## InfluxBuilder's own note) — required, sourced from config.py's CONNECTOR_CONFIG.
+    def __init__(self, transport, log_name: str, measurement: str):
         self._transport = transport
         self._parser  = InfluxParser()
-        self._builder = InfluxBuilder()
+        self._builder = InfluxBuilder(measurement)
         self._output_callback = None
         self._log = logging.getLogger(f'ppc.{log_name}')
         self._transport.set_output_callback(self._on_raw)

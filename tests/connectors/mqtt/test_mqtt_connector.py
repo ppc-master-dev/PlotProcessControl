@@ -15,10 +15,11 @@ def connector(qtbot):
         mock_pipeline = MagicMock()
         mock_pipeline.get_settings.return_value = {
             "broker": "127.0.0.1", "port": 1883,
-            "topic": "diyPressoOne/settings", "keep_alive_time": 60,
+            "topic": "diyPressoOne/settings", "publish_topic": "diyPressoOne/settings",
+            "keep_alive_time": 60,
         }
         MockPipeline.return_value = mock_pipeline
-        conn = MqttConnector("diyPressoOne/settings")
+        conn = MqttConnector("diyPressoOne/settings", "diyPressoOne/settings", "input")
         yield conn, mock_pipeline
 
 
@@ -45,13 +46,15 @@ def test_load_settings_applies_persisted_values(connector):
     s.setValue("broker", "10.0.0.5")
     s.setValue("port", 8883)
     s.setValue("topic", "custom/topic")
+    s.setValue("publish_topic", "custom/publish")
     s.setValue("keep_alive", 30)
     s.endGroup()
 
     conn.load_settings(s)
 
     mock_pipeline.set_settings.assert_called_once_with(
-        broker="10.0.0.5", port=8883, topic="custom/topic", keep_alive_time=30)
+        broker="10.0.0.5", port=8883, topic="custom/topic",
+        publish_topic="custom/publish", keep_alive_time=30)
     s.remove("mqtt")
 
 
@@ -67,13 +70,15 @@ def test_load_settings_applies_defaults_when_empty(connector):
     conn.load_settings(s)
 
     mock_pipeline.set_settings.assert_called_once_with(
-        broker="127.0.0.1", port=1883, topic="diyPressoOne/settings", keep_alive_time=60)
+        broker="127.0.0.1", port=1883, topic="diyPressoOne/settings",
+        publish_topic="diyPressoOne/settings", keep_alive_time=60)
 
 
 def test_save_settings_writes_current_values(connector):
     conn, mock_pipeline = connector
     mock_pipeline.get_settings.return_value = {
-        "broker": "10.0.0.5", "port": 8883, "topic": "custom/topic", "keep_alive_time": 30,
+        "broker": "10.0.0.5", "port": 8883, "topic": "custom/topic",
+        "publish_topic": "custom/publish", "keep_alive_time": 30,
     }
     s = _qsettings()
     s.remove("mqtt")
@@ -84,6 +89,7 @@ def test_save_settings_writes_current_values(connector):
     assert s.value("broker") == "10.0.0.5"
     assert int(s.value("port")) == 8883
     assert s.value("topic") == "custom/topic"
+    assert s.value("publish_topic") == "custom/publish"
     assert int(s.value("keep_alive")) == 30
     s.endGroup()
     s.remove("mqtt")

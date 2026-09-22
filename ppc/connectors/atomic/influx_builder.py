@@ -4,13 +4,18 @@
 ## @file
 ## @brief Atomic InfluxDB Line Protocol field string builder for outgoing MQTT messages.
 
-## @brief Builds outgoing InfluxDB Line Protocol field strings (Python side, no measurement prefix).
+## @brief Builds outgoing InfluxDB Line Protocol payloads (Python side), measurement-prefixed.
 ## Fluent interface: call set() for each field, then build() to get the payload string.
 ## @ingroup connectors
 class InfluxBuilder:
 
-    ## @brief Start with an empty field set.
-    def __init__(self):
+    ## @param measurement Measurement name prefixed to every build() call, e.g. "input" —
+    ## required, not defaulted, mirroring config.py's CONNECTOR_CONFIG single-source-of-truth
+    ## convention (T106). Without it, the receiving side's InfluxParser (Python and Arduino
+    ## both require a measurement + space to separate it from the field list) can never parse
+    ## the payload — this was silently broken until T122's rig first exercised send() end to end.
+    def __init__(self, measurement: str):
+        self._measurement = measurement
         self._fields = {}
 
     ## @brief Add or overwrite a field. Returns self for chaining.
@@ -20,10 +25,11 @@ class InfluxBuilder:
         self._fields[key] = value
         return self
 
-    ## @brief Serialize all fields to an InfluxDB-compatible field string.
-    ## @return Comma-separated "key=value" pairs, e.g. "t_set=93.50,shots=1.00"
+    ## @brief Serialize all fields to an InfluxDB-compatible line, measurement-prefixed.
+    ## @return e.g. "input t_set=93.50,shots=1.00"; empty string if no fields were set.
     def build(self) -> str:
-        return ",".join(f"{key}={value:.2f}" for key, value in self._fields.items())
+        fields = ",".join(f"{key}={value:.2f}" for key, value in self._fields.items())
+        return f"{self._measurement} {fields}" if fields else ""
 
     ## @brief Clear all fields. Call after build() before reuse.
     def reset(self):

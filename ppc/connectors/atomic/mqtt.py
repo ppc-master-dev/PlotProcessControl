@@ -18,6 +18,14 @@ class MqttController:
 
     ## @brief Construct the paho client and its callback wiring; connection settings start at
     ## localhost:1883 with no topic until set_settings() configures one.
+    ## @note "topic" is the subscribe filter (may contain wildcards); "publish_topic" is the
+    ## concrete outgoing target — kept as two separate settings, not one. A shared single topic
+    ## broke in two ways once send() first ran against real hardware (T122): a wildcard
+    ## subscribe filter is not a valid publish target (paho raises ValueError), and this
+    ## project's device firmware (PpcMqtt, T034/T046) subscribes on the plain prefix but
+    ## publishes on prefix+MAC-suffix for multi-device collision avoidance — so the topic a
+    ## device listens on and the topic it publishes telemetry on were never the same string
+    ## to begin with.
     def __init__(self):
         # paho's type stub doesn't export CallbackAPIVersion, despite it being real, current
         # public paho-mqtt 2.x API — known stub gap, not a real issue.
@@ -27,7 +35,8 @@ class MqttController:
         self._client.on_message    = self._on_message
         self._broker          = "127.0.0.1"
         self._port            = 1883
-        self._topic           = None
+        self._topic           = None   ##< Subscribe filter — may contain MQTT wildcards.
+        self._publish_topic   = None   ##< Concrete publish target — must not contain wildcards.
         self._keep_alive_time = 60
         self._sub_qos         = 2  ##< Requested only — effective QoS is min(pub_qos, sub_qos) per MQTT spec.
         self._pub_qos         = 1  ##< Requested only — effective QoS is min(pub_qos, sub_qos) per MQTT spec.
@@ -63,10 +72,12 @@ class MqttController:
         self._client.disconnect()
 
     ## @brief Update connection settings. Omitted parameters are left unchanged.
-    def set_settings(self, broker=None, port=None, topic=None, keep_alive_time=None, sub_qos=None, pub_qos=None):
+    def set_settings(self, broker=None, port=None, topic=None, publish_topic=None,
+                      keep_alive_time=None, sub_qos=None, pub_qos=None):
         if broker          is not None: self._broker          = broker
         if port            is not None: self._port            = port
         if topic           is not None: self._topic           = topic
+        if publish_topic   is not None: self._publish_topic   = publish_topic
         if keep_alive_time is not None: self._keep_alive_time = keep_alive_time
         if sub_qos         is not None: self._sub_qos         = sub_qos
         if pub_qos         is not None: self._pub_qos         = pub_qos
@@ -79,6 +90,7 @@ class MqttController:
             "broker":          self._broker,
             "port":            self._port,
             "topic":           self._topic,
+            "publish_topic":   self._publish_topic,
             "keep_alive_time": self._keep_alive_time,
             "sub_qos":         self._sub_qos,
             "pub_qos":         self._pub_qos,

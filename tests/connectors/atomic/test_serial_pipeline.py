@@ -14,7 +14,7 @@ def pipeline():
     with patch('ppc.connectors.atomic.serial_pipeline.SerialController') as MockCtrl:
         mock_ctrl = MagicMock()
         MockCtrl.return_value = mock_ctrl
-        yield SerialPipeline(), mock_ctrl
+        yield SerialPipeline("input"), mock_ctrl
 
 
 # ── send() ─────────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ def pipeline():
 def test_send_builds_payload_and_writes_to_port(pipeline):
     pl, mock_ctrl = pipeline
     pl.send("pump", 1.0)
-    mock_ctrl.send.assert_called_once_with("pump=1.00")
+    mock_ctrl.send.assert_called_once_with("input pump=1.00")
 
 
 def test_send_resets_builder_between_calls(pipeline):

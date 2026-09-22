@@ -13,12 +13,15 @@ from PySide6.QtWidgets import (
 ## Returns validated values via get_settings() after exec() == Accepted.
 class MqttConfigDialog(QDialog):
 
-    ## @param broker     Initial broker address.
-    ## @param port       Initial port (1–65535).
-    ## @param topic      Initial subscribe topic.
-    ## @param keep_alive Initial keep-alive interval in seconds.
-    ## @param parent     Qt parent object.
-    def __init__(self, broker: str, port: int, topic: str, keep_alive: int, parent=None):
+    ## @param broker        Initial broker address.
+    ## @param port          Initial port (1–65535).
+    ## @param topic         Initial subscribe topic (may contain MQTT wildcards).
+    ## @param publish_topic Initial publish topic (concrete, no wildcards — see
+    ## MqttController's own note on why this is separate from "topic", T122).
+    ## @param keep_alive    Initial keep-alive interval in seconds.
+    ## @param parent        Qt parent object.
+    def __init__(self, broker: str, port: int, topic: str, publish_topic: str,
+                 keep_alive: int, parent=None):
         super().__init__(parent)
         self.setWindowTitle(self.tr("MQTT Configuration"))
         self.setMinimumWidth(320)
@@ -28,6 +31,7 @@ class MqttConfigDialog(QDialog):
         self._port.setRange(1, 65535)
         self._port.setValue(port)
         self._topic = QLineEdit(topic)
+        self._publish_topic = QLineEdit(publish_topic)
         self._keep_alive = QSpinBox()
         self._keep_alive.setRange(1, 3600)
         self._keep_alive.setValue(keep_alive)
@@ -35,7 +39,8 @@ class MqttConfigDialog(QDialog):
         form = QFormLayout()
         form.addRow(self.tr("Broker"), self._broker)
         form.addRow(self.tr("Port"), self._port)
-        form.addRow(self.tr("Topic"), self._topic)
+        form.addRow(self.tr("Subscribe Topic"), self._topic)
+        form.addRow(self.tr("Publish Topic"), self._publish_topic)
         form.addRow(self.tr("Keep Alive (s)"), self._keep_alive)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -53,5 +58,6 @@ class MqttConfigDialog(QDialog):
             "broker":          self._broker.text(),
             "port":            self._port.value(),
             "topic":           self._topic.text(),
+            "publish_topic":   self._publish_topic.text(),
             "keep_alive_time": self._keep_alive.value(),
         }
