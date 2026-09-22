@@ -27,9 +27,10 @@ class FieldProducer(Protocol):
 
 
 ## @brief Owns and manages all active Processors.
-## Receives ContractPayloads from ConnectorManager via process() and fans out to all
-## active Processors (splitter variant of Pipes and Filters). Cross-domain wiring
-## (Filter→Plot, Input→Connector) is handled by Wiring via get_producers_by_field().
+## Receives ContractPayloads from ConnectorManager via process() and fans out the same
+## payload, unconditionally, to every active Processor (Pipes and Filters, POSA Vol. 1).
+## Cross-domain wiring (Filter→Plot, Input→Connector) is handled by Wiring via
+## get_producers_by_field().
 ## @ingroup managers
 class ProcessingManager(QObject):
 

@@ -8,9 +8,10 @@
 ## @brief How Processors are built: a Processor (ABC) composes one Qt-free Atomic and runs
 ## as a parallel fan-out: ProcessingManager.process() pushes each ContractPayload to every
 ## active Processor in sequence (QtDataFilter conditions one field via SignalFilter;
-## QtCsvWriter writes every record via InfluxCsvWriter). This is a splitter variant of
-## Pipes and Filters (POSA Vol. 1), not a sequential A→B→C chain. Active Processors are
-## discovered via Entry Points ("ppc.processors") and owned by ProcessingManager (see @ref managers).
+## QtCsvWriter writes every record via InfluxCsvWriter). An unconditional fan-out over
+## Pipes and Filters (POSA Vol. 1) — every active Processor receives the same payload,
+## not a sequential A→B→C chain. Active Processors are discovered via Entry Points
+## ("ppc.processors") and owned by ProcessingManager (see @ref managers).
 
 from typing import TYPE_CHECKING
 from ppc.contracts import ContractPayload
