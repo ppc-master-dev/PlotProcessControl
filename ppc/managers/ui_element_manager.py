@@ -55,8 +55,7 @@ class UiElementManager(QObject):
         for e in elements:
             key = e._module_key
             self._elements[key] = e
-            default_subscribe = UI_CONFIG.get(e._module_type, {}).get('subscribe')
-            self._apply_subscription_default(key, default_subscribe, s)
+            self._apply_subscription_default(key, self._default_subscribe(e, e._module_type), s)
 
         self._menu = QMenu("UI Widget")  ##< Persistent, mirrors ProcessingManager's "Processing"
         ## menu — kept alive across add_instance()/remove_instance() so ModuleManager
@@ -65,14 +64,27 @@ class UiElementManager(QObject):
         ## ProcessingManager: every element mock in the test suite's shared fixtures would
         ## otherwise need get_menu() stubbed just to survive __init__.
 
+    ## @brief The subscription an element starts with: UI_CONFIG's "subscribe" if declared, else
+    ## [element.get_field()] — QtInputTemplate's feedback tag already *is* its subscription, a
+    ## second copy in UI_CONFIG would only drift. Without this fallback an Input stayed unwired
+    ## until its tag was changed away and back.
+    @staticmethod
+    def _default_subscribe(element, type_: str) -> list[str] | None:
+        declared = UI_CONFIG.get(type_, {}).get('subscribe')
+        if declared is not None:
+            return declared
+        get_field = getattr(element, 'get_field', None)
+        field = get_field() if callable(get_field) else None
+        return [field] if isinstance(field, str) and field else None
+
     ## @brief Apply a subscription default for one instance key, then let a persisted override
     ## win if one exists.
     ## @note Fixes a real gap: checking s.contains() directly, independent of whether a static
     ## UI_CONFIG "subscribe" default exists, means every element key gets a chance to reload a
     ## persisted override — not just the ones UI_CONFIG happens to pre-declare a default for.
     ## QtInputTemplate has no static default, so before this a persisted subscription set via a
-    ## live tag change (set_subscription() + save_subscriptions()) was silently never reloaded
-    ## on the next start, even though it was correctly written.
+    ## live feedback tag change was silently never reloaded on the next start, even though it
+    ## was correctly written.
     def _apply_subscription_default(self, key: str, default_subscribe, s: QSettings) -> None:
         settings_key = f"ui/subscriptions/{key}"
         if s.contains(settings_key):
@@ -113,18 +125,9 @@ class UiElementManager(QObject):
     def get_subscriptions(self) -> dict[str, list[str]]:
         return self._subscriptions
 
-    ## @brief Replace a single entry's field list with one field (runtime only, not persisted).
-    ## @note Input widgets are always single-field (one setpoint tag) — this is the only
-    ## subscription mutation path in the app today (QtInputTemplate's "Set Field..." dialog),
-    ## so it stays scalar rather than exposing list-editing nobody needs yet. Mirrors
+    ## @brief Replace a single entry's field list (runtime only, not persisted). Mirrors
     ## Connector's set_settings()/save_settings() split — call save_subscriptions() separately
     ## to persist, then Wiring.reset() + resolve() to apply the change.
-    def set_subscription(self, key: str, field: str):
-        self._subscriptions[key] = [field]
-
-    ## @brief Replace a single entry's field list with several fields (runtime only, not
-    ## persisted). Counterpart to set_subscription() for elements that can display more than
-    ## one field at once (e.g. QtDisplayBoard's "Subscribe to..." dialog).
     def set_subscriptions(self, key: str, fields: list[str]):
         self._subscriptions[key] = list(fields)
 
@@ -146,14 +149,14 @@ class UiElementManager(QObject):
     ## @return The new instance, or None if type_ isn't a registered Entry Point.
     def add_instance(self, key: str, type_: str):
         cfg = dict(UI_CONFIG.get(type_, {}))
-        default_subscribe = cfg.pop('subscribe', None)
+        cfg.pop('subscribe', None)
         new = ModuleLoader.instantiate_instances(
             'ppc.ui_elements', [{"key": key, "type": type_}], {type_: cfg})
         if not new:
             return None
         element = new[0]
         s = app_settings()
-        self._apply_subscription_default(key, default_subscribe, s)
+        self._apply_subscription_default(key, self._default_subscribe(element, type_), s)
         self._elements[key] = element
         element.load_settings(s)
         self._refresh_menu()

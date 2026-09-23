@@ -62,27 +62,61 @@
 <context>
     <name>MqttConfigDialog</name>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="23"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="33"/>
         <source>MQTT Configuration</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="36"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="47"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="87"/>
+        <source>Scan...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="59"/>
         <source>Broker</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="37"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="60"/>
         <source>Port</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="38"/>
-        <source>Topic</source>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="61"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="100"/>
+        <source>Subscribe Topic</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="39"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="62"/>
+        <source>Publish Topic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="78"/>
+        <source>Scanning...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="91"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="95"/>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="99"/>
+        <source>Topic Scan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="92"/>
+        <source>Could not connect to the broker.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="96"/>
+        <source>No messages received during the scan.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ppc/connectors/mqtt/mqtt_config_dialog.py" line="63"/>
         <source>Keep Alive (s)</source>
         <translation type="unfinished"></translation>
     </message>

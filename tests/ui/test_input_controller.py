@@ -27,6 +27,19 @@ def test_tag_none_by_default(qtbot):
     w = QtInputTemplate(name="Unconfigured")
     qtbot.addWidget(w)
     assert w.get_field() is None
+    assert w.get_send_tag() is None
+
+
+def test_feedback_tag_defaults_to_send_tag(widget):
+    assert widget.get_send_tag() == "t_set"
+    assert widget.get_field() == "t_set"
+
+
+def test_feedback_tag_can_differ_from_send_tag(qtbot):
+    w = QtInputTemplate(name="Split", tag="t_set", feedback_tag="t_set_ack")
+    qtbot.addWidget(w)
+    assert w.get_send_tag() == "t_set"
+    assert w.get_field() == "t_set_ack"
 
 
 # ── on_field_sample() ─────────────────────────────────────────────────────────
@@ -41,11 +54,77 @@ def test_on_field_sample_ignores_mismatched_tag(widget):
     assert widget._buffer.latest() is None
 
 
+def test_on_field_sample_follows_feedback_tag_not_send_tag(qtbot):
+    w = QtInputTemplate(name="Split", tag="t_set", feedback_tag="t_set_ack")
+    qtbot.addWidget(w)
+    w.on_field_sample("t_set", 0.0, 1.0)
+    assert w._buffer.latest() is None
+    w.on_field_sample("t_set_ack", 0.0, 2.0)
+    assert w._buffer.latest() == 2.0
+
+
 # ── setTag() ──────────────────────────────────────────────────────────────────
 
-def test_set_tag_changes_field(widget):
+def test_set_tag_changes_send_tag_only(widget):
     widget.setTag("t_new")
-    assert widget.get_field() == "t_new"
+    assert widget.get_send_tag() == "t_new"
+    assert widget.get_field() == "t_set"
+
+
+# ── "Set Send Tag..." / "Set Feedback Tag..." dialogs ───────────────────────────
+
+def test_send_tag_dialog_changes_send_tag_without_rewiring(widget, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.input.input_controller.QInputDialog.getText",
+        lambda *a, **kw: ("t_new", True),
+    )
+    with qtbot.assertNotEmitted(widget.subscriptionChanged), \
+         qtbot.waitSignal(widget.configChanged, timeout=1000):
+        widget._open_send_tag_dialog()
+    assert widget.get_send_tag() == "t_new"
+    assert widget.get_field() == "t_set"
+
+
+def test_feedback_dialog_offers_filter_fields_plus_current(widget, monkeypatch):
+    from unittest.mock import MagicMock
+    wiring = MagicMock()
+    wiring.get_available_filter_fields.return_value = ["r_lvl", "t_act"]
+    widget.set_wiring(wiring)
+    offered = {}
+
+    def fake_get_item(parent, title, label, items, current, editable):
+        offered.update(items=items, current=current, editable=editable)
+        return ("", False)
+
+    monkeypatch.setattr(
+        "ppc.ui.widgets.input.input_controller.QInputDialog.getItem", fake_get_item)
+    widget._open_feedback_dialog()
+    assert offered["items"] == ["r_lvl", "t_act", "t_set"]
+    assert offered["items"][offered["current"]] == "t_set"
+    assert offered["editable"] is True
+
+
+def test_feedback_dialog_emits_subscription_and_config_changed(widget, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.input.input_controller.QInputDialog.getItem",
+        lambda *a, **kw: ("t_set_ack", True),
+    )
+    with qtbot.waitSignal(widget.subscriptionChanged, timeout=1000) as blocker, \
+         qtbot.waitSignal(widget.configChanged, timeout=1000):
+        widget._open_feedback_dialog()
+    assert blocker.args == [["t_set_ack"]]
+    assert widget.get_field() == "t_set_ack"
+    assert widget.get_send_tag() == "t_set"
+
+
+def test_feedback_dialog_unchanged_value_emits_nothing(widget, monkeypatch, qtbot):
+    monkeypatch.setattr(
+        "ppc.ui.widgets.input.input_controller.QInputDialog.getItem",
+        lambda *a, **kw: ("t_set", True),
+    )
+    with qtbot.assertNotEmitted(widget.subscriptionChanged), \
+         qtbot.assertNotEmitted(widget.configChanged):
+        widget._open_feedback_dialog()
 
 
 # ── "Set Name..." dialog ─────────────────────────────────────────────────────────
@@ -102,16 +181,26 @@ def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
         widget.sendValue()
 
 
+def test_send_value_clears_field_after_send(widget):
+    widget._view._edit.setText("55,0")
+    widget.sendValue()
+    assert widget._view.text() == ""
+
+
+def test_send_value_clears_field_when_value_unchanged(widget):
+    widget.setValue(55.0)
+    widget._view._edit.setText("55,0")
+    widget.sendValue()
+    assert widget._view.text() == ""
+
+
+def test_send_value_keeps_invalid_input_for_correction(widget):
+    widget._view._edit.setText("500,0")  # above max_val=100
+    widget.sendValue()
+    assert widget._view.text() == "500,0"
+
+
 # ── configChanged ──────────────────────────────────────────────────────────────────
-
-def test_set_field_dialog_emits_config_changed(widget, monkeypatch, qtbot):
-    monkeypatch.setattr(
-        "ppc.ui.widgets.input.input_controller.QInputDialog.getText",
-        lambda *a, **kw: ("t_new", True),
-    )
-    with qtbot.waitSignal(widget.configChanged, timeout=1000):
-        widget._open_field_dialog()
-
 
 def test_set_name_dialog_emits_config_changed(widget, monkeypatch, qtbot):
     from ppc.ui.widgets.input import input_controller
@@ -135,6 +224,7 @@ def test_save_then_load_settings_roundtrip(widget, qtbot):
     widget._module_key = "input_test"
     widget.setName("Reservoir Setpoint")
     widget._tag = "r_set"
+    widget._feedback_tag = "r_lvl_set"
     widget.setBoundaries(0.0, 50.0)
     s = app_settings()
     widget.save_settings(s)
@@ -145,7 +235,8 @@ def test_save_then_load_settings_roundtrip(widget, qtbot):
     other.load_settings(s)
 
     assert other._name == "Reservoir Setpoint"
-    assert other.get_field() == "r_set"
+    assert other.get_send_tag() == "r_set"
+    assert other.get_field() == "r_lvl_set"
     assert (other._min, other._max) == (0.0, 50.0)
     s.remove("input_test")
 

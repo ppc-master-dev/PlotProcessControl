@@ -90,3 +90,23 @@ def test_live_toggle_connector_reaches_real_statusbar(clean_settings, qtbot):
     window.module_manager._registry.connectorToggled.emit("serial", True)
     qtbot.wait(10)
     assert len(window.statusBar().findChildren(QLabel)) == before
+
+
+## @brief The setpoint round trip on the receive side, as an existing install meets it: an
+## Input with no persisted subscription (never touched via its menu) and a Filter for the
+## feedback tag added live. The device's echo must reach the Input's setpoint display without
+## any Input reconfiguration — before, the Input stayed unwired until its tag was changed away
+## and back.
+def test_feedback_echo_reaches_input_through_live_added_filter(clean_settings, qtbot):
+    clean_settings.setValue("data_filter_t_set/field", "t_set")
+    clean_settings.setValue("data_filter_t_set/window", 1)
+    window = main_module.MainWindow()
+    qtbot.addWidget(window)
+    manager = window.module_manager
+    (input_widget,) = manager.get_input_widgets()
+
+    manager._registry.processorAdded.emit("data_filter_t_set", "data_filter")
+    manager._connectors.dataReady.emit({"t_set": 20.0, "time": 1.0})
+    manager._connectors.dataReady.emit({"t_set": 90.0, "time": 2.0})
+
+    assert input_widget._buffer.latest() == 90.0  # window=1: the echo, not a running mean

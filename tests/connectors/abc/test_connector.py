@@ -10,11 +10,15 @@ from ppc.platform.app_identity import app_settings
 
 
 class _FakeConnector(Connector):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.calls: list[str] = []
+
     def open(self) -> None:
-        pass
+        self.calls.append("open")
 
     def close(self) -> None:
-        pass
+        self.calls.append("close")
 
     def open_config_dialog(self, parent=None) -> bool:
         return False
@@ -63,6 +67,7 @@ def test_menu_initial_state_connect_enabled_disconnect_disabled(connector):
     actions = _actions_by_text(menu)
     assert actions["Connect"].isEnabled() is True
     assert actions["Disconnect"].isEnabled() is False
+    assert actions["Reconnect"].isEnabled() is False
 
 
 def test_menu_syncs_when_status_changes_to_connected(connector):
@@ -71,6 +76,7 @@ def test_menu_syncs_when_status_changes_to_connected(connector):
     connector.statusChanged.emit("Test", True)
     assert actions["Connect"].isEnabled() is False
     assert actions["Disconnect"].isEnabled() is True
+    assert actions["Reconnect"].isEnabled() is True
 
 
 def test_menu_syncs_back_when_status_changes_to_disconnected(connector):
@@ -80,6 +86,7 @@ def test_menu_syncs_back_when_status_changes_to_disconnected(connector):
     connector.statusChanged.emit("Test", False)
     assert actions["Connect"].isEnabled() is True
     assert actions["Disconnect"].isEnabled() is False
+    assert actions["Reconnect"].isEnabled() is False
 
 
 ## @note Guards against a statusChanged emission arriving before get_menu() was ever called
@@ -103,3 +110,10 @@ def test_accepts_tag_true_for_declared_tag(connector):
 def test_accepts_tag_false_for_undeclared_tag(connector):
     connector._send_tags = ["t_set"]
     assert connector.accepts_tag("other_tag") is False
+
+
+def test_reconnect_closes_before_opening(connector):
+    menu = connector.get_menu()
+    connector.statusChanged.emit("Test", True)
+    _actions_by_text(menu)["Reconnect"].trigger()
+    assert connector.calls == ["close", "open"]

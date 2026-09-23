@@ -91,12 +91,9 @@ class ModuleManager(QObject):
             self._wire_processor(p)
         self._wiring.resolve()
 
-    ## @brief Connect one UI element's tagChanged/subscriptionChanged/set_wiring — shared by
+    ## @brief Connect one UI element's subscriptionChanged/configChanged/set_wiring — shared by
     ## the startup loop in _wire() and _on_ui_element_added()'s live-add path.
     def _wire_ui_element(self, key: str, w):
-        tag_changed = getattr(w, 'tagChanged', None)
-        if tag_changed is not None:
-            tag_changed.connect(lambda field, k=key: self._on_tag_changed(k, field))
         subscription_changed = getattr(w, 'subscriptionChanged', None)
         if subscription_changed is not None:
             subscription_changed.connect(lambda fields, k=key: self._on_subscription_changed(k, fields))
@@ -163,7 +160,7 @@ class ModuleManager(QObject):
             self.inputWidgetAdded.emit(w)
 
     ## @brief Live counterpart to unchecking a UI Element instance in the Modules menu.
-    ## Disconnects tagChanged/subscriptionChanged explicitly rather than relying on GC, same
+    ## Disconnects subscriptionChanged/configChanged explicitly rather than relying on GC, same
     ## reasoning as _on_processor_removed(). Uses disconnect() with no target — these are
     ## per-instance bound signals (not shared across elements), so dropping every slot on this
     ## one instance's signal is safe and avoids needing to reconstruct the exact lambda
@@ -172,7 +169,7 @@ class ModuleManager(QObject):
         w = self._ui.remove_instance(key)
         if w is None:
             return
-        for signal_name in ('tagChanged', 'subscriptionChanged', 'configChanged'):
+        for signal_name in ('subscriptionChanged', 'configChanged'):
             signal = getattr(w, signal_name, None)
             if signal is not None:
                 try:
@@ -207,13 +204,8 @@ class ModuleManager(QObject):
             if w is not None:
                 self.connectorStatusWidgetRemoved.emit(w)
 
-    ## @brief Re-wire after a single-field subscription change (QtInputTemplate's "Set Field...").
-    def _on_tag_changed(self, ui_key: str, new_field: str):
-        self._ui.set_subscription(ui_key, new_field)
-        self._resolve_after_subscription_change()
-
-    ## @brief Re-wire after a multi-field subscription change (e.g. QtDisplayBoard's
-    ## "Subscribe to...").
+    ## @brief Re-wire after a subscription change (QtPlotTemplate's/QtDisplayBoard's
+    ## "Subscribe to...", QtInputTemplate's "Set Feedback Tag...").
     def _on_subscription_changed(self, ui_key: str, fields: list[str]):
         self._ui.set_subscriptions(ui_key, fields)
         self._resolve_after_subscription_change()

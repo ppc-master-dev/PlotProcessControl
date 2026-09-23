@@ -86,6 +86,10 @@ class InputView(QWidget):
     def text(self) -> str:
         return self._edit.text()
 
+    ## @brief Empty the line edit, e.g. after a value was submitted.
+    def clear_text(self):
+        self._edit.clear()
+
     ## @brief Whether the current text satisfies the validator.
     def has_acceptable_input(self) -> bool:
         return self._edit.hasAcceptableInput()

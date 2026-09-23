@@ -60,6 +60,7 @@ class Connector(QObject):
         self._connected     = False
         self._act_connect: QAction | None    = None
         self._act_disconnect: QAction | None = None
+        self._act_reconnect: QAction | None  = None
         self._status_label  = QLabel(f"{name} ○")
         self._status_label.setStyleSheet("color: red;")
         self.statusChanged.connect(self._update_status)
@@ -75,6 +76,12 @@ class Connector(QObject):
     ## is an unreachable stub.
     def open_config_dialog(self, parent=None) -> bool: ...
 
+    ## @brief Close and reopen the connection — the only way a settings change made via
+    ## open_config_dialog() (e.g. a new MQTT subscribe topic) reaches an already open connection.
+    def reconnect(self) -> None:
+        self.close()
+        self.open()
+
     ## @brief Send a tag/value pair. No-op by default; override to add send capability.
     def send(self, tag: str, value: float) -> None: ...
 
@@ -84,7 +91,7 @@ class Connector(QObject):
     def accepts_tag(self, tag: str) -> bool:
         return self._send_tags is None or tag in self._send_tags
 
-    ## @brief Return a QMenu with Connect, Disconnect and Configure actions.
+    ## @brief Return a QMenu with Connect, Disconnect, Reconnect and Configure actions.
     ## @note Connect/Disconnect enabled state is kept in sync with statusChanged (see
     ## _update_status()) — clicking "Connect" while already connected previously did nothing
     ## with no feedback that the click had no effect.
@@ -98,14 +105,18 @@ class Connector(QObject):
         menu = QMenu(self._name)
         self._act_connect    = QAction("Connect",      menu)
         self._act_disconnect = QAction("Disconnect",   menu)
+        self._act_reconnect  = QAction("Reconnect",    menu)
         act_configure  = QAction("Configure...", menu)
         self._act_connect.setEnabled(not self._connected)
         self._act_disconnect.setEnabled(self._connected)
+        self._act_reconnect.setEnabled(self._connected)
         self._act_connect.triggered.connect(self.open)
         self._act_disconnect.triggered.connect(self.close)
+        self._act_reconnect.triggered.connect(self.reconnect)
         act_configure.triggered.connect(lambda: self.open_config_dialog())
         menu.addAction(self._act_connect)
         menu.addAction(self._act_disconnect)
+        menu.addAction(self._act_reconnect)
         menu.addSeparator()
         menu.addAction(act_configure)
         return menu
@@ -141,7 +152,7 @@ class Connector(QObject):
         return int(str(s.value(key, default)))
 
     ## @brief Slot on statusChanged — updates the status label's text/color and, if get_menu()
-    ## was already called, the Connect/Disconnect actions' enabled state.
+    ## was already called, the Connect/Disconnect/Reconnect actions' enabled state.
     def _update_status(self, name: str, connected: bool):
         self._connected = connected
         if connected:
@@ -154,3 +165,5 @@ class Connector(QObject):
             self._act_connect.setEnabled(not connected)
         if self._act_disconnect is not None:
             self._act_disconnect.setEnabled(connected)
+        if self._act_reconnect is not None:
+            self._act_reconnect.setEnabled(connected)

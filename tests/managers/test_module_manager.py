@@ -174,20 +174,6 @@ def test_contribute_to_statusbar_delegates_to_connectors(manager):
     mock_connectors.contribute_to_statusbar.assert_called_once_with("bar")
 
 
-# ── _on_tag_changed() ─────────────────────────────────────────────────────────
-
-def test_on_tag_changed_updates_subscription_and_re_resolves(manager):
-    mgr, _, _, _, mock_ui, mock_wiring = manager
-    mock_wiring.reset_mock()  # clear the resolve() call recorded during __init__
-
-    mgr._on_tag_changed("input_t_set", "t_set")
-
-    mock_ui.set_subscription.assert_called_once_with("input_t_set", "t_set")
-    mock_ui.save_subscriptions.assert_called_once()
-    mock_wiring.reset.assert_called_once()
-    mock_wiring.resolve.assert_called_once()
-
-
 # ── _on_subscription_changed() ───────────────────────────────────────────────────
 
 def test_on_subscription_changed_updates_subscriptions_and_re_resolves(manager):
@@ -389,7 +375,6 @@ def test_on_ui_element_removed_disconnects_reresolves_and_emits_removed(manager,
         mgr._on_ui_element_removed("plot_r_lvl")
 
     mock_ui.remove_instance.assert_called_once_with("plot_r_lvl")
-    old_elem.tagChanged.disconnect.assert_called_once_with()
     old_elem.subscriptionChanged.disconnect.assert_called_once_with()
     old_elem.configChanged.disconnect.assert_called_once_with()
     mock_wiring.reset.assert_called_once()
@@ -413,7 +398,6 @@ def test_on_ui_element_removed_tolerates_already_disconnected_signals(manager):
     mgr, _, _, _, mock_ui, mock_wiring = manager
     mock_wiring.reset_mock()
     old_elem = MagicMock()
-    old_elem.tagChanged.disconnect.side_effect = RuntimeError
     old_elem.subscriptionChanged.disconnect.side_effect = RuntimeError
     old_elem.configChanged.disconnect.side_effect = RuntimeError
     mock_ui.remove_instance.return_value = old_elem

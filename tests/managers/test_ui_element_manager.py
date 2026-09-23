@@ -81,8 +81,8 @@ def test_get_subscriptions_excludes_elements_without_subscribe(manager):
 
 ## @note Regression guard: input_t_set has no static UI_CONFIG "subscribe" default, so
 ## before the fix __init__ never even checked QSettings for its persisted subscription — a
-## tag change made live via QtInputTemplate's "Set Field..." dialog (set_subscription() +
-## save_subscriptions()) was silently forgotten on the next start.
+## feedback tag change made live via QtInputTemplate's "Set Feedback Tag..." dialog
+## (set_subscriptions() + save_subscriptions()) was silently forgotten on the next start.
 def test_init_reloads_persisted_subscription_for_a_type_with_no_static_default(qtbot):
     from ppc.platform.app_identity import app_settings
     s = app_settings()
@@ -97,6 +97,44 @@ def test_init_reloads_persisted_subscription_for_a_type_with_no_static_default(q
 
     assert mgr.get_subscriptions()["input_t_set"] == ["r_set"]
     s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")
+
+
+## @note An Input's feedback tag is its subscription — without this fallback it stayed unwired
+## until its tag was changed away and back, since no UI_CONFIG "subscribe" exists for it.
+def test_init_subscribes_element_without_static_default_to_its_own_field(qtbot):
+    from ppc.platform.app_identity import app_settings
+    s = app_settings()
+    s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")
+    mock_input = _make_input_mock()
+    mock_input.get_field.return_value = "t_set"
+
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act":  lambda **kw: _make_plot_mock(),
+                              "input_t_set": lambda **kw: mock_input,
+                              "display_board": lambda **kw: MagicMock()}):
+        mgr = UiElementManager()
+
+    assert mgr.get_subscriptions()["input_t_set"] == ["t_set"]
+    s.remove("ui_elements/instances")
+
+
+def test_element_without_field_gets_no_subscription(qtbot):
+    from ppc.platform.app_identity import app_settings
+    s = app_settings()
+    s.remove("ui/subscriptions")
+    s.remove("ui_elements/instances")
+    mock_input = _make_input_mock()
+    mock_input.get_field.return_value = None
+
+    with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
+               return_value={"plot_t_act":  lambda **kw: _make_plot_mock(),
+                              "input_t_set": lambda **kw: mock_input,
+                              "display_board": lambda **kw: MagicMock()}):
+        mgr = UiElementManager()
+
+    assert "input_t_set" not in mgr.get_subscriptions()
     s.remove("ui_elements/instances")
 
 
@@ -142,13 +180,13 @@ def test_collect_menus_hides_ui_widget_entry_when_no_element_has_menu(manager):
     assert not menus[0].menuAction().isVisible()
 
 
-# ── set_subscription() / save_subscriptions() — runtime vs. persistence split ──
+# ── set_subscriptions() / save_subscriptions() — runtime vs. persistence split ──
 
-def test_set_subscription_updates_runtime_without_persisting(manager):
+def test_set_subscriptions_updates_runtime_without_persisting(manager):
     from ppc.platform.app_identity import app_settings
     mgr, _, _ = manager
 
-    mgr.set_subscription("plot_t_act", "t_set")
+    mgr.set_subscriptions("plot_t_act", ["t_set"])
 
     assert mgr.get_subscriptions()["plot_t_act"] == ["t_set"]
     s = app_settings()
@@ -159,7 +197,7 @@ def test_save_subscriptions_persists_to_qsettings(manager):
     from ppc.platform.app_identity import app_settings
     from ppc.platform.app_identity import settings_list
     mgr, _, _ = manager
-    mgr.set_subscription("plot_t_act", "t_set")
+    mgr.set_subscriptions("plot_t_act", ["t_set"])
 
     mgr.save_subscriptions(app_settings())
 
@@ -193,7 +231,7 @@ def test_init_loads_persisted_subscription_over_config_default(qtbot):
     app_settings().remove("ui_elements/instances")
 
 
-# ── set_subscriptions() — multi-field counterpart to set_subscription() ─────────
+# ── set_subscriptions() — multi-field ─────────────────────────────────────────────
 
 def test_set_subscriptions_replaces_field_list(manager):
     mgr, _, _ = manager
@@ -296,7 +334,7 @@ def test_add_instance_makes_new_elements_menu_reachable_without_restart(manager)
 
 def test_remove_instance_drops_element_and_subscription(manager):
     mgr, mock_plot, _ = manager
-    mgr.set_subscription("plot_t_act", "t_set")
+    mgr.set_subscriptions("plot_t_act", ["t_set"])
 
     result = mgr.remove_instance("plot_t_act")
 

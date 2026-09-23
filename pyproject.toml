@@ -31,6 +31,7 @@ files = [
     "ppc/connectors/atomic/mqtt.py",
     "ppc/connectors/atomic/pipeline.py",
     "ppc/connectors/atomic/mqtt_pipeline.py",
+    "ppc/connectors/atomic/topic_scanner.py",
     "ppc/connectors/atomic/serial.py",
     "ppc/connectors/atomic/serial_pipeline.py",
     "ppc/connectors/atomic/influx_parser.py",

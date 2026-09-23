@@ -5,7 +5,7 @@
 ## @brief Qt data filter: extracts and range-validates a single numeric field from parsed data dicts.
 
 from PySide6.QtCore import QObject, Signal, QSettings
-from PySide6.QtWidgets import QMenu, QInputDialog
+from PySide6.QtWidgets import QMenu, QInputDialog, QMessageBox
 from PySide6.QtGui import QAction
 from ppc.processors.atomic.signal_filter import SignalFilter
 from ppc.processors.abc.processor import Processor
@@ -35,12 +35,12 @@ class QtDataFilter(QObject, Processor):
     ## something else, so any existing connection built against the old field is stale).
 
     ## @param field     Field name to extract from the data dict.
-    ## @param min_val   Lower bound (inclusive).
-    ## @param max_val   Upper bound (inclusive).
+    ## @param min_val   Lower bound (inclusive). None means unbounded below.
+    ## @param max_val   Upper bound (inclusive). None means unbounded above.
     ## @param window    Moving average window size passed to SignalFilter.
     ## @param max_delta Outlier threshold passed to SignalFilter. None disables outlier rejection.
     ## @param parent    Qt parent object.
-    def __init__(self, field: str, min_val: float, max_val: float,
+    def __init__(self, field: str, min_val: float | None, max_val: float | None,
                  window: int = 5, max_delta: float | None = None, parent=None):
         super().__init__(parent)
         self._name = "Filter"  ##< User-settable display name, separate from the field it
@@ -81,30 +81,36 @@ class QtDataFilter(QObject, Processor):
 
     ## @brief Read name/field/bounds/window/max_delta from this filter's QSettings group and
     ## apply them.
-    ## @note max_delta round-trips through an empty string when disabled (None) — QSettings has
-    ## no native way to distinguish "unset" from "set to None", so the same sentinel used by
-    ## save_settings() and _open_max_delta_dialog() is used here too.
+    ## @note min_val/max_val/max_delta round-trip through an empty string when disabled (None) —
+    ## QSettings has no native way to distinguish "unset" from "set to None".
     def load_settings(self, s: QSettings) -> None:
-        self._name    = str(s.value(f"{self.settings_group}/name", self._name))
-        self._field   = str(s.value(f"{self.settings_group}/field", self._field))
-        self._min_val = float(str(s.value(f"{self.settings_group}/min_val", self._min_val)))
-        self._max_val = float(str(s.value(f"{self.settings_group}/max_val", self._max_val)))
-        self._signal_filter.set_window(
-            int(str(s.value(f"{self.settings_group}/window", self._signal_filter.window))))
-        current_delta = self._signal_filter.max_delta
-        stored_delta = str(s.value(f"{self.settings_group}/max_delta",
-                                    "" if current_delta is None else current_delta))
-        self._signal_filter.set_max_delta(float(stored_delta) if stored_delta else None)
+        g = self.settings_group
+        self._name    = str(s.value(f"{g}/name", self._name))
+        self._field   = str(s.value(f"{g}/field", self._field))
+        self._min_val = self._load_optional_float(s, f"{g}/min_val", self._min_val)
+        self._max_val = self._load_optional_float(s, f"{g}/max_val", self._max_val)
+        self._signal_filter.set_window(int(str(s.value(f"{g}/window", self._signal_filter.window))))
+        self._signal_filter.set_max_delta(
+            self._load_optional_float(s, f"{g}/max_delta", self._signal_filter.max_delta))
+
+    @staticmethod
+    def _load_optional_float(s: QSettings, key: str, current: float | None) -> float | None:
+        stored = str(s.value(key, "" if current is None else current))
+        return float(stored) if stored else None
 
     ## @brief Write current name/field/bounds/window/max_delta to this filter's QSettings group.
     def save_settings(self, s: QSettings) -> None:
         s.setValue(f"{self.settings_group}/name", self._name)
         s.setValue(f"{self.settings_group}/field", self._field)
-        s.setValue(f"{self.settings_group}/min_val", self._min_val)
-        s.setValue(f"{self.settings_group}/max_val", self._max_val)
+        s.setValue(f"{self.settings_group}/min_val", self._optional_setting(self._min_val))
+        s.setValue(f"{self.settings_group}/max_val", self._optional_setting(self._max_val))
         s.setValue(f"{self.settings_group}/window", self._signal_filter.window)
-        max_delta = self._signal_filter.max_delta
-        s.setValue(f"{self.settings_group}/max_delta", "" if max_delta is None else max_delta)
+        s.setValue(f"{self.settings_group}/max_delta",
+                   self._optional_setting(self._signal_filter.max_delta))
+
+    @staticmethod
+    def _optional_setting(value: float | None) -> float | str:
+        return "" if value is None else value
 
     ## @brief Return a QMenu with Set Field..., Set Name..., Set Range..., Set Window..., Set
     ## Outlier Threshold... and Reset actions.
@@ -165,17 +171,45 @@ class QtDataFilter(QObject, Processor):
                 self._menu.setTitle(f"{self._name} ({self._field})")
             self.configChanged.emit()
 
-    ## @brief Prompt for new min/max bounds.
+    ## @brief Prompt for new min/max bounds; either left empty means unbounded on that side.
+    ## Min > Max is refused with a warning — it would silently reject every value.
     def _open_range_dialog(self):
-        min_val, ok = QInputDialog.getDouble(None, "Set Range", "Min:", self._min_val, -1e6, 1e6, 2)
+        min_val, ok = self._prompt_optional_float("Set Range", "Min (empty = no lower bound):",
+                                                  self._min_val)
         if not ok:
             return
-        max_val, ok = QInputDialog.getDouble(None, "Set Range", "Max:", self._max_val, -1e6, 1e6, 2)
+        max_val, ok = self._prompt_optional_float("Set Range", "Max (empty = no upper bound):",
+                                                  self._max_val)
         if not ok:
+            return
+        if min_val is not None and max_val is not None and min_val > max_val:
+            QMessageBox.warning(None, "Set Range",
+                                f"Min ({min_val:g}) is greater than Max ({max_val:g}) — "
+                                "every value would be rejected. Range left unchanged.")
             return
         self._min_val = min_val
         self._max_val = max_val
         self.configChanged.emit()
+
+    ## @brief Free-text prompt for an Optional[float] — getDouble has no way to represent
+    ## "disabled". Empty text means None; comma or dot decimal separator. Invalid (non-empty,
+    ## non-numeric) text is treated like Cancel, matching every other malformed-input path in
+    ## this codebase (log/skip, not crash).
+    ## @return (value, ok)
+    @staticmethod
+    def _prompt_optional_float(title: str, label: str,
+                               current: float | None) -> tuple[float | None, bool]:
+        text, ok = QInputDialog.getText(None, title, label,
+                                        text="" if current is None else f"{current:g}")
+        if not ok:
+            return None, False
+        text = text.strip().replace(',', '.')
+        if not text:
+            return None, True
+        try:
+            return float(text), True
+        except ValueError:
+            return None, False
 
     ## @brief Prompt for a new moving-average window size. Changing it clears the SignalFilter's
     ## accumulated window — see SignalFilter.set_window().
@@ -187,33 +221,25 @@ class QtDataFilter(QObject, Processor):
         self._signal_filter.set_window(window)
         self.configChanged.emit()
 
-    ## @brief Prompt for a new outlier-rejection threshold. Free text rather than getDouble —
-    ## max_delta is Optional[float], and getDouble has no way to represent "disabled". Leave the
-    ## field empty to disable outlier rejection; invalid (non-empty, non-numeric) text is treated
-    ## like Cancel, matching every other malformed-input path in this codebase (log/skip, not crash).
+    ## @brief Prompt for a new outlier-rejection threshold; empty disables outlier rejection.
     def _open_max_delta_dialog(self):
-        current = self._signal_filter.max_delta
-        text, ok = QInputDialog.getText(
-            None, "Set Outlier Threshold", "Max delta (empty = disabled):",
-            text="" if current is None else str(current))
+        max_delta, ok = self._prompt_optional_float(
+            "Set Outlier Threshold", "Max delta (empty = disabled):", self._signal_filter.max_delta)
         if not ok:
             return
-        text = text.strip()
-        if not text:
-            self._signal_filter.set_max_delta(None)
-        else:
-            try:
-                self._signal_filter.set_max_delta(float(text))
-            except ValueError:
-                return
+        self._signal_filter.set_max_delta(max_delta)
         self.configChanged.emit()
 
     ## @brief Validate and forward one data record.
     ## @param data ContractPayload from ConnectorManager — must contain the configured field key and 'time'.
     def process(self, data: ContractPayload):
 
-        if self._field not in data or 'time' not in data:
-            self._log.warning("required key missing: %s", data)
+        if 'time' not in data:
+            self._log.warning("required key 'time' missing: %s", data)
+            return
+        # Not an error: every Filter sees every record, and with several Filters on one stream
+        # most records carry someone else's field (e.g. t_act arriving at the t_set Filter).
+        if self._field not in data:
             return
 
         value = data[self._field]
@@ -222,7 +248,8 @@ class QtDataFilter(QObject, Processor):
             self._log.warning("non-numeric value for '%s' : %s", self._field, value)
             return
 
-        if not (self._min_val <= value <= self._max_val):
+        if ((self._min_val is not None and value < self._min_val)
+                or (self._max_val is not None and value > self._max_val)):
             self._log.warning("out of range '%s': %s", self._field, value)
             return
 

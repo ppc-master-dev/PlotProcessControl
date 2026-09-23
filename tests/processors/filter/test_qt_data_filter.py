@@ -30,14 +30,18 @@ def test_moving_average_emitted(qtbot):
 
 # ── Signal suppressed ──────────────────────────────────────────────────────────
 
-def test_missing_field_no_signal(qtbot, filt):
+## @note Silent, not just signal-free — with several Filters on one stream this is the common
+## case, and warning on it flooded the log every time another field's record arrived.
+def test_missing_field_no_signal_and_no_warning(qtbot, filt, caplog):
     with qtbot.assertNotEmitted(filt.filterOutput):
         filt.process({"pressure": 9.0, "time": 1.0})
+    assert not caplog.records
 
 
-def test_missing_time_no_signal(qtbot, filt):
+def test_missing_time_no_signal_but_warns(qtbot, filt, caplog):
     with qtbot.assertNotEmitted(filt.filterOutput):
         filt.process({"temperature": 50.0})
+    assert "time" in caplog.text
 
 
 def test_non_numeric_no_signal(qtbot, filt):
@@ -48,6 +52,24 @@ def test_non_numeric_no_signal(qtbot, filt):
 def test_below_range_no_signal(qtbot, filt):
     with qtbot.assertNotEmitted(filt.filterOutput):
         filt.process({"temperature": -1.0, "time": 1.0})
+
+
+@pytest.mark.parametrize("min_val, max_val, value", [
+    (None, None, -1e9),
+    (None, 100.0, -50.0),
+    (0.0, None, 1e9),
+])
+def test_missing_bound_lets_value_through_on_that_side(qtbot, min_val, max_val, value):
+    f = QtDataFilter("temperature", min_val=min_val, max_val=max_val, window=1)
+    with qtbot.waitSignal(f.filterOutput) as sig:
+        f.process({"temperature": value, "time": 1.0})
+    assert sig.args[2] == pytest.approx(value)
+
+
+def test_remaining_bound_still_applies(qtbot):
+    f = QtDataFilter("temperature", min_val=None, max_val=100.0, window=1)
+    with qtbot.assertNotEmitted(f.filterOutput):
+        f.process({"temperature": 150.0, "time": 1.0})
 
 
 def test_above_range_no_signal(qtbot, filt):
@@ -125,6 +147,20 @@ def test_save_then_load_settings_roundtrip_keeps_max_delta_disabled(filt):
     other.load_settings(s)
 
     assert other._signal_filter.max_delta is None
+    s.remove("data_filter_test")
+
+
+def test_save_then_load_settings_roundtrip_keeps_bounds_disabled(filt):
+    filt._module_key = "data_filter_test"
+    filt._min_val, filt._max_val = None, None
+    s = app_settings()
+    filt.save_settings(s)
+
+    other = QtDataFilter("placeholder", min_val=0.0, max_val=1.0)
+    other._module_key = "data_filter_test"
+    other.load_settings(s)
+
+    assert (other._min_val, other._max_val) == (None, None)
     s.remove("data_filter_test")
 
 
@@ -252,20 +288,48 @@ def test_set_field_dialog_cancel_keeps_field(filt, monkeypatch, qtbot):
     assert filt.get_field() == "temperature"
 
 
-def test_set_range_dialog_updates_bounds_and_emits_config_changed(filt, monkeypatch, qtbot):
+def _answer_range(monkeypatch, *answers):
     from ppc.processors.filter import qt_data_filter
-    values = iter([(5.0, True), (95.0, True)])
-    monkeypatch.setattr(qt_data_filter.QInputDialog, "getDouble", lambda *a, **kw: next(values))
+    values = iter(answers)
+    monkeypatch.setattr(qt_data_filter.QInputDialog, "getText", lambda *a, **kw: next(values))
+
+
+def test_set_range_dialog_updates_bounds_and_emits_config_changed(filt, monkeypatch, qtbot):
+    _answer_range(monkeypatch, ("5", True), ("95,5", True))  # comma accepted too
     with qtbot.waitSignal(filt.configChanged):
         filt._open_range_dialog()
-    assert (filt._min_val, filt._max_val) == (5.0, 95.0)
+    assert (filt._min_val, filt._max_val) == (5.0, 95.5)
+
+
+def test_set_range_dialog_empty_means_unbounded(filt, monkeypatch, qtbot):
+    _answer_range(monkeypatch, ("", True), ("  ", True))
+    with qtbot.waitSignal(filt.configChanged):
+        filt._open_range_dialog()
+    assert (filt._min_val, filt._max_val) == (None, None)
 
 
 def test_set_range_dialog_cancel_on_min_keeps_bounds(filt, monkeypatch, qtbot):
-    from ppc.processors.filter import qt_data_filter
-    monkeypatch.setattr(qt_data_filter.QInputDialog, "getDouble", lambda *a, **kw: (5.0, False))
+    _answer_range(monkeypatch, ("5", False))
     with qtbot.assertNotEmitted(filt.configChanged):
         filt._open_range_dialog()
+    assert (filt._min_val, filt._max_val) == (0.0, 100.0)
+
+
+def test_set_range_dialog_invalid_text_keeps_bounds(filt, monkeypatch, qtbot):
+    _answer_range(monkeypatch, ("abc", True))
+    with qtbot.assertNotEmitted(filt.configChanged):
+        filt._open_range_dialog()
+    assert (filt._min_val, filt._max_val) == (0.0, 100.0)
+
+
+def test_set_range_dialog_refuses_min_above_max(filt, monkeypatch, qtbot):
+    from ppc.processors.filter import qt_data_filter
+    _answer_range(monkeypatch, ("100", True), ("20", True))
+    warned = []
+    monkeypatch.setattr(qt_data_filter.QMessageBox, "warning", lambda *a, **kw: warned.append(a))
+    with qtbot.assertNotEmitted(filt.configChanged):
+        filt._open_range_dialog()
+    assert warned
     assert (filt._min_val, filt._max_val) == (0.0, 100.0)
 
 
