@@ -39,6 +39,13 @@ def test_send_uses_topic_updated_after_construction(pipeline):
     mock_ctrl.send.assert_called_once_with("espresso/settings", "input pump=1.00")
 
 
+def test_send_skips_publish_when_publish_topic_empty(pipeline):
+    pl, mock_ctrl = pipeline
+    mock_ctrl.get_settings.return_value = {"publish_topic": ""}
+    pl.send("pump", 1.0)
+    mock_ctrl.send.assert_not_called()
+
+
 def test_send_resets_builder_between_calls(pipeline):
     pl, mock_ctrl = pipeline
     pl.send("pump", 1.0)

@@ -30,8 +30,13 @@ class MqttPipeline(Pipeline):
     ## set_settings() only updates the transport, so a cached copy here would silently drift
     ## from the actual publish topic on any settings change (dialog or persisted), same bug
     ## class as T106.
+    ## @note An empty publish topic means "sending not configured" (the fresh-install default)
+    ## and skips the publish — paho would raise on an empty topic.
     def send(self, tag: str, value: float):
         topic = self._transport.get_settings()["publish_topic"]
+        if not topic:
+            self._log.warning("No publish topic set, dropped: %s=%s", tag, value)
+            return
         payload = self._builder.set(tag, value).build()
         self._builder.reset()
         self._log.debug("Sent: %s -> %s", topic, payload)
