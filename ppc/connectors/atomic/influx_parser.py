@@ -6,6 +6,8 @@
 
 import re, logging, time
 
+from ppc.contracts import ContractPayload
+
 ## @brief Parses InfluxDB Line Protocol payloads into typed Python dicts.
 ## Returns a flat dict of field→value pairs plus a 'time' key (Unix seconds).
 ## Returns an empty dict on malformed input.
@@ -23,7 +25,7 @@ class InfluxParser:
     ## @brief Parse an InfluxDB Line Protocol string into a typed dict.
     ## @param payload Raw MQTT payload string.
     ## @return Dict of field→value pairs with 'time' key, or {} on error.
-    def parse(self, payload:str):
+    def parse(self, payload:str) -> ContractPayload:
         self._measurement_name = None  # avoid returning a stale name from a previous successful parse
 
         if "=" not in payload:
@@ -47,7 +49,7 @@ class InfluxParser:
                 self._measurement_name |= {sec_elem[0]: sec_elem[1]}
 
         sec_subject = subject[1].split(",")
-        data_dict = {}
+        data_dict: dict[str, int | float | bool | str] = {}
 
         for subs in sec_subject:
             if "=" not in subs:

@@ -61,7 +61,7 @@ def test_signal_filter_in_pipeline(mqtt_simulator, mqtt_ctrl):
     def on_message(payload):
         d = parser.parse(payload)
         if "temperature" in d:
-            results.append(filt.update(d["temperature"]))
+            results.append(filt.update(float(d["temperature"])))
         if len(results) >= 2:
             done.set()
 

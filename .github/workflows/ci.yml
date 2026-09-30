@@ -38,7 +38,7 @@ jobs:
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen  # headless Qt, no display required
-        run: pytest tests/ -v
+        run: pytest tests/ -v --cov=ppc --cov-report=term --cov-fail-under=90
 
       - name: Type check (pyright)
         # pyright's config (pyproject.toml) points at the local .qtcreator dev venv, which
