@@ -5,6 +5,7 @@
 ## @brief Application entry point and main window.
 
 import sys, logging
+from pathlib import Path
 from typing import cast
 
 from PySide6.QtGui import QAction
@@ -26,18 +27,22 @@ log_logic = LogController()
 logging.getLogger('ppc').debug("Logger init OK")
 
 _translator = QTranslator()
+# Anchored to this file, not the CWD — starting from another directory must not lose the translation
+_TRANSLATIONS_DIR = Path(__file__).resolve().parent / "translations"
 
 ## @brief Load and install a .qm translation file for the given locale, persisting the choice.
-## @param locale Two-letter locale code (e.g. "de", "en", "nl"); maps to `translations/{locale}.qm`.
-## @return True if the translation file was found and installed, False otherwise.
+## @param locale Two-letter locale code (e.g. "de", "en", "nl"); maps to `translations/{locale}.qm`
+## next to main.py.
+## @return True if the translation file was found and installed, False otherwise (logged as warning).
 def _load_language(locale: str) -> bool:
-    path = f"translations/{locale}.qm"
-    if _translator.load(path):
+    path = _TRANSLATIONS_DIR / f"{locale}.qm"
+    if _translator.load(str(path)):
         app = QApplication.instance()
         assert app is not None
         app.installTranslator(_translator)
         app_settings().setValue("app/language", locale)
         return True
+    logging.getLogger('ppc.main').warning("Translation not loaded, running untranslated: %s", path)
     return False
 
 ## @brief Application main window. Owns the layout, menus, status bar and signal wiring.
