@@ -69,9 +69,10 @@ class InfluxCsvWriter(Processor):
         self._writer.write(self._get_filepath(now), enriched)
 
     ## @brief Return today's session filepath, caching it for the rest of the calendar day.
-    ## @note T050: mkdir()/glob() only run once per day rollover instead of once per record —
-    ## on HDD (see docs/fileio-performance.md) that's the difference between a directory scan
-    ## per data point and one per session. Picks the first *.csv found in today's folder if one
+    ## @note mkdir()/glob() only run once per day rollover instead of once per record. Uncached,
+    ## every record cost two directory scans plus the write — on an HDD (5–15 ms per seek) that
+    ## caps logging at roughly 25–60 Hz and blocks the Qt event loop meanwhile; cached, only the
+    ## open/write/close per record remains. Picks the first *.csv found in today's folder if one
     ## exists — not necessarily the file from the current session if multiple CSVs were left in
     ## the folder — same lookup as before, just cached instead of repeated.
     def _get_filepath(self, now: datetime.datetime) -> Path:

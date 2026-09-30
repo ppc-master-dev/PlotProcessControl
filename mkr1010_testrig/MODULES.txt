@@ -1,0 +1,105 @@
+PpcMqtt / InfluxBuilder / InfluxParser — Instructions
+======================================================
+
+Overview
+--------
+This library enables an Arduino MKR WiFi 1010 to send and receive MQTT
+messages in InfluxDB Line Protocol format.
+
+  InfluxBuilder  — builds outgoing payloads
+  PpcMqtt        — manages WiFi/MQTT connection, sending and receiving
+  InfluxParser   — parses incoming payloads into typed fields
+
+
+Files
+-----
+  PpcMqtt.h / .cpp
+  InfluxBuilder.h / .cpp
+  InfluxParser.h / .cpp
+  arduino_secrets.h        (copy from arduino_secrets.h.example, gitignored)
+
+
+Sending
+-------
+1. Create a PpcMqtt object:
+
+     WiFiClient wifiClient;
+     PpcMqtt mqtt(wifiClient, "mkr/sensor", "machine");
+     //                        ^topic        ^measurement
+
+2. Connect:
+
+     mqtt.setBroker(BROKER, PORT);
+     mqtt.connect("my_client_id");
+     // The MAC address is appended to the topic automatically,
+     // e.g. "mkr/sensorAABBCCDDEEFF"
+
+3. Write fields and send:
+
+     mqtt.write("temperature", 93.5f);      // float
+     mqtt.write("shots",       (int32_t)1); // int   → 'i' suffix in payload
+     mqtt.write("active",      true);       // bool  → 't' or 'f'
+     mqtt.write("status",      "ok");       // string → wrapped in quotes
+     mqtt.send();
+     // The builder resets after send() — the next send() is immediately usable.
+
+4. Call loop() continuously:
+
+     void loop() { mqtt.loop(); }
+
+
+Receiving
+---------
+1. Subscribe to a topic:
+
+     mqtt.subscribe("mkr/sensor#");   // MQTT wildcards supported
+
+2. Register a callback:
+
+     mqtt.setOnMessage([](const char* topic, const char* payload) {
+         // use payload directly or parse it with InfluxParser
+     });
+
+   The callback accepts lambdas with captures:
+
+     MyController* ctrl = this;
+     mqtt.setOnMessage([ctrl](const char* topic, const char* payload) {
+         ctrl->handle(topic, payload);
+     });
+
+3. loop() must run — poll() triggers the callback:
+
+     void loop() { mqtt.loop(); }
+
+
+Parsing incoming payloads (InfluxParser)
+-----------------------------------------
+Payload format: "measurement field1=value1,field2=value2i"
+
+     InfluxParser parser;
+
+     mqtt.setOnMessage([](const char* topic, const char* payload) {
+         if (!parser.parse(payload)) return; // invalid payload
+
+         Serial.println(parser.measurement());          // "machine"
+         Serial.println(parser.getFloat("temperature")); // 93.5
+         Serial.println(parser.getInt("shots"));         // 1
+         Serial.println(parser.getBool("active"));       // true/false
+         Serial.println(parser.getString("status"));     // "ok" without quotes
+
+         if (parser.hasKey("shots")) { ... }
+     });
+
+Type detection:
+  42i          → int    (getInt)
+  93.5         → float  (getFloat)
+  t/f/true/... → bool   (getBool)
+  "text"       → string without quotes (getString)
+  Tags in the payload are silently ignored.
+
+
+Limitations
+-----------
+  - PpcMqtt: one instance per sketch (static callback bridge).
+  - InfluxParser: maximum 8 fields per payload (INFLUX_MAX_FIELDS).
+  - No TLS — port 8883 requires separate firmware configuration.

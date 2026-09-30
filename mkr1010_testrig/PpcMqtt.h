@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Sascha Schödl
+
+#ifndef PPC_MQTT_H
+#define PPC_MQTT_H
+
+#include <ArduinoMqttClient.h>
+#include <functional>
+#include "InfluxBuilder.h"
+
+// MQTT client with InfluxDB Line Protocol send support.
+// Wraps ArduinoMqttClient; appends MAC address to the topic on connect()
+// so multiple devices can share the same topic prefix without collision.
+class PpcMqtt {
+public:
+    PpcMqtt(Client& network, const char* topic_prefix, const char* measurement);
+
+    void setBroker(const char* broker, uint16_t port);
+    bool connect(const char* clientId);
+    void loop();
+    bool connected();
+
+    void write(const char* field, float value);
+    void write(const char* field, int32_t value);
+    void write(const char* field, bool value);
+    void write(const char* field, const char* value);
+    void send();
+
+    bool subscribe(const char* topic);
+    void setOnMessage(std::function<void(const char* topic, const char* payload)> cb);
+
+private:
+    MqttClient    _client;
+    InfluxBuilder _builder;
+    char          _topic[64]; // mutated once in connect() — MAC suffix appended in place
+    const char*   _broker;
+    uint16_t      _port;
+
+    std::function<void(const char*, const char*)> _onMessage;
+
+    // ArduinoMqttClient::onMessage() only accepts a plain function pointer, not std::function.
+    // _self bridges to the instance; assumes one PpcMqtt per sketch.
+    static PpcMqtt* _self;
+    static void     _msgHandler(int size);
+    void            _handleMessage(int size);
+
+    void _mac_to_hex(char* hex, byte* mac);
+};
+
+#endif // PPC_MQTT_H

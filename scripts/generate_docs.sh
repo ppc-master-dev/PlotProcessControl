@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Clears and regenerates Doxygen documentation.
+# Clears and regenerates Doxygen documentation into docs/Doxygen/html.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-DOXY_DIR="$PROJECT_DIR/docs/Doxygen"
 
-rm -rf "$DOXY_DIR/html" "$DOXY_DIR/latex"
-cd "$DOXY_DIR"
+rm -rf "$PROJECT_DIR/docs/Doxygen/html"
+cd "$PROJECT_DIR"
 doxygen Doxyfile

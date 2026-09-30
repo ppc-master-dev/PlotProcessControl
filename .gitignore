@@ -31,3 +31,8 @@ _legacy/
 
 # Internal development notes
 docs/
+
+# Arduino credentials — copy arduino_secrets.h.example and fill in locally
+arduino_secrets.h
+# Wiring PDF generator — needs ReportLab, not a PPC dependency; only the PDF is versioned
+mkr1010_testrig/make_wiring_pdf.py

@@ -1,0 +1,81 @@
+mkr1010_testrig — Input/SetPoint Test Rig
+=========================================
+
+What this is
+-------------
+Validates the PPC send path (QtInputTemplate -> Connector.send()) against real
+hardware for the first time, since DiyPressoOne's own setpoint wire format was
+never confirmed by the machine's maintainer. This rig subscribes to the MQTT
+topic PPC's MqttConnector publishes SetPoints to and displays the result on an
+LCD — a working round trip here confirms the send path independently of the
+actual machine.
+
+Wire protocol:
+  rig subscribes: diyPressoOne/settings
+  rig publishes:  diyPressoOne/state/<MAC>
+  t_set  = received from PPC (validates the send path), echoed back on the
+           publish topic once accepted
+  t_act  = published by this rig, encoder-adjustable (simulates a live sensor
+           reading, lets PPC's own receive path — already confirmed working
+           2026-06-02 — be exercised too, and gives the LCD both directions
+           for round-trip visibility)
+
+PPC setup (MQTT -> Configure...) — a fresh PPC install subscribes to
+diyPressoOne/# and has no publish topic, so it never sends anything:
+  Publish Topic:   diyPressoOne/settings
+  Subscribe Topic: diyPressoOne/state/#
+Both are required. Leaving the subscribe topic at diyPressoOne/# would also
+match PPC's own publish topic — the broker loops every setpoint straight back,
+and the Input widget shows it as confirmed even with the rig unplugged.
+
+
+Files
+-----
+  mkr1010_testrig.ino          Main sketch
+  RotaryDecoder.h / .cpp       KY-040 quadrature decode (Ben Buxton full-step
+                                state table, polled instead of interrupt-driven
+                                — reasoning in RotaryDecoder.h)
+  PpcMqtt.h / .cpp             WiFi/MQTT connection, send and receive
+  InfluxParser.h / .cpp        Parses incoming Line Protocol into typed fields
+  InfluxBuilder.h / .cpp       Builds outgoing Line Protocol payloads
+  MODULES.txt                  API guide for the three modules above
+  arduino_secrets.h.example    Template for arduino_secrets.h (WiFi/broker
+                                credentials, gitignored — see below)
+  LICENSE                       MIT, applies to all files above
+  i2c_scanner/i2c_scanner.ino  Run this FIRST — separate sketch
+
+
+Module limitations
+------------------
+  - PpcMqtt appends the board's MAC address to its publish topic
+    (hence diyPressoOne/state/<MAC> above).
+  Full API and remaining limitations: MODULES.txt
+
+
+Before first upload
+--------------------
+1. Copy arduino_secrets.h.example to arduino_secrets.h and fill in
+   WIFI_SSID, WIFI_PASS and BROKER (host name or IP of the MQTT broker PPC
+   connects to), PORT if not 1883. arduino_secrets.h is gitignored — the
+   credentials stay local, only the empty template is versioned.
+2. Install the "LiquidCrystal_I2C" library via Arduino IDE Library Manager.
+3. Wire only the PCF8574T backpack + LCD (not the encoder yet), power up,
+   run i2c_scanner/i2c_scanner.ino, note the reported address.
+4. Update LCD_I2C_ADDR in mkr1010_testrig.ino if it isn't 0x27.
+5. Wire the encoder (CLK->D0, DT->D1, SW->D2), upload mkr1010_testrig.ino.
+
+
+Pin plan
+--------
+See mkr1010_testrig_wiring.pdf in this folder for the full wiring diagram,
+power plan and fault checklist.
+
+
+Controls
+--------
+  Turn encoder   adjusts the simulated t_act by +-0.5 per detent (0-130 range)
+  Press SW       resets t_act to 20.0
+  LCD row 0      t_set as received from PPC ("---" until the first message)
+  LCD row 1      t_act as currently published
+  LCD row 2      WiFi / MQTT connection status
+  LCD row 3      Controls hint
