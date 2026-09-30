@@ -21,7 +21,6 @@ class SerialConnector(Connector):
 
     output_type = ContractDict  ##< Produces parsed LP dicts via dataReady.
     input_type  = SetPoint      ##< Accepts (tag, value) setpoints via send().
-    capability  = "inout"
 
     _raw_data   = Signal(dict)       # thread handoff: serial-thread → main thread
     _raw_status = Signal(str, bool)  # thread handoff: serial-thread → main thread

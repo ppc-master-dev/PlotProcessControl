@@ -27,7 +27,6 @@ class QtInputTemplate(QWidget, UiElement):
 
     input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample() for display.
     output_type  = SetPoint     ##< Produces (tag, value) via valueOutput.
-    capability   = "inout"
     display_name = "Input Widget"  ##< Human-readable label for ModuleRegistry's "Add ..." menu
     ## action — the Entry Point key ("input_t_set") stays internal/technical.
 

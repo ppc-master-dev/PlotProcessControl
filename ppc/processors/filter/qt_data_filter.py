@@ -25,7 +25,6 @@ class QtDataFilter(QObject, Processor):
 
     input_type   = ContractDict  ##< Consumes parsed LP dicts via process().
     output_type  = FieldSample   ##< Produces (field, timestamp, value) via filterOutput.
-    capability   = "inout"
     display_name = "Filter"      ##< Human-readable label for ModuleRegistry's "Add ..." menu
     ## action — the Entry Point key ("data_filter") stays internal/technical.
 

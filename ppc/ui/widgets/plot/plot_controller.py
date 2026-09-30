@@ -27,7 +27,6 @@ class QtPlotTemplate(QWidget, UiElement):
 
     input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
     output_type  = None         ##< Pure display sink — no output signal.
-    capability   = "in"
     display_name = "Plot"       ##< Human-readable label for ModuleRegistry's "Add ..." menu
     ## action — the Entry Point key ("plot_t_act") stays internal/technical.
 

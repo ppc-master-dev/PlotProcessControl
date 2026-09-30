@@ -27,14 +27,12 @@ if TYPE_CHECKING:
 ## @code
 ##   input_type  = ContractDict   # consumed by process()
 ##   output_type = FieldSample    # produced via filterOutput (None for sinks)
-##   capability  = "in"           # "in" for sinks, "inout" for filters
 ## @endcode
 ## @ingroup processing
 class Processor:
 
     input_type  = None  ##< ContractDict for all current processors.
     output_type = None  ##< FieldSample for filters, None for sinks.
-    capability  = None  ##< "in" or "inout" — set by each subclass.
 
     _module_key: str | None = None  ##< Set by ModuleLoader.instantiate()/instantiate_instances()
     ## to this instance's unique settings identity (the Entry Point key, or the instance key for

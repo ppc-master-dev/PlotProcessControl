@@ -23,7 +23,6 @@ class QtDisplayBoard(QWidget, UiElement):
 
     input_type   = FieldSample  ##< Consumes (field, timestamp, value) via on_field_sample().
     output_type  = None         ##< Pure display sink — no output signal.
-    capability   = "in"
     display_name = "Display Board"  ##< Human-readable label for ModuleRegistry's "Add ..." menu
     ## action — the Entry Point key ("display_board") stays internal/technical.
 

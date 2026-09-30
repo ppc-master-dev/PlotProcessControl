@@ -20,7 +20,6 @@ class QtCsvWriter(QObject, Processor):
 
     input_type   = ContractDict  ##< Consumes parsed LP dicts via process().
     output_type  = None          ##< Sink — no output signal.
-    capability   = "in"
     display_name = "CSV Writer"  ##< Human-readable label for ModuleRegistry's "Add ..." menu
     ## action — the Entry Point key ("csv_writer") stays internal/technical.
 

@@ -7,7 +7,25 @@
 import logging
 from importlib.metadata import entry_points
 
+from ppc.contracts import ContractDict, FieldSample, SetPoint
+
 _log = logging.getLogger('ppc.module_loader')
+
+## @brief Data contract each Entry Point group's classes must declare, as
+## (allowed input_type values, allowed output_type values) — see @ref contracts.
+## The managers wire by group, not by declared type: every "ppc.processors" class gets
+## process(ContractDict), whatever it declares. Checking the declaration here, at the plugin
+## boundary, keeps a class whose declared contract doesn't match that wiring from loading at all.
+## Groups not listed here are not checked.
+_GROUP_CONTRACTS: dict[str, tuple[tuple, tuple]] = {
+    'ppc.connectors':  ((SetPoint, None),    (ContractDict,)),
+    'ppc.processors':  ((ContractDict,),     (FieldSample, None)),
+    'ppc.ui_elements': ((FieldSample, None), (SetPoint, None)),
+}
+
+
+def _type_name(t) -> str:
+    return getattr(t, '__name__', repr(t))
 
 
 ## @brief Loads active modules from Entry Points.
@@ -19,9 +37,36 @@ class ModuleLoader:
 
     ## @brief List loadable entries for an Entry Point group.
     ## @return Dict of name -> class (not instances).
+    ## @note Classes whose declared input_type/output_type don't match the group's contract
+    ## (_GROUP_CONTRACTS) are logged and left out — the single gate for everything built on
+    ## top: instantiation, the module setup dialog and first-run defaults.
     @staticmethod
     def available(group: str) -> dict[str, type]:
-        return {ep.name: ep.load() for ep in entry_points(group=group)}
+        result = {}
+        for ep in entry_points(group=group):
+            cls = ep.load()
+            if ModuleLoader._matches_contract(group, ep.name, cls):
+                result[ep.name] = cls
+        return result
+
+    ## @brief Check one class's declared contract against its group's expected contract.
+    ## @note getattr with a default on purpose: an Entry Point can name any class, so the
+    ## attributes can't be assumed to exist — a missing declaration reads as None.
+    @staticmethod
+    def _matches_contract(group: str, name: str, cls: type) -> bool:
+        contract = _GROUP_CONTRACTS.get(group)
+        if contract is None:
+            return True
+        inputs, outputs = contract
+        input_type  = getattr(cls, 'input_type', None)
+        output_type = getattr(cls, 'output_type', None)
+        if input_type in inputs and output_type in outputs:
+            return True
+        _log.warning("module '%s' in group '%s' declares input_type=%s, output_type=%s — group "
+                     "expects input_type in (%s), output_type in (%s); skipping",
+                     name, group, _type_name(input_type), _type_name(output_type),
+                     ", ".join(map(_type_name, inputs)), ", ".join(map(_type_name, outputs)))
+        return False
 
     ## @brief Instantiate the given active keys, passing each key's config dict as kwargs.
     ## @note Keys not found in available(group) are logged and skipped, not raised as an error —
@@ -38,7 +83,7 @@ class ModuleLoader:
         for key in active:
             if key not in available:
                 _log.warning("unknown module key '%s' in group '%s' — not registered via "
-                              "Entry Points, skipping", key, group)
+                              "Entry Points or rejected by its contract, skipping", key, group)
                 continue
             kwargs = (config or {}).get(key, {})
             instance = available[key](**kwargs)
@@ -66,7 +111,8 @@ class ModuleLoader:
             key, type_ = inst["key"], inst["type"]
             if type_ not in available:
                 _log.warning("unknown module type '%s' (instance '%s') in group '%s' — "
-                              "not registered via Entry Points, skipping", type_, key, group)
+                              "not registered via Entry Points or rejected by its contract, "
+                              "skipping", type_, key, group)
                 continue
             kwargs = (type_config or {}).get(type_, {})
             instance = available[type_](**kwargs)

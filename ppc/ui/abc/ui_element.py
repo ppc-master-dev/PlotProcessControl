@@ -23,7 +23,6 @@ class UiElement:
 
     input_type   = None  ##< FieldSample for all current UI elements that consume data.
     output_type  = None  ##< SetPoint for elements that also produce output, None for pure sinks.
-    capability   = None  ##< "in" or "inout" — set by each subclass.
 
     _module_key: str | None = None  ##< Set by ModuleLoader.instantiate_instances() to this
     ## instance's unique settings identity (the Entry Point type for single-instance bootstraps,

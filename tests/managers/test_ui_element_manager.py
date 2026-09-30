@@ -13,7 +13,6 @@ from ppc.contracts import SetPoint
 def _make_plot_mock():
     m = MagicMock()
     m.output_type = None
-    m.capability  = "in"
     m.get_menu.return_value = None  # neutral default — real QMenu only where a test opts in
     # (test_collect_menus_includes_elements_with_get_menu), so _refresh_menu() (runs from
     # add_instance()/remove_instance() too, not just collect_menus()) never hands PySide6's
@@ -24,7 +23,6 @@ def _make_plot_mock():
 def _make_input_mock():
     m = MagicMock()
     m.output_type = SetPoint
-    m.capability  = "inout"
     m.get_menu.return_value = None
     return m
 

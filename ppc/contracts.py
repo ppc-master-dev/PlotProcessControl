@@ -16,17 +16,23 @@
 ## @code
 ##   input_type  = ContractDict   # shape this module consumes
 ##   output_type = FieldSample    # shape this module produces
-##   capability  = "inout"        # "in" | "out" | "inout"
 ## @endcode
 ##
 ## None means the attribute is not relevant for that direction (e.g. a pure sink has no output_type).
+## Whether a module is a sink, a source or both follows from these two attributes alone — there is
+## no separate declaration for it.
+##
+## The managers wire by Entry Point group, not by declared type. ModuleLoader checks each class's
+## declaration against its group's expected contract at load time and skips mismatches, so a
+## loaded module's declaration always matches how it is wired.
 
 from collections.abc import Mapping
 
 ## @brief Marker for the internal {fields + timestamp} dict — InfluxDB LP-compatible bus boundary.
 ## Produced by Connectors via dataReady, consumed by Processors (QtDataFilter, QtCsvWriter).
 ## @note Used only as an input_type/output_type class attribute value, compared by identity
-## ('is') for wiring. Never instantiated — carries no data itself. For the actual runtime
+## ('is') — by ModuleLoader's load-time contract check and by the managers sorting modules by
+## role. Never instantiated — carries no data itself. For the actual runtime
 ## shape of the data passed to process(), see ContractPayload below.
 ## @ingroup contracts
 class ContractDict:
@@ -55,7 +61,3 @@ class FieldSample:
 ## @ingroup contracts
 class SetPoint:
     pass
-
-
-## @brief Valid values for the capability class attribute.
-VALID_CAPABILITIES: frozenset[str] = frozenset({"in", "out", "inout"})

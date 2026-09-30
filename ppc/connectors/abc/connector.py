@@ -29,7 +29,6 @@ from ppc.contracts import ContractDict
 ## @code
 ##   output_type = ContractDict   # produced via dataReady
 ##   input_type  = SetPoint       # consumed via send()
-##   capability  = "inout"
 ## @endcode
 ## @ingroup connectors
 class Connector(QObject):
@@ -39,7 +38,6 @@ class Connector(QObject):
 
     output_type = ContractDict       ##< All connectors produce ContractDict via dataReady.
     input_type  = None               ##< SetPoint if send() is implemented, else None.
-    capability  = None               ##< "out" or "inout" — set by each subclass.
     _send_tags: list | None = None   ##< Tags accepted by send(); None = accept all. Override in subclass.
 
     ## @note Enforces the interface contract at subclass-definition time, not at instantiation —
