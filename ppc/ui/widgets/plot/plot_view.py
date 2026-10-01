@@ -189,14 +189,16 @@ class PlotView(pg.PlotWidget):
             vb.setGeometry(self.plotItem.vb.sceneBoundingRect())
             vb.linkedViewChanged(self.plotItem.vb, vb.XAxis)
 
-    ## @brief Switch the Y axis back to pyqtgraph's automatic ranging.
-    def enable_auto_range(self):
-        self.enableAutoRange('y')
-
-    ## @brief Fix the Y axis to an explicit range (disables auto-ranging as a side effect of
-    ## pyqtgraph's setYRange(), same as before the split).
-    def set_y_range(self, y_min: float, y_max: float):
-        self.setYRange(y_min, y_max)
+    ## @brief Auto-range one field's Y axis, or fix it to [y_min, y_max].
+    ## @note Goes through the field's own ViewBox — the main one for the first field, its extra
+    ## one otherwise — so each axis scales independently.
+    def set_axis_range(self, field: str, auto: bool, y_min: float, y_max: float):
+        vb = self._curves[field].getViewBox()
+        assert vb is not None  # every allocated curve was added to a ViewBox in allocate_curve()
+        if auto:
+            vb.enableAutoRange(axis=ViewBox.YAxis)
+        else:
+            vb.setYRange(y_min, y_max)
 
     ## @brief Current left-axis label — used to prefill the "Set Label..." dialog.
     def get_label(self) -> str:

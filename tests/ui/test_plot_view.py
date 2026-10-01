@@ -92,6 +92,26 @@ def test_axes_are_colored_like_their_curves(view):
         assert axis.textPen().color() == curve.opts['pen'].color()
 
 
+# ── set_axis_range() — each field's axis scales independently ──────────────────────
+
+def test_fixed_range_applies_only_to_that_fields_viewbox(view):
+    view.allocate_curve("t_act")
+    view.allocate_curve("r_lvl")
+    view.set_axis_range("r_lvl", False, 10.0, 60.0)
+    vb = view._curves["r_lvl"].getViewBox()
+    y_min, y_max = vb.viewRange()[1]
+    assert y_min == pytest.approx(10.0, abs=3) and y_max == pytest.approx(60.0, abs=3)
+    assert view.plotItem.vb.autoRangeEnabled()[1]
+
+
+def test_auto_range_reenabled_per_field(view):
+    view.allocate_curve("t_act")
+    view.set_axis_range("t_act", False, 0.0, 10.0)
+    assert not view.plotItem.vb.autoRangeEnabled()[1]
+    view.set_axis_range("t_act", True, 0.0, 10.0)
+    assert view.plotItem.vb.autoRangeEnabled()[1]
+
+
 # ── update_curve() ─────────────────────────────────────────────────────────────────
 
 def test_update_curve_sets_curve_data(view):

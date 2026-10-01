@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
+from ppc.ui.widgets.plot.axis_range_dialog import AxisRange
 
 
 @pytest.fixture
@@ -105,14 +106,10 @@ def test_get_menu_returns_a_fresh_menu_each_call(plot):
     assert plot.get_menu() is not plot.get_menu()
 
 
-def test_get_menu_reflects_current_auto_range_state(plot):
-    plot.get_menu()  # first build — populates _act_range, used by _on_auto_range()
-    plot._on_auto_range(False)
-    menu = plot.get_menu()
-    auto_action = next(a for a in menu.actions() if a.text() == "Auto Range")
-    range_action = next(a for a in menu.actions() if a.text() == "Set Range...")
-    assert auto_action.isChecked() is False
-    assert range_action.isEnabled() is True
+def test_menu_has_set_range_but_no_plot_wide_auto_range(plot):
+    titles = [a.text() for a in plot.get_menu().actions()]
+    assert "Set Range..." in titles
+    assert "Auto Range" not in titles  # per field now, inside the range dialog
 
 
 # ── "Subscribe to..." dialog ─────────────────────────────────────────────────────
@@ -229,19 +226,71 @@ def test_rename_emits_config_changed(plot, monkeypatch, qtbot):
         plot._open_rename_dialog()
 
 
-def test_auto_range_toggle_emits_config_changed(plot, qtbot):
-    plot.get_menu()  # populates _act_range, used by _on_auto_range()
-    with qtbot.waitSignal(plot.configChanged, timeout=1000):
-        plot._on_auto_range(False)
+def _fake_range_dialog(monkeypatch, accepted, result, captured=None):
+    from ppc.ui.widgets.plot import plot_controller
+
+    def fake_init(self, ranges, parent=None):
+        if captured is not None:
+            captured.update(ranges)
+
+    monkeypatch.setattr(plot_controller.AxisRangeDialog, "__init__", fake_init)
+    monkeypatch.setattr(plot_controller.AxisRangeDialog, "exec", lambda self: int(accepted))
+    monkeypatch.setattr(plot_controller.AxisRangeDialog, "get_ranges", lambda self: result)
 
 
-def test_range_dialog_emits_config_changed(plot, monkeypatch, qtbot):
-    monkeypatch.setattr(
-        "ppc.ui.widgets.plot.plot_controller.QInputDialog.getDouble",
-        lambda *a, **kw: (5.0, True),
-    )
+def test_range_dialog_without_plotted_fields_does_nothing(plot, monkeypatch, qtbot):
+    from ppc.ui.widgets.plot import plot_controller
+    monkeypatch.setattr(plot_controller.AxisRangeDialog, "__init__",
+        lambda *a, **kw: (_ for _ in ()).throw(AssertionError("dialog must not open")))
+    with qtbot.assertNotEmitted(plot.configChanged):
+        plot._open_range_dialog()
+
+
+def test_range_dialog_offers_each_plotted_field_with_its_range(plot, monkeypatch):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+    plot._ranges["r_lvl"] = AxisRange(False, 0.0, 100.0)
+    captured = {}
+    _fake_range_dialog(monkeypatch, False, {}, captured)
+
+    plot._open_range_dialog()
+
+    assert captured == {"t_act": AxisRange(), "r_lvl": AxisRange(False, 0.0, 100.0)}
+
+
+def test_range_dialog_applies_per_field_and_emits_config_changed(plot, monkeypatch, qtbot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+    applied = []
+    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    _fake_range_dialog(monkeypatch, True, {"t_act": AxisRange(True, 0.0, 100.0),
+                                           "r_lvl": AxisRange(False, 10.0, 60.0)})
+
     with qtbot.waitSignal(plot.configChanged, timeout=1000):
         plot._open_range_dialog()
+
+    assert applied == [("t_act", True, 0.0, 100.0), ("r_lvl", False, 10.0, 60.0)]
+    assert plot._ranges["r_lvl"] == AxisRange(False, 10.0, 60.0)
+
+
+def test_range_dialog_cancel_changes_nothing(plot, monkeypatch, qtbot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    _fake_range_dialog(monkeypatch, False, {"t_act": AxisRange(False, 1.0, 2.0)})
+    with qtbot.assertNotEmitted(plot.configChanged):
+        plot._open_range_dialog()
+    assert "t_act" not in plot._ranges
+
+
+def test_stored_range_is_reapplied_after_resubscribe(plot, monkeypatch):
+    plot._ranges["t_act"] = AxisRange(False, 20.0, 30.0)
+    plot.on_field_sample("t_act", 1000.0, 25.0)
+    plot._clear_plot()
+    applied = []
+    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+
+    plot.on_field_sample("t_act", 1001.0, 25.0)
+
+    assert applied == [("t_act", False, 20.0, 30.0)]
 
 
 def test_label_dialog_emits_config_changed(plot, monkeypatch, qtbot):
@@ -258,8 +307,7 @@ def test_label_dialog_emits_config_changed(plot, monkeypatch, qtbot):
 def test_save_then_load_settings_roundtrip(plot, qtbot):
     plot._module_key = "plot_test"
     plot._name = "Reservoir"
-    plot._auto_range = False
-    plot._y_min, plot._y_max = 5.0, 95.0
+    plot._ranges = {"t_act": AxisRange(False, 5.0, 95.0), "r_lvl": AxisRange()}
     plot._view.set_label("Custom Label")
     s = app_settings()
     plot.save_settings(s)
@@ -270,8 +318,7 @@ def test_save_then_load_settings_roundtrip(plot, qtbot):
     other.load_settings(s)
 
     assert other._name == "Reservoir"
-    assert other._auto_range is False
-    assert (other._y_min, other._y_max) == (5.0, 95.0)
+    assert other._ranges == {"t_act": AxisRange(False, 5.0, 95.0), "r_lvl": AxisRange()}
     assert other._view.get_label() == "Custom Label"
     s.remove("plot_test")
 
@@ -281,5 +328,57 @@ def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(plot):
     s.remove(plot.settings_group)
     plot.load_settings(s)
     assert plot._name == "TestPlot"
-    assert plot._auto_range is True
-    assert (plot._y_min, plot._y_max) == (0.0, 100.0)
+    assert plot._ranges == {}
+    assert plot._legacy_range is None
+
+
+# ── migration: plot-wide range from before per-field ranges ───────────────────────────
+
+def _write_legacy(s, group):
+    s.setValue(f"{group}/auto_range", False)
+    s.setValue(f"{group}/y_min", 0.0)
+    s.setValue(f"{group}/y_max", 130.0)
+
+
+def test_legacy_plot_wide_range_goes_to_the_first_allocated_field(plot):
+    plot._module_key = "plot_legacy"
+    s = app_settings()
+    _write_legacy(s, "plot_legacy")
+    plot.load_settings(s)
+
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+
+    assert plot._ranges == {"t_act": AxisRange(False, 0.0, 130.0)}
+    assert plot._legacy_range is None
+    s.remove("plot_legacy")
+
+
+def test_legacy_keys_survive_a_save_before_the_first_sample(plot, qtbot):
+    plot._module_key = "plot_legacy"
+    s = app_settings()
+    _write_legacy(s, "plot_legacy")
+    plot.load_settings(s)
+    plot.save_settings(s)  # e.g. a rename right after startup, no data yet
+
+    other = QtPlotTemplate(name="placeholder")
+    qtbot.addWidget(other)
+    other._module_key = "plot_legacy"
+    other.load_settings(s)
+
+    assert other._legacy_range == AxisRange(False, 0.0, 130.0)
+    s.remove("plot_legacy")
+
+
+def test_legacy_keys_are_dropped_once_migrated(plot):
+    plot._module_key = "plot_legacy"
+    s = app_settings()
+    _write_legacy(s, "plot_legacy")
+    plot.load_settings(s)
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+
+    plot.save_settings(s)
+
+    assert not s.contains("plot_legacy/auto_range")
+    assert s.value("plot_legacy/ranges/t_act/y_max") in (130.0, "130.0", "130")
+    s.remove("plot_legacy")

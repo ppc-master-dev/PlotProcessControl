@@ -14,6 +14,7 @@ from ppc.ui.widgets.menu_dialogs import prompt_new_name
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 from ppc.ui.widgets.plot.plot_view import PlotView, MAX_CURVES
+from ppc.ui.widgets.plot.axis_range_dialog import AxisRange, AxisRangeDialog
 
 ## @defgroup ui UI Elements
 ## @brief How UI widgets are built: QtPlotTemplate and QtInputTemplate are discovered via Entry Points
@@ -34,7 +35,7 @@ class QtPlotTemplate(QWidget, UiElement):
     ## the "Subscribe to..." dialog — same contract as QtDisplayBoard's; ModuleManager reacts
     ## generically (_wire()'s getattr(w, 'subscriptionChanged', None) already covers any UI
     ## element that has it, Plot included, with no ModuleManager change needed).
-    configChanged = Signal()  ##< Emitted after name/auto-range/Y-range/label change via the
+    configChanged = Signal()  ##< Emitted after name/per-field Y range/label change via the
     ## menu — ModuleManager reacts the same generic getattr() way, saving every UI element's
     ## settings (not just this one), same "just persist everything" approach Processor's
     ## configChanged already uses.
@@ -53,9 +54,11 @@ class QtPlotTemplate(QWidget, UiElement):
         ## before ModuleManager finishes wiring), in which case the dialog offers only fields
         ## already being plotted.
 
-        self._auto_range = True
-        self._y_min      = 0.0
-        self._y_max      = 100.0
+        self._ranges: dict[str, AxisRange] = {}  ##< Y range per field, kept across
+        ## re-subscribes and applied whenever that field's curve is (re)allocated.
+        self._legacy_range: AxisRange | None = None  ##< Plot-wide range persisted before
+        ## ranges became per-field — it only ever applied to the left axis, so it is handed to
+        ## whichever field allocates first, then dropped. See load_settings().
 
         self._buffers: dict[str, FieldBuffer] = {}
         self._watchdogs: dict[str, QTimer] = {}  ##< One per field — see _start_watchdog().
@@ -78,6 +81,7 @@ class QtPlotTemplate(QWidget, UiElement):
         if field not in self._buffers:
             self._buffers[field] = FieldBuffer(maxlen=self._buffer_size)
             self._view.allocate_curve(field)
+            self._apply_range(field)
             self._start_watchdog(field)
         self._watchdogs[field].start()
         self._buffers[field].append(value, timestamp)
@@ -121,7 +125,7 @@ class QtPlotTemplate(QWidget, UiElement):
         self._buffers.clear()
         self._watchdogs.clear()
 
-    ## @brief Return a fresh "Rename.../Auto Range/Set Range.../Set Label..." QMenu reflecting
+    ## @brief Return a fresh "Rename.../Subscribe to.../Set Range.../Set Label..." QMenu reflecting
     ## current state. Rebuilt on every call, not cached — UiElementManager calls this again on
     ## any live add/remove (see UiElementManager._refresh_menu()), same convention as
     ## QtDataFilter/Connector; a rename just updates self._name, the next build picks it up.
@@ -137,14 +141,8 @@ class QtPlotTemplate(QWidget, UiElement):
         act_subscribe = QAction("Subscribe to...", menu)
         act_subscribe.triggered.connect(self._open_subscribe_dialog)
 
-        self._act_auto = QAction("Auto Range", menu)
-        self._act_auto.setCheckable(True)
-        self._act_auto.setChecked(self._auto_range)
-        self._act_auto.toggled.connect(self._on_auto_range)
-
-        self._act_range = QAction("Set Range...", menu)
-        self._act_range.setEnabled(not self._auto_range)
-        self._act_range.triggered.connect(self._open_range_dialog)
+        act_range = QAction("Set Range...", menu)
+        act_range.triggered.connect(self._open_range_dialog)
 
         act_label = QAction("Set Label...", menu)
         act_label.triggered.connect(self._open_label_dialog)
@@ -152,8 +150,7 @@ class QtPlotTemplate(QWidget, UiElement):
         menu.addAction(act_rename)
         menu.addAction(act_subscribe)
         menu.addSeparator()
-        menu.addAction(self._act_auto)
-        menu.addAction(self._act_range)
+        menu.addAction(act_range)
         menu.addSeparator()
         menu.addAction(act_label)
         return menu
@@ -181,25 +178,28 @@ class QtPlotTemplate(QWidget, UiElement):
         self._clear_plot()
         self.subscriptionChanged.emit(dialog.get_selected())
 
-    def _on_auto_range(self, checked: bool):
-        self._auto_range = checked
-        self._act_range.setEnabled(not checked)
-        if checked:
-            self._view.enable_auto_range()
-        else:
-            self._view.set_y_range(self._y_min, self._y_max)
-        self.configChanged.emit()
+    ## @brief Apply a field's stored Y range to its axis — auto unless set otherwise. The first
+    ## field to allocate inherits a pending pre-per-field (legacy) range, see load_settings().
+    def _apply_range(self, field: str):
+        if field not in self._ranges and self._legacy_range is not None:
+            self._ranges[field] = self._legacy_range
+            self._legacy_range = None
+        r = self._ranges.get(field, AxisRange())
+        self._view.set_axis_range(field, r.auto, r.y_min, r.y_max)
 
+    ## @brief Edit every plotted field's Y range in one table — auto, or fixed Min/Max.
+    ## @note Offers the fields currently plotted, not the subscription — a field's axis only
+    ## exists once its first sample arrived.
     def _open_range_dialog(self):
-        y_min, ok = QInputDialog.getDouble(self, "Y Range", "Min:", self._y_min, -1e6, 1e6, 1)
-        if not ok:
+        fields = self.get_fields()
+        if not fields:
             return
-        y_max, ok = QInputDialog.getDouble(self, "Y Range", "Max:", self._y_max, -1e6, 1e6, 1)
-        if not ok:
+        dialog = AxisRangeDialog({f: self._ranges.get(f, AxisRange()) for f in fields}, parent=self)
+        if not dialog.exec():
             return
-        self._y_min = y_min
-        self._y_max = y_max
-        self._view.set_y_range(y_min, y_max)
+        for field, r in dialog.get_ranges().items():
+            self._ranges[field] = r
+            self._apply_range(field)
         self.configChanged.emit()
 
     def _open_label_dialog(self):
@@ -208,32 +208,50 @@ class QtPlotTemplate(QWidget, UiElement):
             self._view.set_label(text)
             self.configChanged.emit()
 
-    ## @brief Read name/auto-range/Y-range/label from this plot's QSettings group and apply them.
+    ## @brief Read name/per-field Y ranges/label from this plot's QSettings group and apply them.
     ## @note Label read with the view's current label as fallback rather than "" — an empty
     ## persisted value must not overwrite the field-name default PlotView.allocate_curve() sets
     ## once the first sample arrives (this runs before any sample has, so nothing to clobber
     ## yet in practice, but the guard makes the intent explicit either way).
+    ## @note Migration: an install from before per-field ranges has one plot-wide
+    ## auto_range/y_min/y_max and no "ranges" group. That range is kept as _legacy_range and
+    ## handed to the first field that allocates — the left axis it always applied to.
     def load_settings(self, s) -> None:
-        self._name = str(s.value(f"{self.settings_group}/name", self._name))
-        auto_range = s.value(f"{self.settings_group}/auto_range", self._auto_range)
-        self._auto_range = str(auto_range).lower() in ("true", "1")
-        self._y_min = float(str(s.value(f"{self.settings_group}/y_min", self._y_min)))
-        self._y_max = float(str(s.value(f"{self.settings_group}/y_max", self._y_max)))
-        label = str(s.value(f"{self.settings_group}/label", self._view.get_label()))
+        g = self.settings_group
+        self._name = str(s.value(f"{g}/name", self._name))
+        s.beginGroup(f"{g}/ranges")
+        fields = s.childGroups()
+        s.endGroup()
+        for field in fields:
+            key = f"{g}/ranges/{field}"
+            self._ranges[field] = AxisRange(
+                auto=str(s.value(f"{key}/auto", True)).lower() in ("true", "1"),
+                y_min=float(str(s.value(f"{key}/y_min", 0.0))),
+                y_max=float(str(s.value(f"{key}/y_max", 100.0))))
+        if not fields and s.contains(f"{g}/auto_range"):
+            self._legacy_range = AxisRange(
+                auto=str(s.value(f"{g}/auto_range")).lower() in ("true", "1"),
+                y_min=float(str(s.value(f"{g}/y_min", 0.0))),
+                y_max=float(str(s.value(f"{g}/y_max", 100.0))))
+        label = str(s.value(f"{g}/label", self._view.get_label()))
         if label:
             self._view.set_label(label)
-        if self._auto_range:
-            self._view.enable_auto_range()
-        else:
-            self._view.set_y_range(self._y_min, self._y_max)
 
-    ## @brief Write current name/auto-range/Y-range/label to this plot's QSettings group.
+    ## @brief Write current name/per-field Y ranges/label to this plot's QSettings group.
+    ## @note The legacy plot-wide keys are only dropped once their range has been handed to a
+    ## field — saving before the first sample arrives must not lose it.
     def save_settings(self, s) -> None:
-        s.setValue(f"{self.settings_group}/name", self._name)
-        s.setValue(f"{self.settings_group}/auto_range", self._auto_range)
-        s.setValue(f"{self.settings_group}/y_min", self._y_min)
-        s.setValue(f"{self.settings_group}/y_max", self._y_max)
-        s.setValue(f"{self.settings_group}/label", self._view.get_label())
+        g = self.settings_group
+        s.setValue(f"{g}/name", self._name)
+        s.remove(f"{g}/ranges")
+        for field, r in self._ranges.items():
+            s.setValue(f"{g}/ranges/{field}/auto", r.auto)
+            s.setValue(f"{g}/ranges/{field}/y_min", r.y_min)
+            s.setValue(f"{g}/ranges/{field}/y_max", r.y_max)
+        if self._legacy_range is None:
+            for legacy_key in ("auto_range", "y_min", "y_max"):
+                s.remove(f"{g}/{legacy_key}")
+        s.setValue(f"{g}/label", self._view.get_label())
 
     ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
     ## @param field The field whose watchdog timed out — only this curve gets the gap.
