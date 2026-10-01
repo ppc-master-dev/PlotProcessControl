@@ -31,7 +31,8 @@ validated setpoint input, and clear signal-loss indication.
 - Python 3.12
 - Dependencies: `pip install -e .`
   - PySide6 ≥6.6, paho-mqtt ≥2.1, pyqtgraph ≥0.13, pyserial ≥3.5
-- MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended (only if using the MQTT connector)
+- MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended (only if using the MQTT connector);
+  Windows setup: [guides/mosquitto_windows.md](guides/mosquitto_windows.md)
 - DiYPressoOne hardware or compatible MQTT/Serial source
 
 ## Installation
