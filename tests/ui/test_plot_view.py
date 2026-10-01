@@ -21,27 +21,27 @@ def test_no_curves_at_construction(view):
     assert view.get_fields() == []
 
 
-def test_y_label_empty_at_construction(view):
-    assert view.get_label() == ""
+# ── axis labels ──────────────────────────────────────────────────────────────────────
 
-
-# ── allocate_curve() — y label ────────────────────────────────────────────────────
-
-def test_y_label_set_on_first_curve(view):
+def test_each_axis_labelled_with_its_field_on_allocation(view):
     view.allocate_curve("t_act")
-    assert view.get_label() == "t_act"
+    view.allocate_curve("r_lvl")
+    assert view.getAxis('left').labelText == "t_act"
+    assert view.getAxis('right').labelText == "r_lvl"
 
 
-def test_y_label_not_overwritten_by_second_curve(view):
+def test_set_axis_label_targets_that_fields_axis_only(view):
     view.allocate_curve("t_act")
-    view.allocate_curve("t_set")
-    assert view.get_label() == "t_act"
+    view.allocate_curve("r_lvl")
+    view.set_axis_label("r_lvl", "Level %")
+    assert view.getAxis('right').labelText == "Level %"
+    assert view.getAxis('left').labelText == "t_act"
 
 
-def test_set_label_overrides_default(view):
+def test_set_axis_label_keeps_the_curve_color(view):
     view.allocate_curve("t_act")
-    view.set_label("Temperature")
-    assert view.get_label() == "Temperature"
+    view.set_axis_label("t_act", "Temperature")
+    assert view.getAxis('left').labelStyle["color"] == "#dc3232"
 
 
 # ── one Y axis per field — second field onward gets its own right axis ──────────────
@@ -100,7 +100,7 @@ def test_fixed_range_applies_only_to_that_fields_viewbox(view):
     view.set_axis_range("r_lvl", False, 10.0, 60.0)
     vb = view._curves["r_lvl"].getViewBox()
     y_min, y_max = vb.viewRange()[1]
-    assert y_min == pytest.approx(10.0, abs=3) and y_max == pytest.approx(60.0, abs=3)
+    assert (y_min, y_max) == pytest.approx((8.0, 62.0))  # 10..60 plus 3 % margin (1.5), rounded outward
     assert view.plotItem.vb.autoRangeEnabled()[1]
 
 
@@ -141,10 +141,10 @@ def test_clear_tears_down_every_extra_axis(view):
     assert not view.getAxis('right').isVisible()
 
 
-def test_clear_resets_y_label(view):
+def test_clear_resets_left_axis_label(view):
     view.allocate_curve("t_act")
     view.reset()
-    assert view.get_label() == ""
+    assert view.getAxis('left').labelText == ""
 
 
 def test_clear_then_reallocate_connects_sync_exactly_once(view, monkeypatch):

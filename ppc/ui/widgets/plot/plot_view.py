@@ -16,6 +16,7 @@ import pyqtgraph as pg
 ## errors on every attribute touched through it. The concrete class path sidesteps that —
 ## same class, same object, at runtime `pg.ViewBox is ViewBox` is True.
 from pyqtgraph.graphicsItems.ViewBox.ViewBox import ViewBox
+from ppc.ui.atomic.axis_bounds import padded_bounds
 
 _COLORS = [
     (220,  50,  50),
@@ -45,9 +46,8 @@ class PlotView(pg.PlotWidget):
     def __init__(self, window_sec: int):
         super().__init__()
         self._window_sec = window_sec
-        self._y_label = ""
-        self._left_color: tuple[int, int, int] | None = None  ##< Color of the first field's
-        ## curve — keeps the left axis label colored across set_label().
+        self._axis_of: dict[str, tuple[pg.AxisItem, tuple[int, int, int]]] = {}  ##< Each
+        ## field's Y axis and its curve color — keeps a relabelled axis in its curve's color.
 
         self.setBackground('w')
         self.setStyleSheet("border: 1px solid #888888; border-radius: 4px;")
@@ -88,9 +88,9 @@ class PlotView(pg.PlotWidget):
         if not self._curves:
             # First field: main ViewBox, left axis.
             self._curves[field] = self.plot([], [], pen=pen, name=field)
-            self._left_color = color
             self._color_axis(self.getAxis('left'), color)
-            self.set_label(field)
+            self._axis_of[field] = (self.getAxis('left'), color)
+            self.set_axis_label(field, field)
             return
 
         vb = self._add_axis(field, color)
@@ -134,8 +134,8 @@ class PlotView(pg.PlotWidget):
         left = self.getAxis('left')
         left.setPen()      # no args: back to pyqtgraph's default foreground
         left.setTextPen()
-        self._left_color = None
-        self._y_label = ""
+        left.setLabel("")
+        self._axis_of.clear()
         self._curves.clear()
 
     ## @brief Create a ViewBox and right axis for one more field, colored like its curve.
@@ -163,7 +163,8 @@ class PlotView(pg.PlotWidget):
         vb.setXLink(self.plotItem.vb)
         vb.enableAutoRange(ViewBox.YAxis)
         self._color_axis(axis, color)
-        axis.setLabel(field, color=_hex(color))
+        self._axis_of[field] = (axis, color)
+        self.set_axis_label(field, field)
         self._extra_axes.append((vb, axis))
         self._sync_extra_views()
         return vb
@@ -189,7 +190,8 @@ class PlotView(pg.PlotWidget):
             vb.setGeometry(self.plotItem.vb.sceneBoundingRect())
             vb.linkedViewChanged(self.plotItem.vb, vb.XAxis)
 
-    ## @brief Auto-range one field's Y axis, or fix it to [y_min, y_max].
+    ## @brief Auto-range one field's Y axis, or fix it to [y_min, y_max] plus a small rounded
+    ## margin (see padded_bounds()) — pyqtgraph's own padding is replaced, not added to.
     ## @note Goes through the field's own ViewBox — the main one for the first field, its extra
     ## one otherwise — so each axis scales independently.
     def set_axis_range(self, field: str, auto: bool, y_min: float, y_max: float):
@@ -198,16 +200,9 @@ class PlotView(pg.PlotWidget):
         if auto:
             vb.enableAutoRange(axis=ViewBox.YAxis)
         else:
-            vb.setYRange(y_min, y_max)
+            vb.setYRange(*padded_bounds(y_min, y_max), padding=0)
 
-    ## @brief Current left-axis label — used to prefill the "Set Label..." dialog.
-    def get_label(self) -> str:
-        return self._y_label
-
-    ## @brief Set the left-axis label explicitly (overrides the field-name default).
-    def set_label(self, text: str):
-        self._y_label = text
-        if self._left_color is None:
-            self.setLabel('left', text)
-        else:
-            self.setLabel('left', text, color=_hex(self._left_color))
+    ## @brief Label one field's Y axis, in its curve's color.
+    def set_axis_label(self, field: str, text: str):
+        axis, color = self._axis_of[field]
+        axis.setLabel(text, color=_hex(color))

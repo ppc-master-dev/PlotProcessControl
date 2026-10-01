@@ -40,6 +40,11 @@ class FieldBuffer:
     def latest(self):
         return self._values[-1] if self._values else None
 
+    ## @brief Mean of the retained values, skipping NaN gap markers; None if none are left.
+    def mean(self) -> float | None:
+        real = [v for v in self._values if v == v]  # NaN != NaN
+        return sum(real) / len(real) if real else None
+
     ## @brief Drop all retained samples.
     def clear(self):
         self._times.clear()

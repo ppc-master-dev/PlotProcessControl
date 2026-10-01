@@ -76,3 +76,26 @@ def test_clear_empties_both_deques():
     assert b.get_values() == []
     assert b.get_times() == []
     assert b.latest() is None
+
+
+# ── mean() ───────────────────────────────────────────────────────────────────────
+
+def test_mean_of_retained_values():
+    b = FieldBuffer(maxlen=3)
+    for v in (1.0, 2.0, 3.0, 4.0):  # 1.0 drops out
+        b.append(v, 0.0)
+    assert b.mean() == 3.0
+
+
+def test_mean_skips_nan_gap_markers():
+    b = FieldBuffer()
+    for v in (2.0, float('nan'), 4.0):
+        b.append(v, 0.0)
+    assert b.mean() == 3.0
+
+
+def test_mean_none_when_empty_or_only_gaps():
+    b = FieldBuffer()
+    assert b.mean() is None
+    b.append(float('nan'), 0.0)
+    assert b.mean() is None
