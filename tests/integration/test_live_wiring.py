@@ -147,3 +147,20 @@ def test_add_filters_from_live_fields_reach_display_board(clean_settings, qtbot,
 
     assert set(board.get_fields()) == {"t_act", "r_lvl", "p_brew"}
     assert board._value_labels["p_brew"].text() == "9.50"
+
+
+## @brief Found live: a second Plot added via "Add Plot..." got its own working menu, but titled
+## "Plotmenu" exactly like the first — indistinguishable in the UI Widget menu.
+def test_second_plot_added_via_registry_gets_distinguishable_menu(clean_settings, qtbot, monkeypatch):
+    from ppc.managers import module_registry
+    monkeypatch.setattr(module_registry.QInputDialog, "getText", lambda *a, **kw: ("plot_2", True))
+    window = main_module.MainWindow()
+    qtbot.addWidget(window)
+    manager = window.module_manager
+
+    manager._registry._add_ui_element_instance("plot_t_act")
+
+    (ppc_menu,) = manager.collect_menus()
+    ui_menu = next(a.menu() for a in ppc_menu.actions() if a.text() == "UI Widget")
+    titles = [a.text() for a in ui_menu.actions()]
+    assert "plot_2" in titles

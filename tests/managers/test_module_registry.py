@@ -647,3 +647,32 @@ def test_remove_ui_element_action_emits_ui_element_removed(registry, fake_remove
     next(a for a in ui_menu.actions() if a.text() == "Remove UI Element...").trigger()
 
     assert removed == ["plot_t_act"]
+
+
+# ── new UI Element instances get a distinguishable display name ────────────────────
+
+def test_add_ui_element_seeds_name_with_instance_key(registry, monkeypatch):
+    from ppc.managers import module_registry
+    monkeypatch.setattr(module_registry.QInputDialog, "getText", lambda *a, **kw: ("plot_2", True))
+    s = app_settings()
+    write_instances(s, "ui_elements/instances", [{"key": "plot_t_act", "type": "plot_t_act"}])
+
+    registry._add_ui_element_instance("plot_t_act")
+
+    assert s.value("plot_2/name") == "plot_2"
+    s.remove("plot_2")
+
+
+def test_add_ui_element_keeps_prompted_name(registry, monkeypatch):
+    from ppc.managers import module_registry
+    monkeypatch.setattr(module_registry.QInputDialog, "getText",
+                        lambda *a, **kw: ("input_2", True) if "instance" in a[2].lower()
+                        else ("Pressure", True))
+    monkeypatch.setattr(module_registry.QInputDialog, "getDouble", lambda *a, **kw: (1.0, True))
+    s = app_settings()
+    write_instances(s, "ui_elements/instances", [])
+
+    registry._add_ui_element_instance("input_t_set")
+
+    assert s.value("input_2/name") == "Pressure"
+    s.remove("input_2")

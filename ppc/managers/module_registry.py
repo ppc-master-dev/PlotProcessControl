@@ -277,8 +277,14 @@ class ModuleRegistry(QObject):
 
     ## @brief Add a new UI Element instance — thin wrapper over _add_instance() (T123). Emits
     ## uiElementAdded so ModuleManager instantiates it live instead of on next restart.
+    ## @note Seeds the display name with the instance key unless the type already prompted for
+    ## one (e.g. input_t_set's "name") — otherwise every instance of a type shows the
+    ## constructor default ("Plotmenu" for every plot) and their menus are indistinguishable.
     def _add_ui_element_instance(self, type_: str):
+        s = app_settings()
         for key in self._add_instance("ui_elements/instances", type_, UI_CONFIG, "Add UI Element"):
+            if not s.contains(f"{key}/name"):
+                s.setValue(f"{key}/name", key)
             self.uiElementAdded.emit(key, type_)
 
     ## @brief Prompt for one bootstrap kwarg, choosing the QInputDialog variant by the default
