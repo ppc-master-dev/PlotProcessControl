@@ -38,6 +38,15 @@ def test_set_axis_label_targets_that_fields_axis_only(view):
     assert view.getAxis('left').labelText == "t_act"
 
 
+def test_set_axis_label_renames_the_legend_entry(view):
+    view.allocate_curve("t_act")
+    view.allocate_curve("r_lvl")
+    view.set_axis_label("r_lvl", "Füllstand")
+    legend = view.plotItem.legend
+    assert legend.getLabel(view._curves["r_lvl"]).text == "Füllstand"
+    assert legend.getLabel(view._curves["t_act"]).text == "t_act"
+
+
 def test_set_axis_label_keeps_the_curve_color(view):
     view.allocate_curve("t_act")
     view.set_axis_label("t_act", "Temperature")

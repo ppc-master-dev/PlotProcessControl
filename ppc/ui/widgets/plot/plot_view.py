@@ -208,7 +208,14 @@ class PlotView(pg.PlotWidget):
         else:
             vb.setYRange(*padded_bounds(y_min, y_max), padding=0)
 
-    ## @brief Label one field's Y axis, in its curve's color.
+    ## @brief Label one field's Y axis, in its curve's color, and its legend entry.
     def set_axis_label(self, field: str, text: str):
         axis, color = self._axis_of[field]
         axis.setLabel(text, color=_hex(color))
+        # No curve yet while _add_axis() labels a fresh axis — its legend entry, added along
+        # with the curve, starts out with the field name anyway.
+        curve = self._curves.get(field)
+        if curve is not None and self.plotItem is not None and self.plotItem.legend is not None:
+            entry = self.plotItem.legend.getLabel(curve)
+            if entry is not None:
+                entry.setText(text)
