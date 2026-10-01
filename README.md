@@ -48,6 +48,9 @@ Run from an already active virtual environment, it installs into that one instea
 `--dev` adds the test and type-check tools; `--qm-only` just recompiles `translations/*.ts`
 after a translation change.
 
+On Windows, double-click `PPC.bat` to start PPC from `.venv` without a console window — a
+double-click on `main.py` would use the global Python, which lacks the dependencies.
+
 First start: a setup dialog lets you pick which Connectors, Processors and UI widgets to
 activate. **Connectors → Configure** — enter broker address (MQTT) or port (Serial), save
 with OK. Subsequent starts auto-connect if a connection is configured.
