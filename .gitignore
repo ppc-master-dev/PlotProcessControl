@@ -23,7 +23,7 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Compiled Qt translations (regenerate with release_translations.sh)
+# Compiled Qt translations (regenerate with: python startup.py --qm-only)
 translations/*.qm
 
 # Local-only legacy reference code — not part of the package

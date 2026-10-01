@@ -39,10 +39,14 @@ validated setpoint input, and clear signal-loss indication.
 ```bash
 git clone git@github.com:ppc-master-dev/PlotProcessControl.git
 cd PlotProcessControl
-python -m venv .venv && source .venv/bin/activate
-pip install -e .
-python main.py
+python startup.py          # creates .venv, installs PPC, compiles the translations (.qm)
+.venv/bin/python main.py   # Windows: .venv\Scripts\python.exe main.py
 ```
+
+`startup.py` uses the standard library only and handles the venv layout of Linux, macOS and Windows.
+Run from an already active virtual environment, it installs into that one instead.
+`--dev` adds the test and type-check tools; `--qm-only` just recompiles `translations/*.ts`
+after a translation change.
 
 First start: a setup dialog lets you pick which Connectors, Processors and UI widgets to
 activate. **Connectors → Configure** — enter broker address (MQTT) or port (Serial), save

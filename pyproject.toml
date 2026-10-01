@@ -91,4 +91,4 @@ pythonpath = ["."]
 [tool.pyright]
 venvPath = ".qtcreator"
 venv = "Python_3_12_3venv"
-exclude = ["_legacy", "docs", ".qtcreator", "mkr1010_testrig"]
+exclude = ["_legacy", "docs", ".qtcreator", ".venv", "venv", "mkr1010_testrig"]
