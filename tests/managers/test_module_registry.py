@@ -10,19 +10,16 @@ from ppc.managers.module_registry import ModuleRegistry
 from ppc.platform.app_identity import app_settings, read_instances, write_instances
 
 
-def _clear(s):
-    s.remove("modules/connectors")
-    s.remove("processors/instances")
-    s.remove("ui_elements/instances")
-
-
+## @brief Wipe the whole (test-isolated, see tests/conftest.py) settings store around each test —
+## instance names are locked against every existing top-level group, so a group one test left
+## behind would otherwise make a later test's fixed name prompt loop forever.
 @pytest.fixture
 def registry(qtbot):
     s = app_settings()
-    _clear(s)
+    s.clear()
     reg = ModuleRegistry()
     yield reg
-    _clear(s)
+    s.clear()
 
 
 # ── check_first_run() ─────────────────────────────────────────────────────────
@@ -204,17 +201,69 @@ def test_add_processor_instance_cancel_does_not_append(registry, monkeypatch):
     assert read_instances(s, "processors/instances") == [{"key": "data_filter", "type": "data_filter"}]
 
 
-def test_add_processor_instance_rejects_duplicate_key(registry, monkeypatch):
+def _answers(monkeypatch, *answers):
     from ppc.managers import module_registry
-    monkeypatch.setattr(
-        module_registry.QInputDialog, "getText", lambda *a, **kw: ("data_filter", True)
-    )
+    queue = list(answers)
+    prompted = []
+    warnings = []
+    monkeypatch.setattr(module_registry.QInputDialog, "getText",
+                        lambda *a, **kw: prompted.append(kw.get("text")) or queue.pop(0))
+    monkeypatch.setattr(module_registry.QMessageBox, "warning",
+                        lambda parent, title, text: warnings.append(text))
+    return prompted, warnings
+
+
+def test_add_processor_instance_rejects_duplicate_key_and_reprompts(registry, monkeypatch):
     s = app_settings()
     write_instances(s, "processors/instances", [{"key": "data_filter", "type": "data_filter"}])
+    prompted, warnings = _answers(monkeypatch, ("data_filter", True), ("", False))
 
     registry._add_processor_instance("data_filter")
 
+    assert warnings == ["'data_filter' is already in use."]
+    assert prompted[1] == "data_filter"  # rejected name offered again for editing
     assert read_instances(s, "processors/instances") == [{"key": "data_filter", "type": "data_filter"}]
+
+
+@pytest.mark.parametrize("name, setup", [
+    ("plot_t_act", lambda s: write_instances(s, "ui_elements/instances",
+                                             [{"key": "plot_t_act", "type": "plot_t_act"}])),
+    ("mqtt", lambda s: None),          # connector type, even without a settings group yet
+    ("app", lambda s: s.setValue("app/language", "de")),  # any existing settings group
+])
+def test_instance_name_is_locked_across_domains_and_settings_groups(registry, monkeypatch, name, setup):
+    s = app_settings()
+    setup(s)
+    write_instances(s, "processors/instances", [])
+    _, warnings = _answers(monkeypatch, (name, True), ("", False))
+
+    with patch('ppc.managers.module_registry.ModuleLoader.available', return_value={"mqtt": None}):
+        registry._add_processor_instance("csv_writer")
+
+    assert warnings == [f"'{name}' is already in use."]
+    assert read_instances(s, "processors/instances") == []
+    s.remove("app")
+
+
+@pytest.mark.parametrize("name", ["a/b", "a\\b", "  "])
+def test_instance_name_rejects_slashes_and_empty(registry, monkeypatch, name):
+    write_instances(app_settings(), "processors/instances", [])
+    _, warnings = _answers(monkeypatch, (name, True), ("", False))
+
+    registry._add_processor_instance("csv_writer")
+
+    assert len(warnings) == 1
+
+
+def test_instance_name_accepted_after_correction(registry, monkeypatch):
+    s = app_settings()
+    write_instances(s, "processors/instances", [{"key": "csv_writer", "type": "csv_writer"}])
+    _answers(monkeypatch, ("csv_writer", True), ("csv_writer_raw", True))
+
+    registry._add_processor_instance("csv_writer")
+
+    assert {"key": "csv_writer_raw", "type": "csv_writer"} in read_instances(s, "processors/instances")
+    s.remove("csv_writer_raw")
 
 
 def test_remove_processor_instance_drops_it_and_clears_its_settings(registry):

@@ -230,7 +230,7 @@ class ModuleRegistry(QObject):
     def _add_instance(self, instances_group: str, type_: str, type_config: dict, dialog_title: str) -> list[str]:
         s = app_settings()
         instances = read_instances(s, instances_group)
-        existing_keys = {inst["key"] for inst in instances}
+        taken = self._taken_keys(s)
         bootstrap = {k: v for k, v in type_config.get(type_, {}).items() if k != 'subscribe'}
 
         available = self._field_source() if self._field_source is not None and 'field' in bootstrap else []
@@ -242,14 +242,14 @@ class ModuleRegistry(QObject):
             per_key: dict[str, dict] = {}
             for field in dialog.get_selected():
                 candidate = f"{type_}_{field}"
-                key = candidate if candidate not in existing_keys else self._unique_instance_key(candidate, existing_keys)
-                existing_keys.add(key)
+                key = candidate if candidate not in taken else self._unique_instance_key(candidate, taken)
+                taken.add(key)
                 per_key[key] = {"field": field}
             prompt_title_key = type_
         else:
-            suggested = type_ if type_ not in existing_keys else self._unique_instance_key(type_, existing_keys)
-            key, ok = QInputDialog.getText(None, dialog_title, "Instance name:", text=suggested)
-            if not ok or not key or key in existing_keys:
+            suggested = type_ if type_ not in taken else self._unique_instance_key(type_, taken)
+            key = self._prompt_instance_key(dialog_title, suggested, taken)
+            if key is None:
                 return []
             per_key = {key: {}}
             prompt_title_key = key
@@ -338,6 +338,41 @@ class ModuleRegistry(QObject):
     def _remove_ui_element_instance(self, key: str):
         self._remove_instance("ui_elements/instances", key)
         self.uiElementRemoved.emit(key)
+
+    ## @brief Every name a new instance must not take: instance keys of both domains, every
+    ## existing top-level settings group, and every Connector type.
+    ## @note An instance key *is* its top-level QSettings group — a key matching another
+    ## domain's instance would share that one's settings, and one matching e.g. "mqtt" would
+    ## write into the connector's group and wipe it on "Remove ..." (_remove_instance()).
+    ## Connector types are listed explicitly since a never-configured connector has no group yet.
+    @staticmethod
+    def _taken_keys(s) -> set[str]:
+        taken = set(s.childGroups()) | set(ModuleLoader.available('ppc.connectors'))
+        for group in ("processors/instances", "ui_elements/instances"):
+            taken |= {inst["key"] for inst in read_instances(s, group)}
+        return taken
+
+    ## @brief Prompt for an instance name until it is valid or the user cancels — a rejected
+    ## name is explained and offered again for editing instead of silently aborting the add.
+    ## @return The accepted name, None on cancel.
+    @staticmethod
+    def _prompt_instance_key(title: str, suggested: str, taken: set[str]) -> str | None:
+        text = suggested
+        while True:
+            key, ok = QInputDialog.getText(None, title, "Instance name:", text=text)
+            if not ok:
+                return None
+            key = key.strip()
+            if not key:
+                problem = "The name must not be empty."
+            elif "/" in key or "\\" in key:
+                problem = "The name must not contain '/' or '\\'."
+            elif key in taken:
+                problem = f"'{key}' is already in use."
+            else:
+                return key
+            QMessageBox.warning(None, title, problem)
+            text = key
 
     @staticmethod
     def _unique_instance_key(type_: str, existing: set[str]) -> str:
