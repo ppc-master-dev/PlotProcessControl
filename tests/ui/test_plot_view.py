@@ -92,6 +92,19 @@ def test_axes_are_colored_like_their_curves(view):
         assert axis.textPen().color() == curve.opts['pen'].color()
 
 
+def test_gap_between_neighboring_right_axes(view, qtbot):
+    from ppc.ui.widgets.plot.plot_view import AXIS_GAP_PX
+    for field in ("t_act", "r_lvl", "h_pwr", "p_brew"):
+        view.allocate_curve(field)
+    view.resize(1000, 400)
+    view.show()
+    qtbot.waitExposed(view)
+    rights = [axis for _, axis in view._extra_axes]
+    for left_axis, right_axis in zip(rights, rights[1:]):
+        gap = right_axis.geometry().left() - left_axis.geometry().right()
+        assert gap >= AXIS_GAP_PX - 1
+
+
 # ── set_axis_range() — each field's axis scales independently ──────────────────────
 
 def test_fixed_range_applies_only_to_that_fields_viewbox(view):

@@ -27,6 +27,9 @@ _COLORS = [
 MAX_CURVES = len(_COLORS)  ##< Curves beyond this would repeat a color — the subscribe dialog caps here.
 
 
+AXIS_GAP_PX = 8  ##< Horizontal gap between neighboring right axes.
+
+
 def _hex(color: tuple[int, int, int]) -> str:
     return "#{:02x}{:02x}{:02x}".format(*color)
 
@@ -156,7 +159,10 @@ class PlotView(pg.PlotWidget):
             self.plotItem.vb.sigResized.connect(self._sync_extra_views)
         else:
             axis = pg.AxisItem('right')
-            self._grid().addItem(axis, 2, 2 + len(self._extra_axes))
+            column = 2 + len(self._extra_axes)
+            self._grid().addItem(axis, 2, column)
+            # Gap after the previous axis — its rotated label otherwise touches this axis line.
+            self._grid().setColumnSpacing(column - 1, AXIS_GAP_PX)
         vb = ViewBox()
         self.scene().addItem(vb)
         axis.linkToView(vb)
