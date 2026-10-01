@@ -11,6 +11,7 @@ from ppc.contracts import FieldSample
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.menu_dialogs import prompt_new_name
 from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
+from ppc.ui.widgets.field_label_dialog import FieldLabelDialog
 
 MAX_FIELDS = 50  ##< Subscribe dialog cap — well above any real board, keeps the grid readable.
 
@@ -32,7 +33,7 @@ class QtDisplayBoard(QWidget, UiElement):
     subscriptionChanged = Signal(list)  ##< Emitted with the new field list when changed via
     ## the "Subscribe to..." dialog — ModuleManager reacts by updating UiElementManager's
     ## subscription table, persisting it, and re-resolving Wiring.
-    configChanged = Signal()  ##< Emitted after a rename via the menu — ModuleManager reacts
+    configChanged = Signal()  ##< Emitted after a rename or label change via the menu — ModuleManager reacts
     ## the same generic getattr() way, saving every UI element's settings.
 
     ## @param name Widget display name — shown as menu title, user-renameable at runtime.
@@ -40,6 +41,9 @@ class QtDisplayBoard(QWidget, UiElement):
         super().__init__()
         self._name = name
         self._value_labels: dict[str, QLabel] = {}
+        self._name_labels: dict[str, QLabel] = {}  ##< Left column per row — kept to relabel.
+        self._labels: dict[str, str] = {}  ##< Display label per field, kept across
+        ## re-subscribes; a field without one shows its own name.
         self._wiring = None  ##< Set post-construction via set_wiring() — gives "Subscribe to..."
         ## a live list of fields active Filters produce. None until then (e.g. in tests), in
         ## which case the dialog offers only fields already displayed.
@@ -74,12 +78,14 @@ class QtDisplayBoard(QWidget, UiElement):
 
     def _allocate_row(self, field: str):
         row = len(self._value_labels)
-        self._grid.addWidget(QLabel(f"{field}:"), row, 0)
+        name_label = QLabel(f"{self._labels.get(field) or field}:")
+        self._grid.addWidget(name_label, row, 0)
+        self._name_labels[field] = name_label
         value_label = QLabel("—")
         self._grid.addWidget(value_label, row, 1)
         self._value_labels[field] = value_label
 
-    ## @brief Return a fresh "Rename.../Subscribe to..." QMenu reflecting current state.
+    ## @brief Return a fresh "Rename.../Subscribe to.../Labels..." QMenu reflecting current state.
     ## Rebuilt on every call, not cached — see QtPlotTemplate.get_menu() for the rationale.
     def get_menu(self) -> QMenu:
         return self._build_menu()
@@ -90,9 +96,30 @@ class QtDisplayBoard(QWidget, UiElement):
         act_rename.triggered.connect(self._open_rename_dialog)
         act_subscribe = QAction("Subscribe to...", menu)
         act_subscribe.triggered.connect(self._open_subscribe_dialog)
+        act_labels = QAction("Labels...", menu)
+        act_labels.triggered.connect(self._open_label_dialog)
         menu.addAction(act_rename)
         menu.addAction(act_subscribe)
+        menu.addAction(act_labels)
         return menu
+
+    ## @brief Edit the display label of every displayed field in one table.
+    ## @note Offers the fields currently displayed, not the subscription — same reasoning as
+    ## QtPlotTemplate's "Axes..." dialog: a row only exists once its first sample arrived.
+    def _open_label_dialog(self):
+        fields = self.get_fields()
+        if not fields:
+            return
+        dialog = FieldLabelDialog({f: self._labels.get(f, "") for f in fields}, parent=self)
+        if not dialog.exec():
+            return
+        for field, label in dialog.get_labels().items():
+            if label:
+                self._labels[field] = label
+            else:
+                self._labels.pop(field, None)
+            self._name_labels[field].setText(f"{label or field}:")
+        self.configChanged.emit()
 
     def _open_rename_dialog(self):
         text = prompt_new_name(self, self._name)
@@ -100,13 +127,22 @@ class QtDisplayBoard(QWidget, UiElement):
             self._name = text
             self.configChanged.emit()
 
-    ## @brief Read the display name from this board's QSettings group and apply it.
+    ## @brief Read the display name and per-field labels from this board's QSettings group.
     def load_settings(self, s) -> None:
-        self._name = str(s.value(f"{self.settings_group}/name", self._name))
+        g = self.settings_group
+        self._name = str(s.value(f"{g}/name", self._name))
+        s.beginGroup(f"{g}/labels")
+        fields = s.childKeys()
+        s.endGroup()
+        self._labels = {field: str(s.value(f"{g}/labels/{field}")) for field in fields}
 
-    ## @brief Write the current display name to this board's QSettings group.
+    ## @brief Write the current display name and per-field labels to this board's QSettings group.
     def save_settings(self, s) -> None:
-        s.setValue(f"{self.settings_group}/name", self._name)
+        g = self.settings_group
+        s.setValue(f"{g}/name", self._name)
+        s.remove(f"{g}/labels")
+        for field, label in self._labels.items():
+            s.setValue(f"{g}/labels/{field}", label)
 
     ## @brief Prompt for the set of fields to display, from a checklist of fields active Filters
     ## produce plus whatever is already displayed — same selection source as QtPlotTemplate's
@@ -141,3 +177,4 @@ class QtDisplayBoard(QWidget, UiElement):
             if widget is not None:
                 widget.deleteLater()
         self._value_labels.clear()
+        self._name_labels.clear()

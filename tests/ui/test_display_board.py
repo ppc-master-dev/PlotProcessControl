@@ -188,11 +188,82 @@ def test_rename_emits_config_changed(board, monkeypatch, qtbot):
         board._open_rename_dialog()
 
 
+# ── "Labels..." — per-field display labels ─────────────────────────────────────────
+
+def _fake_label_dialog(monkeypatch, accepted, result, captured=None):
+    from ppc.ui.widgets import display_board
+
+    def fake_init(self, labels, parent=None):
+        if captured is not None:
+            captured.update(labels)
+
+    monkeypatch.setattr(display_board.FieldLabelDialog, "__init__", fake_init)
+    monkeypatch.setattr(display_board.FieldLabelDialog, "exec", lambda self: int(accepted))
+    monkeypatch.setattr(display_board.FieldLabelDialog, "get_labels", lambda self: result)
+
+
+def test_menu_has_labels_action(board):
+    assert "Labels..." in [a.text() for a in board.get_menu().actions()]
+
+
+def test_label_dialog_without_rows_does_nothing(board, monkeypatch):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board.FieldLabelDialog, "__init__",
+        lambda *a, **kw: (_ for _ in ()).throw(AssertionError("dialog must not open")))
+    board._open_label_dialog()
+
+
+def test_label_dialog_offers_displayed_fields_with_their_labels(board, monkeypatch):
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    board.on_field_sample("r_lvl", 1000.0, 40.0)
+    board._labels["r_lvl"] = "Füllstand"
+    captured = {}
+    _fake_label_dialog(monkeypatch, False, {}, captured)
+
+    board._open_label_dialog()
+
+    assert captured == {"t_act": "", "r_lvl": "Füllstand"}
+
+
+def test_label_dialog_relabels_rows_and_emits_config_changed(board, monkeypatch, qtbot):
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    board.on_field_sample("r_lvl", 1000.0, 40.0)
+    board._labels["r_lvl"] = "old"
+    _fake_label_dialog(monkeypatch, True, {"t_act": "Temperatur", "r_lvl": ""})
+
+    with qtbot.waitSignal(board.configChanged, timeout=1000):
+        board._open_label_dialog()
+
+    assert board._name_labels["t_act"].text() == "Temperatur:"
+    assert board._name_labels["r_lvl"].text() == "r_lvl:"  # cleared label = field name again
+    assert board._labels == {"t_act": "Temperatur"}
+
+
+def test_label_dialog_cancel_changes_nothing(board, monkeypatch, qtbot):
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    _fake_label_dialog(monkeypatch, False, {"t_act": "Temperatur"})
+    with qtbot.assertNotEmitted(board.configChanged):
+        board._open_label_dialog()
+    assert board._name_labels["t_act"].text() == "t_act:"
+
+
+def test_label_survives_resubscribe(board, monkeypatch):
+    board._labels["t_act"] = "Temperatur"
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    _fake_dialog(monkeypatch, True, ["t_act"])
+    board._open_subscribe_dialog()
+
+    board.on_field_sample("t_act", 1001.0, 91.0)
+
+    assert board._name_labels["t_act"].text() == "Temperatur:"
+
+
 # ── load_settings() / save_settings() ───────────────────────────────────────────────
 
 def test_save_then_load_settings_roundtrip(board, qtbot):
     board._module_key = "display_board_test"
     board._name = "Reservoir Board"
+    board._labels = {"t_act": "Temperatur", "r_lvl": "Füllstand"}
     s = app_settings()
     board.save_settings(s)
 
@@ -202,6 +273,16 @@ def test_save_then_load_settings_roundtrip(board, qtbot):
     other.load_settings(s)
 
     assert other._name == "Reservoir Board"
+    assert other._labels == {"t_act": "Temperatur", "r_lvl": "Füllstand"}
+    s.remove("display_board_test")
+
+
+def test_cleared_label_is_not_persisted(board):
+    board._module_key = "display_board_test"
+    s = app_settings()
+    s.setValue("display_board_test/labels/t_act", "stale")
+    board.save_settings(s)  # board itself has no labels
+    assert not s.contains("display_board_test/labels/t_act")
     s.remove("display_board_test")
 
 
