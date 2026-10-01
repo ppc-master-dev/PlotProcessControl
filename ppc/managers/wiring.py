@@ -60,6 +60,10 @@ class Wiring:
                 continue
             for field in fields:
                 if field not in producers:
+                    # Only Filter outputs reach UI elements — without this, a subscribed field
+                    # nobody filters just never shows up, with no trace of why.
+                    self._log.warning("'%s' subscribes to '%s', but no active Filter produces it",
+                                      ui_key, field)
                     continue
                 signal = producers[field].filterOutput
                 slot   = elements[ui_key].on_field_sample

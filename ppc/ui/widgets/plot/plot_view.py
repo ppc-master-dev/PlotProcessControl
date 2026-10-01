@@ -20,6 +20,7 @@ _COLORS = [
     ( 50, 180,  80),
     (200, 150,  30),
 ]
+MAX_CURVES = len(_COLORS)  ##< Curves beyond this would repeat a color — the subscribe dialog caps here.
 
 ## @brief Scrolling time-series plot rendering. Displays one curve per field over a rolling
 ## time window. Curves are allocated lazily via allocate_curve() — this class has no opinion

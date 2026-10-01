@@ -6,10 +6,13 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QWidget, QLabel, QGridLayout, QMenu, QInputDialog
+from PySide6.QtWidgets import QWidget, QLabel, QGridLayout, QMenu
 from ppc.contracts import FieldSample
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.menu_dialogs import prompt_new_name
+from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
+
+MAX_FIELDS = 50  ##< Subscribe dialog cap — well above any real board, keeps the grid readable.
 
 ## @brief Displays the latest value of an arbitrary set of fields as a read-only label grid.
 ## Fields are not configured at construction time — a row is allocated lazily on first
@@ -37,6 +40,9 @@ class QtDisplayBoard(QWidget, UiElement):
         super().__init__()
         self._name = name
         self._value_labels: dict[str, QLabel] = {}
+        self._wiring = None  ##< Set post-construction via set_wiring() — gives "Subscribe to..."
+        ## a live list of fields active Filters produce. None until then (e.g. in tests), in
+        ## which case the dialog offers only fields already displayed.
 
         self._grid = QGridLayout()
         self.setLayout(self._grid)
@@ -60,6 +66,11 @@ class QtDisplayBoard(QWidget, UiElement):
     ## @brief Return the fields currently displayed (grows as new fields arrive).
     def get_fields(self) -> list[str]:
         return list(self._value_labels.keys())
+
+    ## @brief Give this board a reference to Wiring, for "Subscribe to..." to offer the fields
+    ## active Filters produce — same setter pattern as QtPlotTemplate.set_wiring().
+    def set_wiring(self, wiring):
+        self._wiring = wiring
 
     def _allocate_row(self, field: str):
         row = len(self._value_labels)
@@ -97,22 +108,26 @@ class QtDisplayBoard(QWidget, UiElement):
     def save_settings(self, s) -> None:
         s.setValue(f"{self.settings_group}/name", self._name)
 
-    ## @brief Prompt for a comma-separated field list to subscribe to.
-    ## @note Pre-fills from get_fields() — the fields that have actually delivered a sample
+    ## @brief Prompt for the set of fields to display, from a checklist of fields active Filters
+    ## produce plus whatever is already displayed — same selection source as QtPlotTemplate's
+    ## dialog. Only Filter outputs reach this board, so a free-text field without a Filter
+    ## behind it could never show up; the checklist makes that visible up front.
+    ## @note Pre-selects from get_fields() — the fields that have actually delivered a sample
     ## so far, not the true configured subscription (this widget doesn't own that state; it
-    ## lives in UiElementManager). Close enough once the board has been running a moment, but
-    ## can under-represent a freshly subscribed field that hasn't fired yet, or still list one
-    ## that was already unsubscribed if a sample arrived earlier in the session.
+    ## lives in UiElementManager). Can under-represent a freshly subscribed field that hasn't
+    ## fired yet.
     def _open_subscribe_dialog(self):
-        current = ", ".join(self.get_fields())
-        text, ok = QInputDialog.getText(
-            self, "Subscribe", "Fields (comma-separated):", text=current
-        )
-        if not ok:
+        current = self.get_fields()
+        available = self._wiring.get_available_filter_fields() if self._wiring is not None else []
+        items = sorted(set(available) | set(current))
+        if not items:
             return
-        fields = [f.strip() for f in text.split(",") if f.strip()]
+        dialog = MultiSelectDialog("Subscribe", "Fields:", items, current, parent=self,
+                                   max_selected=MAX_FIELDS)
+        if not dialog.exec():
+            return
         self._clear_display()
-        self.subscriptionChanged.emit(fields)
+        self.subscriptionChanged.emit(dialog.get_selected())
 
     ## @brief Remove every row from the grid and forget every field seen so far.
     ## @note Rows are only ever added lazily by _allocate_row(), never removed — without this,

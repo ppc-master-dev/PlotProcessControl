@@ -5,6 +5,7 @@
 ## @brief Unit tests for QtDisplayBoard.
 
 import pytest
+from unittest.mock import MagicMock
 from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.display_board import QtDisplayBoard
@@ -98,21 +99,50 @@ def test_menu_has_subscribe_action(board):
     assert "Subscribe to..." in titles
 
 
-def test_subscribe_dialog_emits_parsed_field_list(board, monkeypatch, qtbot):
+def _fake_dialog(monkeypatch, accepted, selected, captured=None):
     from ppc.ui.widgets import display_board
-    monkeypatch.setattr(
-        display_board.QInputDialog, "getText", lambda *a, **kw: ("t_act, r_lvl", True)
-    )
+
+    def fake_init(self, title, label, items, preselected, parent=None, max_selected=None):
+        if captured is not None:
+            captured.update(items=items, selected=preselected, max_selected=max_selected)
+
+    monkeypatch.setattr(display_board.MultiSelectDialog, "__init__", fake_init)
+    monkeypatch.setattr(display_board.MultiSelectDialog, "exec", lambda self: int(accepted))
+    monkeypatch.setattr(display_board.MultiSelectDialog, "get_selected", lambda self: selected)
+
+
+def test_subscribe_dialog_offers_available_and_current_fields_capped(board, monkeypatch):
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    wiring = MagicMock()
+    wiring.get_available_filter_fields.return_value = ["r_lvl", "t_set"]
+    board.set_wiring(wiring)
+    captured = {}
+    _fake_dialog(monkeypatch, False, [], captured)
+
+    board._open_subscribe_dialog()
+
+    assert captured == {"items": ["r_lvl", "t_act", "t_set"], "selected": ["t_act"],
+                        "max_selected": 50}
+
+
+def test_subscribe_dialog_without_wiring_or_fields_does_nothing(board, monkeypatch):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board.MultiSelectDialog, "__init__",
+        lambda *a, **kw: (_ for _ in ()).throw(AssertionError("dialog must not open — no items")))
+    board._open_subscribe_dialog()
+
+
+def test_subscribe_dialog_emits_selected_field_list(board, monkeypatch, qtbot):
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    _fake_dialog(monkeypatch, True, ["t_act", "r_lvl"])
     with qtbot.waitSignal(board.subscriptionChanged) as sig:
         board._open_subscribe_dialog()
     assert sig.args == [["t_act", "r_lvl"]]
 
 
 def test_subscribe_dialog_cancel_emits_nothing(board, monkeypatch, qtbot):
-    from ppc.ui.widgets import display_board
-    monkeypatch.setattr(
-        display_board.QInputDialog, "getText", lambda *a, **kw: ("t_act", False)
-    )
+    board.on_field_sample("t_act", 1000.0, 90.0)
+    _fake_dialog(monkeypatch, False, ["t_act"])
     with qtbot.assertNotEmitted(board.subscriptionChanged):
         board._open_subscribe_dialog()
 
@@ -120,9 +150,8 @@ def test_subscribe_dialog_cancel_emits_nothing(board, monkeypatch, qtbot):
 # ── reconfigure clears stale rows (found live: an unsubscribed field stayed frozen) ─
 
 def test_subscribe_dialog_clears_stale_field_no_longer_subscribed(board, monkeypatch):
-    from ppc.ui.widgets import display_board
     board.on_field_sample("t_act", 1000.0, 90.0)
-    monkeypatch.setattr(display_board.QInputDialog, "getText", lambda *a, **kw: ("r_lvl", True))
+    _fake_dialog(monkeypatch, True, ["r_lvl"])
 
     board._open_subscribe_dialog()
 
@@ -131,9 +160,8 @@ def test_subscribe_dialog_clears_stale_field_no_longer_subscribed(board, monkeyp
 
 
 def test_subscribe_dialog_cancel_does_not_clear_existing_rows(board, monkeypatch):
-    from ppc.ui.widgets import display_board
     board.on_field_sample("t_act", 1000.0, 90.0)
-    monkeypatch.setattr(display_board.QInputDialog, "getText", lambda *a, **kw: ("r_lvl", False))
+    _fake_dialog(monkeypatch, False, ["r_lvl"])
 
     board._open_subscribe_dialog()
 
@@ -141,9 +169,8 @@ def test_subscribe_dialog_cancel_does_not_clear_existing_rows(board, monkeypatch
 
 
 def test_field_re_allocates_a_fresh_row_after_reconfigure(board, monkeypatch):
-    from ppc.ui.widgets import display_board
     board.on_field_sample("t_act", 1000.0, 90.0)
-    monkeypatch.setattr(display_board.QInputDialog, "getText", lambda *a, **kw: ("r_lvl", True))
+    _fake_dialog(monkeypatch, True, ["r_lvl"])
     board._open_subscribe_dialog()
 
     board.on_field_sample("r_lvl", 1001.0, 42.0)

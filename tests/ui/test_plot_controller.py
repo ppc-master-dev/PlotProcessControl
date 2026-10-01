@@ -137,9 +137,10 @@ def test_subscribe_dialog_offers_available_and_current_fields(plot, monkeypatch,
     plot.set_wiring(wiring)
     captured = {}
 
-    def fake_init(self, title, label, items, selected, parent=None):
+    def fake_init(self, title, label, items, selected, parent=None, max_selected=None):
         captured["items"] = items
         captured["selected"] = selected
+        captured["max_selected"] = max_selected
 
     monkeypatch.setattr(plot_controller.MultiSelectDialog, "__init__", fake_init)
     monkeypatch.setattr(plot_controller.MultiSelectDialog, "exec", lambda self: 0)  # Rejected
@@ -148,6 +149,7 @@ def test_subscribe_dialog_offers_available_and_current_fields(plot, monkeypatch,
 
     assert captured["items"] == ["r_lvl", "t_act", "t_set"]
     assert captured["selected"] == ["t_act"]
+    assert captured["max_selected"] == 4  # one per distinct curve color
 
 
 def test_subscribe_dialog_accept_emits_selection_and_clears_plot(plot, monkeypatch, qtbot):

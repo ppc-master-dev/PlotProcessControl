@@ -13,7 +13,7 @@ from ppc.ui.atomic.field_buffer import FieldBuffer
 from ppc.ui.widgets.menu_dialogs import prompt_new_name
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
-from ppc.ui.widgets.plot.plot_view import PlotView
+from ppc.ui.widgets.plot.plot_view import PlotView, MAX_CURVES
 
 ## @defgroup ui UI Elements
 ## @brief How UI widgets are built: QtPlotTemplate and QtInputTemplate are discovered via Entry Points
@@ -174,7 +174,8 @@ class QtPlotTemplate(QWidget, UiElement):
         items = sorted(set(available) | set(current))
         if not items:
             return
-        dialog = MultiSelectDialog("Subscribe", "Fields:", items, current, parent=self)
+        dialog = MultiSelectDialog("Subscribe", "Fields:", items, current, parent=self,
+                                   max_selected=MAX_CURVES)
         if not dialog.exec():
             return
         self._clear_plot()

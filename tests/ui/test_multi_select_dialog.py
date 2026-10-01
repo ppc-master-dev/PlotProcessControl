@@ -42,3 +42,31 @@ def test_get_selected_reflects_manual_selection_change(qtbot):
     d._list.item(0).setSelected(False)
     d._list.item(2).setSelected(True)
     assert set(d.get_selected()) == {"r_lvl"}
+
+
+# ── max_selected ─────────────────────────────────────────────────────────────────
+
+def test_selection_beyond_max_is_undone(qtbot):
+    d = MultiSelectDialog("Title", "Label", ["a", "b", "c"], ["a", "b"], max_selected=2)
+    qtbot.addWidget(d)
+    d._list.item(2).setSelected(True)
+    assert d.get_selected() == ["a", "b"]
+
+
+def test_selection_within_max_after_deselect_is_kept(qtbot):
+    d = MultiSelectDialog("Title", "Label", ["a", "b", "c"], ["a", "b"], max_selected=2)
+    qtbot.addWidget(d)
+    d._list.item(0).setSelected(False)
+    d._list.item(2).setSelected(True)
+    assert d.get_selected() == ["b", "c"]
+
+
+def test_preselection_beyond_max_is_cut_in_list_order(qtbot):
+    d = MultiSelectDialog("Title", "Label", ["a", "b", "c"], ["a", "b", "c"], max_selected=2)
+    qtbot.addWidget(d)
+    assert d.get_selected() == ["a", "b"]
+
+
+def test_no_max_means_unbounded(qtbot):
+    d = _make(qtbot, ["a", "b", "c"], ["a", "b", "c"])
+    assert len(d.get_selected()) == 3

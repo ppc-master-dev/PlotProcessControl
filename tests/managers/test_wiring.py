@@ -104,6 +104,20 @@ def test_resolve_skips_missing_producer():
     plot.on_field_sample.connect.assert_not_called()
 
 
+def test_resolve_warns_about_subscribed_field_without_producer(caplog):
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {}
+    ui = _make_ui(
+        subscriptions={"display_board": ["t_set"]},
+        elements={"display_board": MagicMock()},
+    )
+
+    with caplog.at_level(logging.WARNING, logger='ppc.wiring'):
+        Wiring(MagicMock(), processing, ui).resolve()
+
+    assert "'display_board' subscribes to 't_set'" in caplog.text
+
+
 # ── input→connector connection ───────────────────────────────────────────────────
 
 def test_resolve_connects_input_to_connector_send():
