@@ -261,16 +261,18 @@ class ModuleManager(QObject):
     ## @note All three domain Managers each own a persistent submenu ("Connection"/
     ## "Processing"/"UI Widget") that hides itself via menuAction().setVisible() when empty —
     ## no conditional wrapping/omission here.
+    ## @note "Modules" comes first — adding/removing modules is the entry point to everything
+    ## the domain submenus below it then configure.
     def collect_menus(self) -> list:
         ppc = QMenu("PPC")
+        ppc.addMenu(self._registry.get_menu())
+        ppc.addSeparator()
         for m in self._connectors.collect_menus():
             ppc.addMenu(m)
         for m in self._processing.collect_menus():
             ppc.addMenu(m)
         for m in self._ui.collect_menus():
             ppc.addMenu(m)
-        ppc.addSeparator()
-        ppc.addMenu(self._registry.get_menu())
         return [ppc]
 
     ## @brief Add each connector's status widget to the given QStatusBar.

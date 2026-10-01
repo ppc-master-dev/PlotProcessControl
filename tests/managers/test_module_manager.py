@@ -230,6 +230,19 @@ def test_collect_menus_always_includes_registry_menu(manager):
     assert "Modules" in _submenu_titles(menus[0])
 
 
+def test_collect_menus_puts_modules_first(manager):
+    from PySide6.QtWidgets import QMenu
+    mgr, mock_registry, mock_connectors, mock_processing, mock_ui, _ = manager
+    mock_connectors.collect_menus.return_value = [QMenu("Connection")]
+    mock_processing.collect_menus.return_value = [QMenu("Processing")]
+    mock_ui.collect_menus.return_value = [QMenu("UI Widget")]
+    mock_registry.get_menu.return_value = QMenu("Modules")
+
+    (ppc,) = mgr.collect_menus()
+
+    assert _submenu_titles(ppc) == ["Modules", "Connection", "Processing", "UI Widget"]
+
+
 def test_collect_menus_adds_nothing_when_ui_contributes_no_menu(manager):
     # UiElementManager owns the "UI Widget" wrapper itself (mirrors
     # ProcessingManager's "Processing") and hides it via menuAction().setVisible() when empty
