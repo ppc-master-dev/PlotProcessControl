@@ -7,7 +7,7 @@
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QMenu, QInputDialog
+from PySide6.QtWidgets import QMenu, QInputDialog, QMessageBox
 from PySide6.QtGui import QAction
 
 from ppc.platform.app_identity import app_settings, settings_list, read_instances, write_instances
@@ -32,7 +32,7 @@ class ModuleRegistry(QObject):
     processorAdded    = Signal(str, str)  ##< (key, type) — emitted after a new Processor
     ## instance is persisted via "Add ...", so ModuleManager can instantiate it live.
     processorRemoved  = Signal(str)       ##< (key) — emitted after a Processor instance is
-    ## unchecked/removed, so ModuleManager can tear it down live.
+    ## removed via "Remove Processor...", so ModuleManager can tear it down live.
     uiElementAdded    = Signal(str, str)  ##< (key, type) — UI Element counterpart to
     ## processorAdded.
     uiElementRemoved  = Signal(str)       ##< (key) — UI Element counterpart to processorRemoved.
@@ -108,8 +108,8 @@ class ModuleRegistry(QObject):
     ## Clears each submenu's actions rather than recreating the QMenu objects themselves —
     ## avoids leaking a QMenu per refresh (submenus are actions' parents; clear() only drops
     ## the leaf QActions added here, none of which wrap further submenus).
-    ## @note Processors and UI Elements each show one checkable row per existing *instance*
-    ## (not per type) plus an "Add <type>..." action per available type — T089/T123's
+    ## @note Processors and UI Elements each list one row per existing *instance*
+    ## (not per type) plus "Add <type>..." and "Remove ..." actions — T089/T123's
     ## multi-instance model. Connectors stay one-checkbox-per-type — no use case yet for more
     ## than one instance of the same Connector type.
     ## @note The "Add ..." label reads the type class's `display_name` class attribute
@@ -130,35 +130,57 @@ class ModuleRegistry(QObject):
             act.toggled.connect(lambda checked, k=key: self._toggle_connector(k, checked))
             self._conn_menu.addAction(act)
 
-        self._proc_menu.clear()
-        for inst in read_instances(s, "processors/instances"):
-            act = QAction(inst["key"], self._proc_menu)
-            act.setCheckable(True)
-            act.setChecked(True)  # presence in the instance list is what "active" means
-            act.toggled.connect(
-                lambda checked, k=inst["key"]: None if checked else self._remove_processor_instance(k))
-            self._proc_menu.addAction(act)
-        self._proc_menu.addSeparator()
-        for type_key, cls in ModuleLoader.available('ppc.processors').items():
-            display = getattr(cls, 'display_name', type_key)
-            act_add = QAction(f"Add {display}...", self._proc_menu)
-            act_add.triggered.connect(lambda checked=False, t=type_key: self._add_processor_instance(t))
-            self._proc_menu.addAction(act_add)
+        self._populate_instance_menu(self._proc_menu, "processors/instances", 'ppc.processors',
+                                     self._add_processor_instance, self._remove_processor_instance,
+                                     "Remove Processor...")
+        self._populate_instance_menu(self._ui_menu, "ui_elements/instances", 'ppc.ui_elements',
+                                     self._add_ui_element_instance, self._remove_ui_element_instance,
+                                     "Remove UI Element...")
 
-        self._ui_menu.clear()
-        for inst in read_instances(s, "ui_elements/instances"):
-            act = QAction(inst["key"], self._ui_menu)
-            act.setCheckable(True)
-            act.setChecked(True)  # presence in the instance list is what "active" means
-            act.toggled.connect(
-                lambda checked, k=inst["key"]: None if checked else self._remove_ui_element_instance(k))
-            self._ui_menu.addAction(act)
-        self._ui_menu.addSeparator()
-        for type_key, cls in ModuleLoader.available('ppc.ui_elements').items():
+    ## @brief Fill one instance-based domain submenu: a greyed-out row per existing instance
+    ## (overview only), an "Add <type>..." action per available type and one "Remove ..."
+    ## action covering every instance.
+    ## @note Rows are disabled rather than checkable — a checkbox that deletes the instance and
+    ## its settings on uncheck was found not discoverable as a removal in live use. Removal goes
+    ## through one explicit, confirmed "Remove ..." dialog instead of a per-instance submenu,
+    ## which would need its own QMenu per row and leak those on every refresh (clear() only
+    ## drops actions, see _refresh_menu()).
+    def _populate_instance_menu(self, menu: QMenu, instances_group: str, entry_point_group: str,
+                                add: Callable[[str], None], remove: Callable[[str], None],
+                                remove_label: str):
+        menu.clear()
+        keys = [inst["key"] for inst in read_instances(app_settings(), instances_group)]
+        for key in keys:
+            act = QAction(key, menu)
+            act.setEnabled(False)
+            menu.addAction(act)
+        menu.addSeparator()
+        for type_key, cls in ModuleLoader.available(entry_point_group).items():
             display = getattr(cls, 'display_name', type_key)
-            act_add = QAction(f"Add {display}...", self._ui_menu)
-            act_add.triggered.connect(lambda checked=False, t=type_key: self._add_ui_element_instance(t))
-            self._ui_menu.addAction(act_add)
+            act_add = QAction(f"Add {display}...", menu)
+            act_add.triggered.connect(lambda checked=False, t=type_key: add(t))
+            menu.addAction(act_add)
+        act_remove = QAction(remove_label, menu)
+        act_remove.setEnabled(bool(keys))
+        act_remove.triggered.connect(
+            lambda checked=False: self._open_remove_dialog(instances_group, remove_label, remove))
+        menu.addAction(act_remove)
+
+    ## @brief Let the user pick instances to remove, confirm, then remove each via `remove`.
+    ## Reads the instance list fresh rather than from the menu build — it may have changed since.
+    def _open_remove_dialog(self, instances_group: str, title: str, remove: Callable[[str], None]):
+        keys = [inst["key"] for inst in read_instances(app_settings(), instances_group)]
+        dialog = MultiSelectDialog(title.rstrip("."), "Instances:", keys, [])
+        if not dialog.exec() or not dialog.get_selected():
+            return
+        selected = dialog.get_selected()
+        answer = QMessageBox.question(
+            None, title.rstrip("."),
+            "Remove " + ", ".join(selected) + "?\nTheir settings are deleted as well.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        for key in selected:
+            remove(key)
 
     def _toggle(self, setting_key: str, key: str, checked: bool):
         s = app_settings()

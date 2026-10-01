@@ -545,3 +545,105 @@ def test_add_without_live_fields_falls_back_to_name_prompt(registry, fake_multi_
     assert read_instances(s, "processors/instances") == [{"key": "data_filter_manual", "type": "data_filter"}]
     assert s.value("data_filter_manual/field") == "p_brew"
     s.remove("data_filter_manual")
+
+
+# ── "Remove ..." — explicit, confirmed removal ─────────────────────────────────────
+
+def _proc_menu_with(registry, instances):
+    write_instances(app_settings(), "processors/instances", instances)
+    with patch('ppc.managers.module_registry.ModuleLoader.available',
+               side_effect=[{"mqtt": None}, {"data_filter": None}, {"plot_t_act": None}]):
+        menu = registry.get_menu()
+    return next(a.menu() for a in menu.actions() if a.menu() and a.menu().title() == "Processors")
+
+
+def test_instance_rows_are_overview_only_not_checkable(registry):
+    proc_menu = _proc_menu_with(registry, [{"key": "data_filter", "type": "data_filter"}])
+    row = next(a for a in proc_menu.actions() if a.text() == "data_filter")
+    assert not row.isCheckable()
+    assert not row.isEnabled()
+
+
+@pytest.mark.parametrize("instances, enabled", [
+    ([{"key": "data_filter", "type": "data_filter"}], True),
+    ([], False),
+])
+def test_remove_action_enabled_only_with_instances(registry, instances, enabled):
+    proc_menu = _proc_menu_with(registry, instances)
+    act = next(a for a in proc_menu.actions() if a.text() == "Remove Processor...")
+    assert act.isEnabled() == enabled
+
+
+@pytest.fixture
+def fake_remove_dialogs(monkeypatch):
+    from ppc.managers import module_registry
+    state = {"accepted": True, "selected": [], "answer": module_registry.QMessageBox.StandardButton.Yes}
+
+    class FakeMultiSelect:
+        def __init__(self, title, label, items, selected, parent=None, max_selected=None):
+            state["items"] = items
+
+        def exec(self):
+            return state["accepted"]
+
+        def get_selected(self):
+            return state["selected"]
+
+    monkeypatch.setattr(module_registry, "MultiSelectDialog", FakeMultiSelect)
+    monkeypatch.setattr(module_registry.QMessageBox, "question", lambda *a, **kw: state["answer"])
+    return state
+
+
+def test_remove_dialog_removes_and_emits_each_confirmed_instance(registry, fake_remove_dialogs):
+    s = app_settings()
+    write_instances(s, "processors/instances",
+                    [{"key": "data_filter", "type": "data_filter"},
+                     {"key": "data_filter_t_set", "type": "data_filter"},
+                     {"key": "csv_writer", "type": "csv_writer"}])
+    fake_remove_dialogs["selected"] = ["data_filter", "csv_writer"]
+    removed = []
+    registry.processorRemoved.connect(removed.append)
+
+    registry._open_remove_dialog("processors/instances", "Remove Processor...",
+                                 registry._remove_processor_instance)
+
+    assert fake_remove_dialogs["items"] == ["data_filter", "data_filter_t_set", "csv_writer"]
+    assert removed == ["data_filter", "csv_writer"]
+    assert read_instances(s, "processors/instances") == [{"key": "data_filter_t_set", "type": "data_filter"}]
+
+
+@pytest.mark.parametrize("accepted, selected, confirmed", [
+    (False, ["data_filter"], True),   # dialog cancelled
+    (True, [], True),                 # nothing selected
+    (True, ["data_filter"], False),   # confirmation declined
+])
+def test_remove_dialog_aborts_without_removing(registry, fake_remove_dialogs, qtbot,
+                                               accepted, selected, confirmed):
+    from ppc.managers import module_registry
+    s = app_settings()
+    write_instances(s, "processors/instances", [{"key": "data_filter", "type": "data_filter"}])
+    fake_remove_dialogs.update(accepted=accepted, selected=selected)
+    if not confirmed:
+        fake_remove_dialogs["answer"] = module_registry.QMessageBox.StandardButton.No
+
+    with qtbot.assertNotEmitted(registry.processorRemoved):
+        registry._open_remove_dialog("processors/instances", "Remove Processor...",
+                                     registry._remove_processor_instance)
+
+    assert read_instances(s, "processors/instances") == [{"key": "data_filter", "type": "data_filter"}]
+
+
+def test_remove_ui_element_action_emits_ui_element_removed(registry, fake_remove_dialogs):
+    write_instances(app_settings(), "ui_elements/instances",
+                    [{"key": "plot_t_act", "type": "plot_t_act"}])
+    with patch('ppc.managers.module_registry.ModuleLoader.available',
+               side_effect=[{"mqtt": None}, {"csv_writer": None}, {"plot_t_act": None}]):
+        menu = registry.get_menu()
+    ui_menu = next(a.menu() for a in menu.actions() if a.menu() and a.menu().title() == "UI Elements")
+    fake_remove_dialogs["selected"] = ["plot_t_act"]
+    removed = []
+    registry.uiElementRemoved.connect(removed.append)
+
+    next(a for a in ui_menu.actions() if a.text() == "Remove UI Element...").trigger()
+
+    assert removed == ["plot_t_act"]

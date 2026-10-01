@@ -126,7 +126,7 @@ class ModuleManager(QObject):
         self._wiring.reset()
         self._wiring.resolve()
 
-    ## @brief Live counterpart to unchecking a Processor instance in the Modules menu.
+    ## @brief Live counterpart to removing a Processor instance via the Modules menu.
     ## Disconnects configChanged explicitly rather than relying on GC — the instance may still
     ## be briefly referenced elsewhere (e.g. a pending Qt event) after this call returns.
     def _on_processor_removed(self, key: str):
@@ -160,7 +160,7 @@ class ModuleManager(QObject):
         else:
             self.inputWidgetAdded.emit(w)
 
-    ## @brief Live counterpart to unchecking a UI Element instance in the Modules menu.
+    ## @brief Live counterpart to removing a UI Element instance via the Modules menu.
     ## Disconnects subscriptionChanged/configChanged explicitly rather than relying on GC, same
     ## reasoning as _on_processor_removed(). Uses disconnect() with no target — these are
     ## per-instance bound signals (not shared across elements), so dropping every slot on this
