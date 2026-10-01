@@ -422,3 +422,126 @@ def test_toggle_connector_persists_and_emits_when_unchecked(registry, qtbot):
 
     assert s.value("modules/connectors") == ["mqtt"]
     assert blocker.args == ["serial", False]
+
+
+# ── "Add ..." with live fields — one instance per selected field ───────────────
+
+class _FakeMultiSelect:
+    selected: list[str] = []
+    accepted = True
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def exec(self):
+        return self.accepted
+
+    def get_selected(self):
+        return list(self.selected)
+
+
+@pytest.fixture
+def fake_multi_select(monkeypatch):
+    from ppc.managers import module_registry
+    _FakeMultiSelect.selected = []
+    _FakeMultiSelect.accepted = True
+    monkeypatch.setattr(module_registry, "MultiSelectDialog", _FakeMultiSelect)
+    monkeypatch.setattr(module_registry.QInputDialog, "getText", lambda *a, **kw: ("", True))
+    monkeypatch.setattr(module_registry.QInputDialog, "getDouble", lambda *a, **kw: (1.0, True))
+    monkeypatch.setattr(module_registry.QInputDialog, "getInt", lambda *a, **kw: (3, True))
+    return _FakeMultiSelect
+
+
+def test_add_with_live_fields_creates_one_instance_per_selected_field(registry, fake_multi_select):
+    fake_multi_select.selected = ["t_act", "r_lvl"]
+    registry.set_field_source(lambda: ["r_lvl", "t_act", "t_set"])
+    s = app_settings()
+    write_instances(s, "processors/instances", [])
+
+    registry._add_processor_instance("data_filter")
+
+    instances = read_instances(s, "processors/instances")
+    assert instances == [{"key": "data_filter_t_act", "type": "data_filter"},
+                         {"key": "data_filter_r_lvl", "type": "data_filter"}]
+    assert s.value("data_filter_t_act/field") == "t_act"
+    assert s.value("data_filter_r_lvl/field") == "r_lvl"
+    assert int(s.value("data_filter_r_lvl/window")) == 3
+    for key in ("data_filter_t_act", "data_filter_r_lvl"):
+        s.remove(key)
+
+
+def test_add_with_live_fields_does_not_prompt_for_name_or_field(registry, fake_multi_select, monkeypatch):
+    from ppc.managers import module_registry
+    labels = []
+    monkeypatch.setattr(module_registry.QInputDialog, "getText",
+                        lambda *a, **kw: labels.append(a[2]) or ("", True))
+    fake_multi_select.selected = ["t_act"]
+    registry.set_field_source(lambda: ["t_act"])
+    s = app_settings()
+    write_instances(s, "processors/instances", [])
+
+    registry._add_processor_instance("data_filter")
+
+    assert labels == ["max_delta (empty = disabled):"]
+    s.remove("data_filter_t_act")
+
+
+def test_add_with_live_fields_suffixes_key_already_taken(registry, fake_multi_select):
+    fake_multi_select.selected = ["t_act"]
+    registry.set_field_source(lambda: ["t_act"])
+    s = app_settings()
+    write_instances(s, "processors/instances", [{"key": "data_filter_t_act", "type": "data_filter"}])
+
+    registry._add_processor_instance("data_filter")
+
+    keys = [inst["key"] for inst in read_instances(s, "processors/instances")]
+    assert keys == ["data_filter_t_act", "data_filter_t_act_2"]
+    s.remove("data_filter_t_act_2")
+
+
+def test_add_with_live_fields_emits_processor_added_per_instance(registry, fake_multi_select, qtbot):
+    fake_multi_select.selected = ["t_act", "r_lvl"]
+    registry.set_field_source(lambda: ["r_lvl", "t_act"])
+    write_instances(app_settings(), "processors/instances", [])
+    emitted = []
+    registry.processorAdded.connect(lambda key, type_: emitted.append((key, type_)))
+
+    registry._add_processor_instance("data_filter")
+
+    assert emitted == [("data_filter_t_act", "data_filter"), ("data_filter_r_lvl", "data_filter")]
+    for key, _ in emitted:
+        app_settings().remove(key)
+
+
+@pytest.mark.parametrize("accepted, selected", [(False, ["t_act"]), (True, [])])
+def test_add_with_live_fields_cancel_or_empty_selection_persists_nothing(
+        registry, fake_multi_select, qtbot, accepted, selected):
+    fake_multi_select.accepted = accepted
+    fake_multi_select.selected = selected
+    registry.set_field_source(lambda: ["t_act"])
+    s = app_settings()
+    write_instances(s, "processors/instances", [])
+
+    with qtbot.assertNotEmitted(registry.processorAdded):
+        registry._add_processor_instance("data_filter")
+
+    assert read_instances(s, "processors/instances") == []
+
+
+def test_add_without_live_fields_falls_back_to_name_prompt(registry, fake_multi_select, monkeypatch):
+    from ppc.managers import module_registry
+    monkeypatch.setattr(
+        module_registry.QInputDialog, "getText",
+        lambda *a, **kw: ("data_filter_manual", True) if "name" in a[2].lower()
+        else ("", True) if "max_delta" in a[2].lower()
+        else ("p_brew", True)
+    )
+    registry.set_field_source(lambda: [])
+    s = app_settings()
+    write_instances(s, "processors/instances", [])
+
+    registry._add_processor_instance("data_filter")
+
+    assert read_instances(s, "processors/instances") == [{"key": "data_filter_manual", "type": "data_filter"}]
+    assert s.value("data_filter_manual/field") == "p_brew"
+    s.remove("data_filter_manual")

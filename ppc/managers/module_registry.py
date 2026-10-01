@@ -4,6 +4,8 @@
 ## @file
 ## @brief Qt wrapper around ModuleLoader — first-run setup and runtime module menu.
 
+from collections.abc import Callable
+
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu, QInputDialog
 from PySide6.QtGui import QAction
@@ -11,6 +13,7 @@ from PySide6.QtGui import QAction
 from ppc.platform.app_identity import app_settings, settings_list, read_instances, write_instances
 from ppc.managers.module_loader import ModuleLoader
 from ppc.managers.module_setup_dialog import ModuleSetupDialog
+from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 from ppc.config import PROCESSOR_CONFIG, UI_CONFIG
 
 
@@ -47,6 +50,15 @@ class ModuleRegistry(QObject):
         self._conn_menu: QMenu | None = None
         self._proc_menu: QMenu | None = None
         self._ui_menu: QMenu | None = None
+        self._field_source: Callable[[], list[str]] | None = None  ##< Set post-construction
+        ## via set_field_source() — live list of fields arriving from Connectors, offered as a
+        ## multi-selection when adding a type with a "field" bootstrap kwarg. None until then.
+
+    ## @brief Give "Add ..." a live source of incoming field names.
+    ## @note Setter, not a constructor param — ModuleManager builds this registry (and runs
+    ## check_first_run()) before Wiring exists; it calls this once Wiring is constructed.
+    def set_field_source(self, source: Callable[[], list[str]]):
+        self._field_source = source
 
     ## @brief Show setup dialog if no module selection exists in QSettings.
     ## On cancel: write all available modules as default so the dialog
@@ -172,9 +184,6 @@ class ModuleRegistry(QObject):
     ## @param type_           Entry Point key of the type being instantiated.
     ## @param type_config     PROCESSOR_CONFIG or UI_CONFIG — bootstrap kwargs keyed by type.
     ## @param dialog_title    Shown on the "Instance name" prompt, e.g. "Add Processor".
-    ## @return The new instance's key on success, None if cancelled anywhere or the key
-    ## collides with an existing one — lets a caller (see _add_processor_instance()) know
-    ## whether to emit its live-add signal.
     ## @note Generic over the bootstrap dict's value types (str/bool/int/float/None) rather than
     ## knowing what "field"/"min_val" mean — this is what lets it work for any module type
     ## without ModuleRegistry needing type-specific knowledge, at the cost of only supporting
@@ -185,42 +194,69 @@ class ModuleRegistry(QObject):
     ## list-valued, which this loop can't prompt for anyway; a new instance starts from the
     ## type's default subscription, adjustable afterward via the widget's own "Subscribe to..."
     ## dialog (T123).
-    def _add_instance(self, instances_group: str, type_: str, type_config: dict, dialog_title: str) -> str | None:
+    ## @note A "field" bootstrap kwarg is the one exception to staying type-agnostic: when the
+    ## field source (see set_field_source()) already knows live fields, the name prompt and
+    ## the "field" prompt are replaced by one multi-selection over those fields, and one
+    ## instance is created per selected field, keyed "<type>_<field>". The remaining kwargs are
+    ## prompted once and shared by all of them. One instance per field rather than one
+    ## instance over several fields: range/window/outlier threshold describe a single physical
+    ## signal and have no meaningful shared value across e.g. °C and bar. With no live fields
+    ## known yet (nothing received), it falls back to the name + free-text prompt.
+    ## @return The new instances' keys — empty if cancelled anywhere or the typed key collides
+    ## with an existing one — lets a caller (see _add_processor_instance()) know which
+    ## live-add signals to emit.
+    def _add_instance(self, instances_group: str, type_: str, type_config: dict, dialog_title: str) -> list[str]:
         s = app_settings()
         instances = read_instances(s, instances_group)
         existing_keys = {inst["key"] for inst in instances}
-        suggested = type_ if type_ not in existing_keys else self._unique_instance_key(type_, existing_keys)
-        key, ok = QInputDialog.getText(None, dialog_title, "Instance name:", text=suggested)
-        if not ok or not key or key in existing_keys:
-            return None
+        bootstrap = {k: v for k, v in type_config.get(type_, {}).items() if k != 'subscribe'}
+
+        available = self._field_source() if self._field_source is not None and 'field' in bootstrap else []
+        if available:
+            dialog = MultiSelectDialog(dialog_title, "Fields (one instance each):", available, [])
+            if not dialog.exec() or not dialog.get_selected():
+                return []
+            del bootstrap['field']
+            per_key: dict[str, dict] = {}
+            for field in dialog.get_selected():
+                candidate = f"{type_}_{field}"
+                key = candidate if candidate not in existing_keys else self._unique_instance_key(candidate, existing_keys)
+                existing_keys.add(key)
+                per_key[key] = {"field": field}
+            prompt_title_key = type_
+        else:
+            suggested = type_ if type_ not in existing_keys else self._unique_instance_key(type_, existing_keys)
+            key, ok = QInputDialog.getText(None, dialog_title, "Instance name:", text=suggested)
+            if not ok or not key or key in existing_keys:
+                return []
+            per_key = {key: {}}
+            prompt_title_key = key
 
         values = {}
-        for field_name, default in type_config.get(type_, {}).items():
-            if field_name == 'subscribe':
-                continue
-            value, ok = self._prompt_bootstrap_value(key, field_name, default)
+        for field_name, default in bootstrap.items():
+            value, ok = self._prompt_bootstrap_value(prompt_title_key, field_name, default)
             if not ok:
-                return None
+                return []
             values[field_name] = value
 
-        instances.append({"key": key, "type": type_})
+        instances.extend({"key": key, "type": type_} for key in per_key)
         write_instances(s, instances_group, instances)
-        for field_name, value in values.items():
-            s.setValue(f"{key}/{field_name}", value)
-        return key
+        for key, own_values in per_key.items():
+            for field_name, value in (values | own_values).items():
+                s.setValue(f"{key}/{field_name}", value)
+        return list(per_key)
 
-    ## @brief Add a new Processor instance — thin wrapper over _add_instance(). Emits
-    ## processorAdded so ModuleManager instantiates it live instead of on next restart.
+    ## @brief Add new Processor instance(s) — thin wrapper over _add_instance(). Emits
+    ## processorAdded per instance so ModuleManager instantiates them live instead of on next
+    ## restart.
     def _add_processor_instance(self, type_: str):
-        key = self._add_instance("processors/instances", type_, PROCESSOR_CONFIG, "Add Processor")
-        if key is not None:
+        for key in self._add_instance("processors/instances", type_, PROCESSOR_CONFIG, "Add Processor"):
             self.processorAdded.emit(key, type_)
 
     ## @brief Add a new UI Element instance — thin wrapper over _add_instance() (T123). Emits
     ## uiElementAdded so ModuleManager instantiates it live instead of on next restart.
     def _add_ui_element_instance(self, type_: str):
-        key = self._add_instance("ui_elements/instances", type_, UI_CONFIG, "Add UI Element")
-        if key is not None:
+        for key in self._add_instance("ui_elements/instances", type_, UI_CONFIG, "Add UI Element"):
             self.uiElementAdded.emit(key, type_)
 
     ## @brief Prompt for one bootstrap kwarg, choosing the QInputDialog variant by the default

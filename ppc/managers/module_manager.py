@@ -75,6 +75,7 @@ class ModuleManager(QObject):
         self._ui         = UiElementManager(parent=self)
         self._ui.load_settings()
         self._wiring     = Wiring(self._connectors, self._processing, self._ui)
+        self._registry.set_field_source(self._wiring.get_available_connector_fields)
         self._wire()
         self._connectors.load_settings()
         self._registry.processorAdded.connect(self._on_processor_added)

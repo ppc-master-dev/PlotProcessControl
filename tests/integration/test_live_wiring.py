@@ -110,3 +110,40 @@ def test_feedback_echo_reaches_input_through_live_added_filter(clean_settings, q
     manager._connectors.dataReady.emit({"t_set": 90.0, "time": 2.0})
 
     assert input_widget._buffer.latest() == 90.0  # window=1: the echo, not a running mean
+
+
+## @brief "Add Filter..." over live fields, end to end: one multi-selection creates one Filter
+## per field, each processorAdded runs through the real ModuleManager live-add path, and a
+## Display Board subscribed to those fields then shows every one of them — not just the one
+## field the default Filter happened to cover.
+def test_add_filters_from_live_fields_reach_display_board(clean_settings, qtbot, monkeypatch):
+    from ppc.managers import module_registry
+    from ppc.ui.widgets.display_board import QtDisplayBoard
+
+    class FakeMultiSelect:
+        def __init__(self, title, label, items, selected, parent=None, max_selected=None):
+            assert items == ["p_brew", "r_lvl", "t_act"]
+
+        def exec(self):
+            return 1
+
+        def get_selected(self):
+            return ["p_brew", "r_lvl"]
+
+    monkeypatch.setattr(module_registry, "MultiSelectDialog", FakeMultiSelect)
+    monkeypatch.setattr(module_registry.QInputDialog, "getText", lambda *a, **kw: ("", True))
+    monkeypatch.setattr(module_registry.QInputDialog, "getDouble",
+                        lambda *a, **kw: (0.0 if "min" in a[2] else 1000.0, True))
+    monkeypatch.setattr(module_registry.QInputDialog, "getInt", lambda *a, **kw: (1, True))
+    window = main_module.MainWindow()
+    qtbot.addWidget(window)
+    manager = window.module_manager
+    (board,) = [w for w in manager.get_plot_widgets() if isinstance(w, QtDisplayBoard)]
+    manager._connectors.dataReady.emit({"t_act": 90.0, "r_lvl": 40.0, "p_brew": 9.0, "time": 1.0})
+
+    manager._registry._add_processor_instance("data_filter")
+    board.subscriptionChanged.emit(["t_act", "r_lvl", "p_brew"])
+    manager._connectors.dataReady.emit({"t_act": 91.0, "r_lvl": 41.0, "p_brew": 9.5, "time": 2.0})
+
+    assert set(board.get_fields()) == {"t_act", "r_lvl", "p_brew"}
+    assert board._value_labels["p_brew"].text() == "9.50"
