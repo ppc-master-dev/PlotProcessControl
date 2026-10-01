@@ -73,3 +73,13 @@ def test_accept_ignores_parameters_of_inactive_modes(qtbot):
     d = _make(qtbot, {"t_act": AxisSettings(AxisMode.AUTO, 50.0, 10.0, "", -1.0)})
     d.accept()
     assert d.result() == AxisDialog.DialogCode.Accepted
+
+
+def test_get_axes_returns_real_axis_mode_members(qtbot):
+    # Regression: QComboBox returned item data as plain str — equal to the member, so ==
+    # checks passed, but save_settings() crashed on .value in the running app.
+    d = _make(qtbot, {"t_act": AxisSettings(), "r_lvl": AxisSettings()})
+    _select(d._rows["r_lvl"][1], AxisMode.MEAN)
+    modes = [a.mode for a in d.get_axes().values()]
+    assert all(type(m) is AxisMode for m in modes)
+

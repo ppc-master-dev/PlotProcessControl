@@ -95,8 +95,10 @@ class AxisDialog(QDialog):
         delta.setEnabled(current == AxisMode.MEAN)
 
     ## @brief Return the edited settings per field, in the order passed in.
+    ## @note AxisMode(...) is required: QComboBox hands item data of a str-Enum back as a plain
+    ## str, which compares equal to the member but has no .value.
     def get_axes(self) -> dict[str, AxisSettings]:
-        return {field: AxisSettings(mode.currentData(), y_min.value(), y_max.value(),
+        return {field: AxisSettings(AxisMode(mode.currentData()), y_min.value(), y_max.value(),
                                     label.text().strip(), delta.value())
                 for field, (label, mode, y_min, y_max, delta) in self._rows.items()}
 

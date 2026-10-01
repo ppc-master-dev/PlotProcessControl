@@ -164,3 +164,40 @@ def test_second_plot_added_via_registry_gets_distinguishable_menu(clean_settings
     ui_menu = next(a.menu() for a in ppc_menu.actions() if a.text() == "UI Widget")
     titles = [a.text() for a in ui_menu.actions()]
     assert "plot_2" in titles
+
+
+## @brief Found live: setting a plot axis via "Axes..." crashed save_settings() (combo data came
+## back as plain str, not AxisMode) and nothing was persisted. Goes through the real dialog —
+## only exec() is replaced — the real save path and a fresh MainWindow reading it back.
+def test_plot_axis_settings_survive_restart_through_real_dialog(clean_settings, qtbot, monkeypatch):
+    from ppc.ui.widgets.plot import plot_controller
+    from ppc.ui.widgets.plot.axis_dialog import AxisMode, AxisSettings, AxisDialog
+    from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
+
+    def edit_and_accept(dialog):
+        label, mode, _, _, delta = dialog._rows["t_act"]
+        label.setText("Temperatur")
+        mode.setCurrentIndex(mode.findData(AxisMode.MEAN))
+        delta.setValue(4.0)
+        return 1
+
+    monkeypatch.setattr(AxisDialog, "exec", edit_and_accept)
+
+    def plot_of(window):
+        return next(p for p in window.module_manager.get_plot_widgets() if isinstance(p, QtPlotTemplate))
+
+    window = main_module.MainWindow()
+    qtbot.addWidget(window)
+    window.module_manager._connectors.dataReady.emit({"t_act": 90.0, "time": 1.0})
+    plot_of(window)._open_axis_dialog()
+
+    restarted = main_module.MainWindow()
+    qtbot.addWidget(restarted)
+    plot = plot_of(restarted)
+    restarted.module_manager._connectors.dataReady.emit({"t_act": 90.0, "time": 2.0})
+
+    assert plot._axes["t_act"] == AxisSettings(AxisMode.MEAN, 0.0, 100.0, "Temperatur", 4.0)
+    assert plot._view.getAxis('left').labelText == "Temperatur"
+    item = plot._view.plotItem
+    assert item is not None and item.vb is not None
+    assert item.vb.viewRange()[1] == pytest.approx([85.7, 94.3])  # 90 ± 4, +3 %, rounded
