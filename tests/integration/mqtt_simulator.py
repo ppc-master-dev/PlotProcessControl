@@ -8,7 +8,6 @@ import math
 import time
 import threading
 import paho.mqtt.client as mqtt
-import pytest
 
 ## @brief Publishes synthetic InfluxDB Line Protocol payloads to a local MQTT broker.
 ## Use publish() for deterministic single-shot test payloads or start_stream() for
@@ -78,15 +77,3 @@ class MqttSimulator:
             })
             time.sleep(interval)
             t += 1
-
-
-## @brief pytest fixture: connected MqttSimulator, skipped automatically when broker is down.
-@pytest.fixture
-def mqtt_simulator():
-    sim = MqttSimulator()
-    try:
-        sim.connect()
-    except OSError:
-        pytest.skip("MQTT broker not reachable — integration test skipped")
-    yield sim
-    sim.disconnect()

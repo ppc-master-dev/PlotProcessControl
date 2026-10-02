@@ -1,7 +1,10 @@
+import os
+import shutil
 import socket
 import subprocess
 import threading
 import time
+from pathlib import Path
 import pytest
 from ppc.connectors.atomic.mqtt import MqttController
 from tests.integration.mqtt_simulator import MqttSimulator
@@ -15,10 +18,26 @@ def test_port():
     return _TEST_PORT
 
 
+## The Windows installer puts mosquitto under %ProgramFiles% but not on PATH.
+def _find_mosquitto() -> str | None:
+    exe = shutil.which("mosquitto")
+    if exe is not None:
+        return exe
+    program_files = os.environ.get("ProgramFiles")
+    if program_files is not None:
+        candidate = Path(program_files) / "mosquitto" / "mosquitto.exe"
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
 @pytest.fixture(scope="session")
 def mqtt_broker():
+    exe = _find_mosquitto()
+    if exe is None:
+        pytest.skip("mosquitto not found — MQTT integration tests skipped")
     proc = subprocess.Popen(
-        ["mosquitto", "-p", str(_TEST_PORT)],
+        [exe, "-p", str(_TEST_PORT)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -29,6 +48,10 @@ def mqtt_broker():
             break
         except OSError:
             time.sleep(0.05)
+    else:
+        proc.terminate()
+        proc.wait()
+        pytest.fail(f"mosquitto started but port {_TEST_PORT} never opened")
     yield
     proc.terminate()
     proc.wait()
