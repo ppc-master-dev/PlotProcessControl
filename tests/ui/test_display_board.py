@@ -6,6 +6,7 @@
 
 import pytest
 from unittest.mock import MagicMock
+from ppc.contracts import FieldSample, TextSample
 from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.display_board import QtDisplayBoard
@@ -49,6 +50,123 @@ def test_on_field_sample_shows_latest_value_only(board):
     board.on_field_sample("t_act", 1000.0, 90.0)
     board.on_field_sample("t_act", 1001.0, 91.0)
     assert board._value_labels["t_act"].text() == "91.00"
+
+
+# ── text values ───────────────────────────────────────────────────────────────────
+
+def test_display_board_accepts_numbers_and_text(board):
+    assert board.accepted_samples == (FieldSample, TextSample)
+
+
+def test_text_value_is_shown_as_is(board):
+    board.on_field_sample("boil", 1000.0, "HEATING")
+    assert board._value_labels["boil"].text() == "HEATING"
+
+
+def test_empty_text_value_replaces_previous_text(board):
+    board.on_field_sample("boil_err", 1000.0, "OUT_OF_RANGE")
+    board.on_field_sample("boil_err", 1001.0, "")
+    assert board._value_labels["boil_err"].text() == ""
+
+
+# ── staleness ─────────────────────────────────────────────────────────────────────
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def clocked_board(board):
+    board._clock = FakeClock()
+    board._stale_after = 15
+    return board
+
+
+def test_row_is_blanked_and_greyed_after_timeout(clocked_board):
+    clocked_board.on_field_sample("boil_err", 1000.0, "OUT_OF_RANGE")
+    clocked_board._clock.now = 15.1
+    clocked_board._blank_stale_rows()
+    label = clocked_board._value_labels["boil_err"]
+    assert label.text() == "—"
+    assert not label.isEnabled()
+
+
+def test_row_within_timeout_keeps_its_value(clocked_board):
+    clocked_board.on_field_sample("t_act", 1000.0, 93.1)
+    clocked_board._clock.now = 15.0
+    clocked_board._blank_stale_rows()
+    assert clocked_board._value_labels["t_act"].text() == "93.10"
+    assert clocked_board._value_labels["t_act"].isEnabled()
+
+
+def test_only_the_silent_row_is_blanked(clocked_board):
+    clocked_board.on_field_sample("boil_err", 1000.0, "OUT_OF_RANGE")
+    clocked_board._clock.now = 10.0
+    clocked_board.on_field_sample("boil", 1010.0, "READY")
+    clocked_board._clock.now = 20.0
+    clocked_board._blank_stale_rows()
+    assert clocked_board._value_labels["boil_err"].text() == "—"
+    assert clocked_board._value_labels["boil"].text() == "READY"
+
+
+def test_next_sample_revives_a_blanked_row(clocked_board):
+    clocked_board.on_field_sample("t_act", 1000.0, 93.1)
+    clocked_board._clock.now = 20.0
+    clocked_board._blank_stale_rows()
+    clocked_board.on_field_sample("t_act", 1020.0, 94.0)
+    assert clocked_board._value_labels["t_act"].text() == "94.00"
+    assert clocked_board._value_labels["t_act"].isEnabled()
+
+
+def test_zero_timeout_never_blanks(clocked_board):
+    clocked_board._stale_after = 0
+    clocked_board.on_field_sample("t_act", 1000.0, 93.1)
+    clocked_board._clock.now = 1e6
+    clocked_board._blank_stale_rows()
+    assert clocked_board._value_labels["t_act"].text() == "93.10"
+
+
+def test_stale_timer_runs_and_drives_the_check(clocked_board):
+    assert clocked_board._stale_timer.isActive()
+    clocked_board.on_field_sample("t_act", 1000.0, 93.1)
+    clocked_board._clock.now = 20.0
+    clocked_board._stale_timer.timeout.emit()
+    assert clocked_board._value_labels["t_act"].text() == "—"
+
+
+## @note Rows are torn down on resubscribe — a leftover arrival time would point the next check
+## at a label that no longer exists.
+def test_staleness_check_after_resubscribe_does_not_touch_removed_rows(clocked_board, monkeypatch):
+    clocked_board.on_field_sample("t_act", 1000.0, 93.1)
+    _fake_dialog(monkeypatch, True, ["r_lvl"])
+    clocked_board._open_subscribe_dialog()
+    clocked_board._clock.now = 20.0
+    clocked_board._blank_stale_rows()
+    assert clocked_board.get_fields() == []
+
+
+def test_menu_has_stale_after_action(board):
+    assert "Stale After..." in [a.text() for a in board.get_menu().actions()]
+
+
+def test_stale_dialog_sets_timeout_and_emits_config_changed(board, monkeypatch, qtbot):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board.QInputDialog, "getInt", lambda *a, **kw: (30, True))
+    with qtbot.waitSignal(board.configChanged, timeout=1000):
+        board._open_stale_dialog()
+    assert board._stale_after == 30
+
+
+def test_stale_dialog_cancel_keeps_timeout(board, monkeypatch, qtbot):
+    from ppc.ui.widgets import display_board
+    monkeypatch.setattr(display_board.QInputDialog, "getInt", lambda *a, **kw: (30, False))
+    with qtbot.assertNotEmitted(board.configChanged):
+        board._open_stale_dialog()
+    assert board._stale_after == 15
 
 
 # ── contract shape ────────────────────────────────────────────────────────────────
@@ -264,6 +382,7 @@ def test_save_then_load_settings_roundtrip(board, qtbot):
     board._module_key = "display_board_test"
     board._name = "Reservoir Board"
     board._labels = {"t_act": "Temperatur", "r_lvl": "Füllstand"}
+    board._stale_after = 42
     s = app_settings()
     board.save_settings(s)
 
@@ -274,6 +393,7 @@ def test_save_then_load_settings_roundtrip(board, qtbot):
 
     assert other._name == "Reservoir Board"
     assert other._labels == {"t_act": "Temperatur", "r_lvl": "Füllstand"}
+    assert other._stale_after == 42
     s.remove("display_board_test")
 
 
@@ -291,3 +411,4 @@ def test_load_settings_keeps_constructor_default_when_nothing_persisted(board):
     s.remove(board.settings_group)
     board.load_settings(s)
     assert board._name == "TestBoard"
+    assert board._stale_after == 15

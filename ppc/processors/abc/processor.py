@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 class Processor:
 
     input_type  = None  ##< ContractDict for all current processors.
-    output_type = None  ##< FieldSample for filters, None for sinks.
+    output_type = None  ##< FieldSample or TextSample for filters, None for sinks.
 
     _module_key: str | None = None  ##< Set by ModuleLoader.instantiate()/instantiate_instances()
     ## to this instance's unique settings identity (the Entry Point key, or the instance key for

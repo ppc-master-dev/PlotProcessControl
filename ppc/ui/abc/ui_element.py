@@ -5,6 +5,7 @@
 ## @brief Shared interface contract for all UI element modules (Plot/Input/DisplayBoard).
 
 from typing import TYPE_CHECKING
+from ppc.contracts import FieldSample
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QMenu
@@ -23,6 +24,9 @@ class UiElement:
 
     input_type   = None  ##< FieldSample for all current UI elements that consume data.
     output_type  = None  ##< SetPoint for elements that also produce output, None for pure sinks.
+    accepted_samples: tuple[type, ...] = (FieldSample,)  ##< Every sample shape Wiring may
+    ## connect to on_field_sample() — input_type is the one ModuleLoader checks, this is the full
+    ## set. Numeric only by default; an element that can show text adds TextSample.
 
     _module_key: str | None = None  ##< Set by ModuleLoader.instantiate_instances() to this
     ## instance's unique settings identity (the Entry Point type for single-instance bootstraps,
@@ -44,7 +48,7 @@ class UiElement:
     ## an unreachable stub.
     ## @param field     Field name.
     ## @param timestamp Unix timestamp in seconds.
-    ## @param value     Numeric value.
+    ## @param value     Numeric value; a str for elements whose accepted_samples include TextSample.
     def on_field_sample(self, field: str, timestamp: float, value: float) -> None: ...
 
     ## @brief Return this element's runtime-configuration QMenu, or None if it has none.

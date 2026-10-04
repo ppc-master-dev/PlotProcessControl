@@ -7,7 +7,7 @@
 import logging
 from importlib.metadata import entry_points
 
-from ppc.contracts import ContractDict, FieldSample, SetPoint
+from ppc.contracts import ContractDict, FieldSample, SetPoint, TextSample
 
 _log = logging.getLogger('ppc.module_loader')
 
@@ -19,7 +19,7 @@ _log = logging.getLogger('ppc.module_loader')
 ## Groups not listed here are not checked.
 _GROUP_CONTRACTS: dict[str, tuple[tuple, tuple]] = {
     'ppc.connectors':  ((SetPoint, None),    (ContractDict,)),
-    'ppc.processors':  ((ContractDict,),     (FieldSample, None)),
+    'ppc.processors':  ((ContractDict,),     (FieldSample, TextSample, None)),
     'ppc.ui_elements': ((FieldSample, None), (SetPoint, None)),
 }
 

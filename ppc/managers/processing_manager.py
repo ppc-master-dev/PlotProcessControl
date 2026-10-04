@@ -10,18 +10,20 @@ from PySide6.QtCore import QObject, SignalInstance
 from ppc.platform.app_identity import app_settings, read_instances, write_instances
 from ppc.managers.module_loader import ModuleLoader
 from ppc.config import PROCESSOR_DEFAULTS, PROCESSOR_CONFIG
-from ppc.contracts import FieldSample, ContractPayload
+from ppc.contracts import FieldSample, TextSample, ContractPayload
 from PySide6.QtWidgets import QMenu
 
 
 ## @brief Structural shape Wiring needs from a field-producing Processor — filterOutput to
-## connect the signal, get_field() to know which field it produces.
+## connect the signal, get_field() to know which field it produces, output_type to know which
+## UI elements can take it.
 ## @note Deliberately a Protocol, not a shared base class: Processor's ABC is Qt-free and
 ## inherited by Atomic subclasses too (SignalFilter, InfluxCsvWriter) — declaring a Qt Signal
 ## there would couple every Atomic Processor to PySide6. Lives here, not in contracts.py, for
 ## the same reason: contracts.py is imported by Atomic code and must stay Qt-free.
 class FieldProducer(Protocol):
     filterOutput: SignalInstance
+    output_type: type
     ## @brief Return the field name this producer emits via filterOutput.
     def get_field(self) -> str: ...
 
@@ -138,9 +140,9 @@ class ProcessingManager(QObject):
     def get_known_incoming_fields(self) -> set[str]:
         return set(self._known_fields)
 
-    ## @brief Return processors that produce FieldSample output (output_type is FieldSample).
+    ## @brief Return processors that produce a single resolved field (FieldSample or TextSample).
     def get_field_producers(self) -> list:
-        return [p for p in self._processors if p.output_type is FieldSample]
+        return [p for p in self._processors if p.output_type in (FieldSample, TextSample)]
 
     ## @brief Return field producers keyed by their declared field name.
     ## Used by Wiring to look up a producer by field when resolving the connection table.

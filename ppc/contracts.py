@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief InfluxDB Line Contract Family — type markers for the three data shapes in the PPC bus.
+## @brief InfluxDB Line Contract Family — type markers for the data shapes in the PPC bus.
 
 ## @defgroup contracts Contracts
-## @brief The three data shapes that flow through the PPC signal bus.
+## @brief The data shapes that flow through the PPC signal bus.
 ##
-## All three types derive from the InfluxDB Line Protocol:
+## All of them derive from the InfluxDB Line Protocol:
 ## - ContractDict is the full parsed LP record — the bus boundary between Connectors and Processors.
-## - FieldSample is one field resolved out of the dict with its timestamp — the shape Filters emit.
+## - FieldSample is one numeric field resolved out of the dict with its timestamp — the shape Filters emit.
+## - TextSample is the same for a string field — the shape Text Filters emit.
 ## - SetPoint is one field without a timestamp going back toward the device — the shape QtInputTemplate emits.
 ##
 ## Modules declare which shape(s) they consume and produce via class attributes:
@@ -53,6 +54,13 @@ ContractPayload = Mapping[str, int | float | bool | str]
 ## Produced by QtDataFilter via filterOutput, consumed by QtPlotTemplate and QtInputTemplate (display side).
 ## @ingroup contracts
 class FieldSample:
+    pass
+
+
+## @brief Marker for a single resolved string field: (field: str, timestamp: float, value: str).
+## Produced by QtTextFilter via filterOutput — the text counterpart of FieldSample.
+## @ingroup contracts
+class TextSample:
     pass
 
 

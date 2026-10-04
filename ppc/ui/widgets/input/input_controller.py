@@ -136,7 +136,8 @@ class QtInputTemplate(QWidget, UiElement):
     ## @brief Pick from the fields active Filters produce, plus the current one. Editable, since
     ## the Filter for a feedback tag may not exist yet — the widget just stays unwired until it does.
     def _open_feedback_dialog(self):
-        available = self._wiring.get_available_filter_fields() if self._wiring is not None else []
+        available = (self._wiring.get_available_filter_fields(self.accepted_samples)
+                     if self._wiring is not None else [])
         items = sorted(set(available) | ({self._feedback_tag} if self._feedback_tag else set()))
         current = items.index(self._feedback_tag) if self._feedback_tag in items else 0
         text, ok = QInputDialog.getItem(self, "Set Feedback Tag", "Feedback tag:",

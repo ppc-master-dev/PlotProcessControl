@@ -201,3 +201,98 @@ def test_plot_axis_settings_survive_restart_through_real_dialog(clean_settings, 
     item = plot._view.plotItem
     assert item is not None and item.vb is not None
     assert item.vb.viewRange()[1] == pytest.approx([85.7, 94.3])  # 90 ± 4, +3 %, rounded
+
+
+## @brief Text path end to end, as DiyPresso sends it over MQTT: string fields arrive typed,
+## Text Filters are added from the live field list, and the Display Board shows them next to a
+## numeric field. A Plot subscribed to the same text field stays unwired instead of receiving
+## strings, and a field that stops arriving (error cleared — the firmware drops it from the
+## record) blanks after the staleness timeout.
+def test_text_filters_reach_display_board_but_not_plot(clean_settings, qtbot, monkeypatch):
+    from ppc.managers import module_registry
+    from ppc.ui.widgets.display_board import QtDisplayBoard
+    from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
+
+    class FakeMultiSelect:
+        def __init__(self, title, label, items, selected, parent=None, max_selected=None):
+            assert items == ["boil", "boil_err", "t_act"]
+
+        def exec(self):
+            return 1
+
+        def get_selected(self):
+            return ["boil", "boil_err"]
+
+    monkeypatch.setattr(module_registry, "MultiSelectDialog", FakeMultiSelect)
+    monkeypatch.setattr(module_registry.QInputDialog, "getInt", lambda *a, **kw: (40, True))
+    window = main_module.MainWindow()
+    qtbot.addWidget(window)
+    manager = window.module_manager
+    (board,) = [w for w in manager.get_plot_widgets() if isinstance(w, QtDisplayBoard)]
+    (plot,) = [w for w in manager.get_plot_widgets() if isinstance(w, QtPlotTemplate)]
+    manager._connectors.dataReady.emit(
+        {"t_act": 90.0, "boil": "HEATING", "boil_err": "OUT_OF_RANGE", "time": 1.0})
+
+    manager._registry._add_processor_instance("text_filter")
+    board.subscriptionChanged.emit(["t_act", "boil", "boil_err"])
+    plot.subscriptionChanged.emit(["t_act", "boil"])
+    clock = [0.0]
+    board._clock = lambda: clock[0]
+    manager._connectors.dataReady.emit(
+        {"t_act": 91.0, "boil": "HEATING", "boil_err": "OUT_OF_RANGE", "time": 2.0})
+
+    assert board._value_labels["boil"].text() == "HEATING"
+    assert board._value_labels["boil_err"].text() == "OUT_OF_RANGE"
+    assert board._value_labels["t_act"].text() != "—"
+    assert "boil" not in plot.get_fields()
+
+    clock[0] = 10.0
+    manager._connectors.dataReady.emit({"t_act": 92.0, "boil": "READY", "time": 3.0})
+    clock[0] = 20.0
+    board._stale_timer.timeout.emit()
+
+    assert board._value_labels["boil"].text() == "READY"
+    assert board._value_labels["boil_err"].text() == "—"
+
+
+## @brief Text Filter and the board's staleness timeout survive a restart: both are set through
+## their real menu paths, then a fresh MainWindow reads them back from QSettings and the text
+## field reaches the board again without any reconfiguration.
+def test_text_filter_and_stale_timeout_survive_restart(clean_settings, qtbot, monkeypatch):
+    from ppc.managers import module_registry
+    from ppc.ui.widgets import display_board
+    from ppc.ui.widgets.display_board import QtDisplayBoard
+
+    class FakeMultiSelect:
+        def __init__(self, *a, **kw):
+            pass
+
+        def exec(self):
+            return 1
+
+        def get_selected(self):
+            return ["boil"]
+
+    monkeypatch.setattr(module_registry, "MultiSelectDialog", FakeMultiSelect)
+    # One QInputDialog class behind both modules — answer by dialog title, not by patch target.
+    monkeypatch.setattr(display_board.QInputDialog, "getInt",
+                        lambda *a, **kw: (30, True) if a[1] == "Stale After" else (5, True))
+
+    def board_of(window):
+        return next(w for w in window.module_manager.get_plot_widgets()
+                    if isinstance(w, QtDisplayBoard))
+
+    window = main_module.MainWindow()
+    qtbot.addWidget(window)
+    window.module_manager._connectors.dataReady.emit({"boil": "HEATING", "time": 1.0})
+    window.module_manager._registry._add_processor_instance("text_filter")
+    board_of(window).subscriptionChanged.emit(["boil"])
+    board_of(window)._open_stale_dialog()
+
+    restarted = main_module.MainWindow()
+    qtbot.addWidget(restarted)
+    board = board_of(restarted)
+    restarted.module_manager._connectors.dataReady.emit({"boil": "HEATING", "time": 2.0})
+
+    assert board._stale_after == 30
+    assert board._value_labels["boil"].text() == "HEAT…"  # max_len 5 from the add dialog

@@ -6,6 +6,7 @@
 
 import pytest
 from unittest.mock import MagicMock
+from ppc.contracts import FieldSample
 from ppc.platform.app_identity import app_settings
 from ppc.ui.abc.ui_element import UiElement
 from ppc.ui.widgets.plot.plot_controller import QtPlotTemplate
@@ -148,6 +149,7 @@ def test_subscribe_dialog_offers_available_and_current_fields(plot, monkeypatch,
     assert captured["items"] == ["r_lvl", "t_act", "t_set"]
     assert captured["selected"] == ["t_act"]
     assert captured["max_selected"] == 4  # one per distinct curve color
+    wiring.get_available_filter_fields.assert_called_once_with((FieldSample,))  # no text fields
 
 
 def test_subscribe_dialog_accept_emits_selection_and_clears_plot(plot, monkeypatch, qtbot):

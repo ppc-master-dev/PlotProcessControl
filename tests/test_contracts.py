@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 
-from ppc.contracts import ContractDict, FieldSample, SetPoint
+from ppc.contracts import ContractDict, FieldSample, SetPoint, TextSample
 
 
 # --- contract types themselves ---
@@ -11,6 +11,7 @@ def test_contract_types_are_distinct():
     assert ContractDict is not FieldSample
     assert FieldSample is not SetPoint
     assert ContractDict is not SetPoint
+    assert TextSample not in (ContractDict, FieldSample, SetPoint)
 
 
 # --- Connector subclasses (class-attribute access, no Qt instantiation required) ---
@@ -33,6 +34,12 @@ def test_qt_data_filter_contract():
     from ppc.processors.filter.qt_data_filter import QtDataFilter
     assert QtDataFilter.input_type  is ContractDict
     assert QtDataFilter.output_type is FieldSample
+
+
+def test_qt_text_filter_contract():
+    from ppc.processors.filter.qt_text_filter import QtTextFilter
+    assert QtTextFilter.input_type  is ContractDict
+    assert QtTextFilter.output_type is TextSample
 
 
 def test_qt_csv_writer_contract():

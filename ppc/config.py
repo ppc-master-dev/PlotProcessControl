@@ -31,6 +31,7 @@ PROCESSOR_DEFAULTS = ["csv_writer", "data_filter"]
 PROCESSOR_CONFIG = {
     "data_filter": {"field": "t_act", "min_val": 0.0, "max_val": 130.0,
                      "window": 5, "max_delta": None},
+    "text_filter": {"field": "boil", "max_len": 40},
     "csv_writer":  {},
 }
 

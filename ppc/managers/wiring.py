@@ -65,8 +65,15 @@ class Wiring:
                     self._log.warning("'%s' subscribes to '%s', but no active Filter produces it",
                                       ui_key, field)
                     continue
-                signal = producers[field].filterOutput
-                slot   = elements[ui_key].on_field_sample
+                producer, element = producers[field], elements[ui_key]
+                # A persisted subscription can outlive a Filter swap on the same field, e.g.
+                # a plot still subscribed after its field became a Text Filter.
+                if producer.output_type not in element.accepted_samples:
+                    self._log.warning("'%s' subscribes to '%s', but cannot display %s",
+                                      ui_key, field, producer.output_type.__name__)
+                    continue
+                signal = producer.filterOutput
+                slot   = element.on_field_sample
                 signal.connect(slot)
                 self._connections.append((signal, slot))
 
@@ -74,13 +81,16 @@ class Wiring:
             w.valueOutput.connect(self._connectors.send)
             self._connections.append((w.valueOutput, self._connectors.send))
 
-    ## @brief Return the fields currently produced by active Filters, sorted for stable dialog
-    ## ordering — the selection list behind QtPlotTemplate's "Subscribe to..." dialog.
+    ## @brief Return the fields currently produced by active Filters whose output is one of
+    ## accepted_samples, sorted for stable dialog ordering — the selection list behind the UI
+    ## elements' "Subscribe to..." dialogs.
+    ## @param accepted_samples The asking element's own accepted_samples.
     ## @note Pure passthrough to ProcessingManager, which already owns this data via
     ## get_producers_by_field() — Wiring doesn't track it itself, just exposes it at the one
     ## place a UI widget already has a reference to (see set_wiring()).
-    def get_available_filter_fields(self) -> list[str]:
-        return sorted(self._processing.get_producers_by_field().keys())
+    def get_available_filter_fields(self, accepted_samples: tuple[type, ...]) -> list[str]:
+        producers = self._processing.get_producers_by_field()
+        return sorted(f for f, p in producers.items() if p.output_type in accepted_samples)
 
     ## @brief Return every field name ever seen arriving from a Connector, sorted for stable
     ## dialog ordering — the selection list behind QtDataFilter's "Set Field..." dialog.

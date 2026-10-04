@@ -164,7 +164,8 @@ class QtPlotTemplate(QWidget, UiElement):
     ## out of the live Filter list (e.g. mid-reconfigure elsewhere).
     def _open_subscribe_dialog(self):
         current = self.get_fields()
-        available = self._wiring.get_available_filter_fields() if self._wiring is not None else []
+        available = (self._wiring.get_available_filter_fields(self.accepted_samples)
+                     if self._wiring is not None else [])
         items = sorted(set(available) | set(current))
         if not items:
             return

@@ -8,7 +8,7 @@ import logging
 import pytest
 from unittest.mock import MagicMock, patch
 from ppc.managers.processing_manager import ProcessingManager
-from ppc.contracts import FieldSample
+from ppc.contracts import FieldSample, TextSample
 
 
 @pytest.fixture
@@ -77,11 +77,19 @@ def test_get_known_incoming_fields_ignores_dropped_payload(manager):
 
 # ── get_field_producers() ─────────────────────────────────────────────────────
 
-def test_get_field_producers_returns_only_field_sample_output(manager):
+def test_get_field_producers_excludes_sinks(manager):
     mgr, mock_filter, mock_writer = manager
     producers = mgr.get_field_producers()
     assert mock_filter in producers
     assert mock_writer not in producers
+
+
+def test_get_field_producers_includes_text_sample_output(manager):
+    mgr, *_ = manager
+    text_filter = MagicMock()
+    text_filter.output_type = TextSample
+    mgr._processors.append(text_filter)
+    assert text_filter in mgr.get_field_producers()
 
 
 # ── get_producers_by_field() ──────────────────────────────────────────────────
