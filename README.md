@@ -18,7 +18,7 @@ validated setpoint input, and clear signal-loss indication.
 - **Live trend** — scrolling time window, NaN gap on signal loss (no false interpolation)
 - **Signal conditioning** — outlier rejection and configurable moving average via `SignalFilter`
 - **Setpoint control** — labeled input widget with configurable range validation
-- **MQTT and Serial** — connect / disconnect / configure without restart; status indicator per connection
+- **MQTT and Serial (experimental)** — connect / disconnect / configure without restart; status indicator per connection
 - **Live module management** — add or remove Connectors, Processors and UI widgets from a
   running instance via the Modules menu; changes take effect immediately, no restart required
 - **Persistence** — active modules, their instance settings, field subscriptions and language
@@ -53,8 +53,8 @@ On Windows, double-click `PPC.bat` to start PPC from `.venv` without a console w
 double-click on `main.py` would use the global Python, which lacks the dependencies.
 
 First start: a setup dialog lets you pick which Connectors, Processors and UI widgets to
-activate. **Connectors → Configure** — enter broker address (MQTT) or port (Serial), save
-with OK. Subsequent starts auto-connect if a connection is configured.
+activate. PPC ships without device presets, so the window stays empty until a connection,
+Filters and subscriptions are set up — see the [User Manual](guides/user_manual.md).
 
 ## Data Format
 
@@ -125,10 +125,13 @@ against a local MQTT broker. Integration tests auto-skip when no broker is avail
 
 ## Known Limitations
 
-- Currently configured for the DiYPressoOne use case — broker topic and field names
-  are set via the config dialog; a multi-device registry is planned (not yet implemented)
+- Ships without device presets — broker, topics and fields are set via the menus per
+  install; a multi-device registry is planned (not yet implemented)
 - NL translations are placeholders — strings fall back to English
 - No TLS support yet (port 8883 / MQTT over SSL)
+- Serial is experimental: both connectors hardcode the Line Protocol parser and builder.
+  Devices with their own format (e.g. the DiYPressoOne's serial output) need an exchangeable
+  per-device codec covering both directions (Strategy pattern) — planned, not implemented
 
 ## Credits
 
