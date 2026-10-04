@@ -37,6 +37,40 @@ def test_outlier_does_not_enter_window():
     assert result == pytest.approx((50.0 + 52.0) / 2)
 
 
+# ── step confirmation ───────────────────────────────────────────────────────────
+
+def test_step_confirmed_by_next_sample_is_accepted():
+    f = SignalFilter(window=1, max_delta=5.0)
+    f.update(20.0)
+    assert f.update(90.0) is None              # single jump: rejected
+    assert f.update(91.0) == pytest.approx(91.0)  # same new level again: a real step
+    assert f.update(92.0) == pytest.approx(92.0)  # new baseline holds
+
+
+def test_single_spike_is_still_rejected_and_baseline_kept():
+    f = SignalFilter(window=1, max_delta=5.0)
+    f.update(20.0)
+    assert f.update(90.0) is None
+    assert f.update(21.0) == pytest.approx(21.0)
+    assert f.update(90.0) is None  # earlier spike is no longer a pending candidate
+
+
+def test_two_unrelated_outliers_do_not_confirm_each_other():
+    f = SignalFilter(window=1, max_delta=5.0)
+    f.update(20.0)
+    assert f.update(90.0) is None
+    assert f.update(-50.0) is None
+
+
+def test_reset_drops_pending_step_candidate():
+    f = SignalFilter(window=1, max_delta=5.0)
+    f.update(20.0)
+    f.update(90.0)
+    f.reset()
+    f.update(20.0)
+    assert f.update(91.0) is None
+
+
 def test_no_max_delta_accepts_all():
     f = SignalFilter(window=3, max_delta=None)
     f.update(0.0)
