@@ -50,3 +50,67 @@ def test_multiple_rows_all_present(tmp_path, writer):
         rows = list(csv.DictReader(f))
     assert len(rows) == 2
     assert float(rows[1]["t_act"]) == pytest.approx(92.0)
+
+
+# ── grow-only header ─────────────────────────────────────────────────────────────
+
+def _rows(filepath) -> list[list[str]]:
+    with open(filepath, newline="") as f:
+        return list(csv.reader(f))
+
+
+def test_new_key_is_appended_as_last_column_and_header_rewritten(tmp_path, writer):
+    filepath = tmp_path / "test.csv"
+    writer.write(filepath, {"time": 1.0, "t_act": 91.5})
+    writer.write(filepath, {"time": 2.0, "t_act": 92.0, "boil_err": "OUT_OF_RANGE"})
+    assert _rows(filepath) == [
+        ["time", "t_act", "boil_err"],
+        ["1.0", "91.5"],
+        ["2.0", "92.0", "OUT_OF_RANGE"],
+    ]
+
+
+## @note The DiyPresso case: an error field that is only sent while active must not shift the
+## columns after it once it disappears again.
+def test_missing_key_leaves_its_cell_empty(tmp_path, writer):
+    filepath = tmp_path / "test.csv"
+    writer.write(filepath, {"time": 1.0, "boil_err": "OUT_OF_RANGE", "t_act": 91.5})
+    writer.write(filepath, {"time": 2.0, "t_act": 92.0})
+    assert _rows(filepath) == [
+        ["time", "boil_err", "t_act"],
+        ["1.0", "OUT_OF_RANGE", "91.5"],
+        ["2.0", "", "92.0"],
+    ]
+
+
+def test_column_order_ignores_key_order_of_later_rows(tmp_path, writer):
+    filepath = tmp_path / "test.csv"
+    writer.write(filepath, {"time": 1.0, "t_act": 91.5})
+    writer.write(filepath, {"t_act": 92.0, "time": 2.0})
+    assert _rows(filepath)[2] == ["2.0", "92.0"]
+
+
+def test_header_rewrite_keeps_every_earlier_row_and_leaves_no_temp_file(tmp_path, writer):
+    filepath = tmp_path / "test.csv"
+    for i in range(100):
+        writer.write(filepath, {"time": float(i)})
+    writer.write(filepath, {"time": 100.0, "t_act": 1.0})
+    rows = _rows(filepath)
+    assert len(rows) == 102
+    assert [r[0] for r in rows[1:]] == [str(float(i)) for i in range(101)]
+    assert [p.name for p in tmp_path.iterdir()] == ["test.csv"]
+
+
+def test_continues_an_existing_file_under_its_own_header(tmp_path, writer):
+    filepath = tmp_path / "test.csv"
+    writer.write(filepath, {"time": 1.0, "t_act": 91.5})
+
+    CsvWriter().write(filepath, {"t_act": 92.0, "time": 2.0})
+
+    assert _rows(filepath) == [["time", "t_act"], ["1.0", "91.5"], ["2.0", "92.0"]]
+
+
+def test_switching_files_starts_a_fresh_column_set(tmp_path, writer):
+    writer.write(tmp_path / "a.csv", {"time": 1.0, "t_act": 91.5})
+    writer.write(tmp_path / "b.csv", {"time": 2.0, "r_lvl": 40.0})
+    assert _rows(tmp_path / "b.csv") == [["time", "r_lvl"], ["2.0", "40.0"]]

@@ -12,7 +12,9 @@ from ppc.contracts import ContractPayload
 
 
 ## @brief Manages the per-session CSV file and enriches each record with a wall-clock timestamp.
-## Delegates the actual file write to CsvWriter.
+## Delegates the actual file write to CsvWriter, which keeps the column set grow-only.
+## A session is this instance's lifetime: it writes one file of its own, named by its first
+## record's time, and starts a new one in the next day's folder at midnight.
 ## @ingroup processing
 class InfluxCsvWriter(Processor):
 
@@ -56,32 +58,40 @@ class InfluxCsvWriter(Processor):
     ## @note If a field selection is set, it narrows data.items() before the timestamp is merged
     ## in — time_str is always written regardless of the selection. Label overrides are applied
     ## after narrowing, renaming the surviving keys into CSV headers.
-    ## @warning Changing the field selection or labels mid-session changes the row's keys, which
-    ## CsvWriter.write() doesn't reconcile against an existing header (see its own @note).
+    ## @note Column order starts with 'time', then time_str, then the fields in arrival order —
+    ## the row's key order only matters for a file's first row (CsvWriter appends later keys).
+    ## @note Changing the field selection or labels mid-session never drops a column — a newly
+    ## selected field or a renamed label is appended as a new column, the old one stays and is
+    ## empty from then on.
     def process(self, data: ContractPayload):
         now = datetime.datetime.now()
         if self._fields is not None:
             data = {k: v for k, v in data.items() if k in self._fields}
         if self._labels:
             data = {self._labels.get(k, k): v for k, v in data.items()}
-        enriched = {'time_str': now.strftime("%Y-%m-%dT%H:%M:%S"), **data}
+        time = {'time': data['time']} if 'time' in data else {}
+        enriched = {**time, 'time_str': now.strftime("%Y-%m-%dT%H:%M:%S"), **data}
 
         self._writer.write(self._get_filepath(now), enriched)
 
-    ## @brief Return today's session filepath, caching it for the rest of the calendar day.
-    ## @note mkdir()/glob() only run once per day rollover instead of once per record. Uncached,
-    ## every record cost two directory scans plus the write — on an HDD (5–15 ms per seek) that
-    ## caps logging at roughly 25–60 Hz and blocks the Qt event loop meanwhile; cached, only the
-    ## open/write/close per record remains. Picks the first *.csv found in today's folder if one
-    ## exists — not necessarily the file from the current session if multiple CSVs were left in
-    ## the folder — same lookup as before, just cached instead of repeated.
+    ## @brief Return this session's filepath, caching it for the rest of the calendar day.
+    ## @note mkdir() only runs once per day rollover instead of once per record — uncached, on an
+    ## HDD (5–15 ms per seek) that capped logging at roughly 25–60 Hz and blocked the Qt event
+    ## loop meanwhile. Never appends to a file it didn't start: another session's file (an
+    ## earlier run, or a second writer started within the same second) carries other columns.
     def _get_filepath(self, now: datetime.datetime) -> Path:
         date_str = now.strftime("%Y-%m-%d")
         if self._cached_date != date_str:
             today = self._data_history / date_str
             today.mkdir(parents=True, exist_ok=True)
-            existing = next(today.glob("*.csv"), None)
-            self._cached_filepath = existing if existing else today / now.strftime("%Hh%Mm%Ss.csv")
+            self._cached_filepath = self._unused_path(today, now.strftime("%Hh%Mm%Ss"))
             self._cached_date = date_str
         assert self._cached_filepath is not None
         return self._cached_filepath
+
+    @staticmethod
+    def _unused_path(folder: Path, stem: str) -> Path:
+        path, n = folder / f"{stem}.csv", 2
+        while path.exists():
+            path, n = folder / f"{stem}_{n}.csv", n + 1
+        return path
