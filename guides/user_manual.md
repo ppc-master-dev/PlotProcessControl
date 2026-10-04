@@ -1,8 +1,8 @@
 # PPC User Manual
 
-> **Applies to:** PPC 0.1.0, build `7e1c147` (2026-10-04).
+> **Applies to:** PPC 0.1.0, build `0292d81` (2026-10-04).
 > Menu names and behaviour described here are those of that build. A later build may differ —
-> check `git log` since `7e1c147` before relying on details.
+> check `git log` since `0292d81` before relying on details.
 
 This manual covers using PPC: getting data in, showing it, sending setpoints and recording.
 Installation is in the [README](../README.md); a Windows broker setup is in
@@ -100,9 +100,9 @@ Menu: **PPC → Processing → *name (field)***
 | Set Outlier Threshold... | Drops a value that jumps more than this from the last accepted one. Empty = off |
 | Reset                    | Clears the moving average and the outlier reference                |
 
-> The outlier check compares against the last *accepted* value. A genuine step larger than
-> the threshold is therefore rejected until **Reset** — set the threshold above the largest
-> real step you expect.
+> A single jump beyond the threshold is dropped as a spike. If the next value confirms the new
+> level (within the threshold of the dropped one), the jump counts as a real step and the
+> Filter follows it. A disturbance that lasts two values at a similar level therefore passes.
 
 ### Text Filter
 
@@ -231,6 +231,6 @@ over completely, close PPC and delete the settings; the Module Setup dialog appe
 | `'…' subscribes to 'x', but no active Filter produces it`    | Field subscribed but no Filter for it — add one (section 3) |
 | `'…' subscribes to 'x', but cannot display TextSample`       | A text field subscribed on a Plot or Input — use the Display Board |
 | A field is missing from **Subscribe to...**                  | No Filter for it yet, or a text field on a Plot/Input      |
-| Filter shows nothing although data arrives                   | Value outside **Set Range**, or stuck on the outlier threshold — **Reset** |
+| Filter shows nothing although data arrives                   | Value outside **Set Range** — check the range                |
 | `No send tag set — value not sent`                           | Input has no send tag — **Set Send Tag...**                |
 | Setpoint confirmed although the device is off                | Subscribe topic also matches the publish topic — section 2 |
