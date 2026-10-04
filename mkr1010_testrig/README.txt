@@ -20,11 +20,11 @@ Wire protocol:
            2026-06-02 — be exercised too, and gives the LCD both directions
            for round-trip visibility)
 
-PPC setup (MQTT -> Configure...) — a fresh PPC install subscribes to
-diyPressoOne/# and has no publish topic, so it never sends anything:
+PPC setup (MQTT -> Configure...) — a fresh PPC install has no topics set, so it
+neither receives nor sends anything:
   Publish Topic:   diyPressoOne/settings
   Subscribe Topic: diyPressoOne/state/#
-Both are required. Leaving the subscribe topic at diyPressoOne/# would also
+Both are required. Subscribing to diyPressoOne/# instead would also
 match PPC's own publish topic — the broker loops every setpoint straight back,
 and the Input widget shows it as confirmed even with the rig unplugged.
 

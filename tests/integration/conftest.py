@@ -6,6 +6,8 @@ import threading
 import time
 from pathlib import Path
 import pytest
+from ppc.config import CONNECTOR_DEFAULTS
+from ppc.platform.app_identity import app_settings
 from ppc.connectors.atomic.mqtt import MqttController
 from tests.integration.mqtt_simulator import MqttSimulator
 
@@ -75,3 +77,23 @@ def mqtt_ctrl(mqtt_broker):
     assert connected.wait(timeout=3.0), "MqttController could not connect to test broker"
     yield ctrl
     ctrl.stop_connection()
+
+
+## @brief Wipe the (already test-isolated, see tests/conftest.py) QSettings store completely
+## before each test, then pre-seed "modules/connectors" — the one key ModuleRegistry's
+## check_first_run() gates on. Left empty, check_first_run() opens a real, modal
+## ModuleSetupDialog and blocks on dialog.exec() waiting for interaction that never comes in a
+## headless test run. Pre-seeding it simulates an install past its first-run module selection
+## (what every test here actually wants), not a first run. A full-stack test touches every other
+## domain's settings group too — clearing everything first is simpler and safer than enumerating
+## each one by hand, and does not touch the developer's real
+## ~/.config/PlotProcessControl/DiyPresso.ini (conftest.py already redirected QSettings'
+## backing path to a throwaway directory for the whole test session).
+@pytest.fixture
+def clean_settings():
+    s = app_settings()
+    s.clear()
+    s.setValue("modules/connectors", CONNECTOR_DEFAULTS)
+    s.sync()
+    yield s
+    s.clear()

@@ -184,8 +184,12 @@ class QtInputTemplate(QWidget, UiElement):
     ## @brief Slot: validate and emit the entered value on Return press.
     ## Silently drops input that fails validation or matches the current setpoint. Valid input
     ## is cleared either way — the confirmed value shows in the setpoint label, not here;
-    ## invalid input stays so it can be corrected.
+    ## invalid input stays so it can be corrected. Without a send tag nothing is sent — a fresh
+    ## install has none preset, and an untagged setpoint has no device field to land on.
     def sendValue(self):
+        if not self._tag:
+            self._log.warning("No send tag set — value not sent: %s", self._view.text())
+            return
         if not self._view.has_acceptable_input():
             self._log.warning("Invalid input rejected for tag '%s': %s", self._tag, self._view.text())
             return

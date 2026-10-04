@@ -91,7 +91,7 @@ def test_add_action_uses_display_name_when_type_has_one(registry):
     assert "Add data_filter..." not in titles
 
 
-def test_add_processor_instance_appends_to_instance_list(registry, monkeypatch):
+def test_add_processor_instance_appends_to_instance_list(registry, monkeypatch, device_config):
     from ppc.managers import module_registry
     # getText is used for three prompts: instance name, "field" (str bootstrap kwarg) and
     # "max_delta" (None bootstrap kwarg, prompted as free text — empty keeps it disabled).
@@ -112,7 +112,7 @@ def test_add_processor_instance_appends_to_instance_list(registry, monkeypatch):
     assert {"key": "data_filter_level", "type": "data_filter"} in instances
 
 
-def test_add_processor_instance_persists_bootstrap_values(registry, monkeypatch):
+def test_add_processor_instance_persists_bootstrap_values(registry, monkeypatch, device_config):
     from ppc.managers import module_registry
     monkeypatch.setattr(
         module_registry.QInputDialog, "getText",
@@ -136,7 +136,7 @@ def test_add_processor_instance_persists_bootstrap_values(registry, monkeypatch)
     s.remove("data_filter_level")
 
 
-def test_add_processor_instance_max_delta_empty_text_stays_disabled(registry, monkeypatch):
+def test_add_processor_instance_max_delta_empty_text_stays_disabled(registry, monkeypatch, device_config):
     from ppc.managers import module_registry
     monkeypatch.setattr(
         module_registry.QInputDialog, "getText",
@@ -380,7 +380,7 @@ def test_toggle_removes_key_when_unchecked(registry):
 
 # ── processorAdded / processorRemoved signals — live add/remove ─────────────────
 
-def test_add_processor_instance_emits_processor_added(registry, monkeypatch, qtbot):
+def test_add_processor_instance_emits_processor_added(registry, monkeypatch, qtbot, device_config):
     from ppc.managers import module_registry
     monkeypatch.setattr(
         module_registry.QInputDialog, "getText",
@@ -519,7 +519,7 @@ def test_add_with_live_fields_creates_one_instance_per_selected_field(registry, 
         s.remove(key)
 
 
-def test_add_with_live_fields_does_not_prompt_for_name_or_field(registry, fake_multi_select, monkeypatch):
+def test_add_with_live_fields_does_not_prompt_for_name_or_field(registry, fake_multi_select, monkeypatch, device_config):
     from ppc.managers import module_registry
     labels = []
     monkeypatch.setattr(module_registry.QInputDialog, "getText",
@@ -577,7 +577,7 @@ def test_add_with_live_fields_cancel_or_empty_selection_persists_nothing(
     assert read_instances(s, "processors/instances") == []
 
 
-def test_add_without_live_fields_falls_back_to_name_prompt(registry, fake_multi_select, monkeypatch):
+def test_add_without_live_fields_falls_back_to_name_prompt(registry, fake_multi_select, monkeypatch, device_config):
     from ppc.managers import module_registry
     monkeypatch.setattr(
         module_registry.QInputDialog, "getText",

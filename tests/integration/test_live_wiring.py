@@ -10,30 +10,11 @@
 ## can hide in — every mock accepts any .connect() call unconditionally, a real Qt object doesn't.
 
 import pytest
-from ppc.platform.app_identity import app_settings
-from ppc.config import CONNECTOR_DEFAULTS
 from ppc.managers.module_manager import ModuleManager
 import main as main_module
 
-
-## @brief Wipe the (already test-isolated, see tests/conftest.py) QSettings store completely
-## before each test, then pre-seed "modules/connectors" — the one key ModuleRegistry's
-## check_first_run() gates on. Left empty, check_first_run() opens a real, modal
-## ModuleSetupDialog and blocks on dialog.exec() waiting for interaction that never comes in a
-## headless test run. Pre-seeding it simulates an already-configured install (what every test
-## here actually wants), not a first run. A full-stack test touches every other domain's
-## settings group too — clearing everything first is simpler and safer than enumerating each
-## one by hand, and does not touch the developer's real
-## ~/.config/PlotProcessControl/DiyPresso.ini (conftest.py already redirected QSettings'
-## backing path to a throwaway directory for the whole test session).
-@pytest.fixture
-def clean_settings():
-    s = app_settings()
-    s.clear()
-    s.setValue("modules/connectors", CONNECTOR_DEFAULTS)
-    s.sync()
-    yield s
-    s.clear()
+## Every test here drives a configured install, not a fresh one — see device_config.
+pytestmark = pytest.mark.usefixtures("device_config")
 
 
 def test_real_module_manager_constructs_and_wires_without_mocks(clean_settings, qtbot):

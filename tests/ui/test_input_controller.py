@@ -158,6 +158,15 @@ def test_set_boundaries_updates_view_validator_range(widget):
 
 # ── sendValue() ───────────────────────────────────────────────────────────────
 
+def test_send_without_tag_emits_nothing_and_warns(qtbot, caplog):
+    w = QtInputTemplate(name="Untagged")
+    qtbot.addWidget(w)
+    w._view._edit.setText("55")
+    with qtbot.assertNotEmitted(w.valueOutput):
+        w.sendValue()
+    assert "No send tag" in caplog.text
+
+
 ## @note "55,0" not "55.0" — the validator's fixed German locale expects a comma decimal
 ## separator; sendValue() parses via that same locale (QLocale.toDouble()), no manual
 ## comma->dot replace.

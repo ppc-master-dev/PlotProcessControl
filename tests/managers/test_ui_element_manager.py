@@ -66,7 +66,7 @@ def test_get_input_widgets_returns_setpoint_elements(manager):
 
 # ── get_subscriptions() ─────────────────────────────────────────────────────────
 
-def test_get_subscriptions_returns_declared_fields(manager):
+def test_get_subscriptions_returns_declared_fields(device_config, manager):
     mgr, _, _ = manager
     subs = mgr.get_subscriptions()
     assert subs.get("plot_t_act") == ["t_act", "r_lvl"]
@@ -297,7 +297,7 @@ def test_add_instance_registers_and_returns_new_element(manager):
     assert mgr.get_elements()["plot_r_lvl"] is new_plot
 
 
-def test_add_instance_seeds_subscription_from_type_default(manager):
+def test_add_instance_seeds_subscription_from_type_default(device_config, manager):
     mgr, *_ = manager
     new_plot = _make_plot_mock()
     with patch('ppc.managers.ui_element_manager.ModuleLoader.available',
@@ -397,7 +397,7 @@ def test_add_instance_calls_load_settings(manager):
     new_plot.load_settings.assert_called_once()
 
 
-def test_multiple_instances_of_same_type_get_independent_subscriptions(qtbot):
+def test_multiple_instances_of_same_type_get_independent_subscriptions(qtbot, device_config):
     from ppc.platform.app_identity import app_settings, write_instances
     s = app_settings()
     s.remove("ui/subscriptions")
