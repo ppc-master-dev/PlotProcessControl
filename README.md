@@ -5,7 +5,7 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
 A PySide6 desktop application for live monitoring and setpoint control of the
-[diyPresso One](https://github.com/...) DIY espresso machine over MQTT or Serial.
+[diyPresso One](https://github.com/diyPresso/diyPresso-One) DIY espresso machine over MQTT or Serial.
 
 Designed with industrial HMI conventions in mind — scrolling trend display,
 validated setpoint input, and clear signal-loss indication.
@@ -135,7 +135,7 @@ against a local MQTT broker. Integration tests auto-skip when no broker is avail
 
 ## Credits
 
-Built for the [diyPresso One](https://github.com/...) open hardware project.
+Built for the [diyPresso One](https://github.com/diyPresso/diyPresso-One) open hardware project.
 
 ## Contributing
 
