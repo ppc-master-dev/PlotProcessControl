@@ -6,6 +6,7 @@
 
 import csv
 import pytest
+from ppc.processors.atomic import csv_writer
 from ppc.processors.atomic.csv_writer import CsvWriter
 
 DATA = {"time": 1000.0, "t_act": 91.5}
@@ -114,3 +115,32 @@ def test_switching_files_starts_a_fresh_column_set(tmp_path, writer):
     writer.write(tmp_path / "a.csv", {"time": 1.0, "t_act": 91.5})
     writer.write(tmp_path / "b.csv", {"time": 2.0, "r_lvl": 40.0})
     assert _rows(tmp_path / "b.csv") == [["time", "r_lvl"], ["2.0", "40.0"]]
+
+
+## @brief Make the header swap fail the way it does while Excel holds the file open on Windows.
+def _lock_replace(monkeypatch):
+    def locked(src, dst):
+        raise PermissionError(13, "file is being used by another process", str(dst))
+    monkeypatch.setattr(csv_writer.os, "replace", locked)
+
+
+def test_failed_header_rewrite_keeps_the_column_set_in_step_with_the_file(tmp_path, writer, monkeypatch):
+    filepath = tmp_path / "test.csv"
+    writer.write(filepath, {"time": 1.0})
+    with monkeypatch.context() as m:
+        _lock_replace(m)
+        with pytest.raises(PermissionError):
+            writer.write(filepath, {"time": 2.0, "t_act": 91.5})
+
+    writer.write(filepath, {"time": 3.0, "t_act": 92.0})
+
+    assert _rows(filepath) == [["time", "t_act"], ["1.0"], ["3.0", "92.0"]]
+
+
+def test_failed_header_rewrite_removes_its_temp_file(tmp_path, writer, monkeypatch):
+    filepath = tmp_path / "test.csv"
+    writer.write(filepath, {"time": 1.0})
+    _lock_replace(monkeypatch)
+    with pytest.raises(PermissionError):
+        writer.write(filepath, {"time": 2.0, "t_act": 91.5})
+    assert [p.name for p in tmp_path.iterdir()] == ["test.csv"]

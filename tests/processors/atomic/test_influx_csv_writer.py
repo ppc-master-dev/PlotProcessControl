@@ -4,9 +4,14 @@
 ## @file
 ## @brief Unit tests for InfluxCsvWriter (session management + timestamp enrichment).
 
+import builtins
 import csv
 import datetime
+import logging
+import os
+from pathlib import Path
 import pytest
+from ppc.processors.atomic import csv_writer
 from ppc.processors.atomic.influx_csv_writer import InfluxCsvWriter
 
 DATA = {"time": 12345.0, "t_act": 91.5}
@@ -143,3 +148,114 @@ def test_set_labels_overrides_constructor_value(writer):
     assert writer.get_labels() == {"t_act": "Actual Temp"}
     writer.set_labels(None)
     assert writer.get_labels() == {}
+
+
+# ── locked session file (Excel on Windows) ───────────────────────────────────────
+
+## @brief Lock paths the way Excel does on Windows: reading still works, appending to or
+## replacing the file raises PermissionError. Returns the mutable set of locked paths.
+@pytest.fixture
+def locked(monkeypatch) -> set[Path]:
+    paths: set[Path] = set()
+    real_open, real_replace = builtins.open, os.replace
+
+    def open_(file, mode="r", *args, **kwargs):
+        if Path(file) in paths and mode != "r":
+            raise PermissionError(13, "file is being used by another process", str(file))
+        return real_open(file, mode, *args, **kwargs)
+
+    def replace(src, dst):
+        if Path(dst) in paths:
+            raise PermissionError(13, "file is being used by another process", str(dst))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(csv_writer, "open", open_, raising=False)
+    monkeypatch.setattr(csv_writer.os, "replace", replace)
+    return paths
+
+
+def _session_file(tmp_path) -> Path:
+    return next(tmp_path.rglob("*.csv"))
+
+
+def test_locked_session_file_continues_in_a_part_file(writer, tmp_path, locked):
+    writer.process({"time": 1.0, "t_act": 91.5})
+    first = _session_file(tmp_path)
+    locked.add(first)
+
+    writer.process({"time": 2.0, "t_act": 92.0})
+    writer.process({"time": 3.0, "t_act": 92.5})
+
+    part2 = first.with_name(f"{first.stem}_part2.csv")
+    assert [r["time"] for r in csv.DictReader(first.open())] == ["1.0"]
+    assert [r["time"] for r in csv.DictReader(part2.open())] == ["2.0", "3.0"]
+
+
+def test_new_field_while_locked_lands_in_the_part_file_with_its_header(writer, tmp_path, locked):
+    writer.process({"time": 1.0, "t_act": 91.5})
+    first = _session_file(tmp_path)
+    locked.add(first)
+
+    writer.process({"time": 2.0, "t_act": 92.0, "err": "OUT_OF_RANGE"})
+
+    part2 = first.with_name(f"{first.stem}_part2.csv")
+    assert first.read_text().splitlines()[0] == "time,time_str,t_act"
+    assert part2.read_text().splitlines()[0] == "time,time_str,t_act,err"
+    assert sorted(p.name for p in first.parent.iterdir()) == [first.name, part2.name]
+
+
+def test_locked_part_file_moves_on_to_the_next_part(writer, tmp_path, locked):
+    writer.process(DATA.copy())
+    first = _session_file(tmp_path)
+    locked.add(first)
+    writer.process(DATA.copy())
+    locked.add(first.with_name(f"{first.stem}_part2.csv"))
+
+    writer.process(DATA.copy())
+
+    assert first.with_name(f"{first.stem}_part3.csv").exists()
+
+
+def test_record_is_dropped_if_the_new_part_fails_too(writer, tmp_path, locked):
+    writer.process(DATA.copy())
+    first = _session_file(tmp_path)
+    locked.update({first, first.with_name(f"{first.stem}_part2.csv")})
+
+    with pytest.raises(PermissionError):
+        writer.process(DATA.copy())
+
+
+def test_other_os_errors_do_not_start_a_part_file(writer, tmp_path, monkeypatch):
+    writer.process(DATA.copy())
+
+    def disk_full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(csv_writer, "open", disk_full, raising=False)
+
+    with pytest.raises(OSError):
+        writer.process(DATA.copy())
+    assert len(list(tmp_path.rglob("*.csv"))) == 1
+
+
+def test_switching_to_a_part_file_logs_one_warning(writer, tmp_path, locked, caplog):
+    writer.process(DATA.copy())
+    first = _session_file(tmp_path)
+    locked.add(first)
+
+    with caplog.at_level(logging.WARNING, logger="ppc.influx_csv_writer"):
+        writer.process(DATA.copy())
+        writer.process(DATA.copy())
+
+    assert len(caplog.records) == 1
+    assert f"{first.stem}_part2.csv" in caplog.records[0].getMessage()
+
+
+def test_day_rollover_restarts_part_numbering(writer, tmp_path, locked):
+    writer.process(DATA.copy())
+    first = _session_file(tmp_path)
+    locked.add(first)
+    writer.process(DATA.copy())
+
+    next_day = writer._get_filepath(datetime.datetime.now() + datetime.timedelta(days=1))
+
+    assert writer._next_part_path(next_day.parent).name == f"{next_day.stem}_part2.csv"

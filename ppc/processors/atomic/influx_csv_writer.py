@@ -5,6 +5,7 @@
 ## @brief Session-aware CSV processor for InfluxDB-parsed data dicts. No Qt dependency.
 
 import datetime
+import logging
 from pathlib import Path
 from ppc.processors.abc.processor import Processor
 from ppc.processors.atomic.csv_writer import CsvWriter
@@ -14,7 +15,9 @@ from ppc.contracts import ContractPayload
 ## @brief Manages the per-session CSV file and enriches each record with a wall-clock timestamp.
 ## Delegates the actual file write to CsvWriter, which keeps the column set grow-only.
 ## A session is this instance's lifetime: it writes one file of its own, named by its first
-## record's time, and starts a new one in the next day's folder at midnight.
+## record's time, and starts a new one in the next day's folder at midnight. If the session file
+## is locked by another program (Excel on Windows opens a CSV write-protected), the session
+## continues in a new <session>_partN.csv next to it.
 ## @ingroup processing
 class InfluxCsvWriter(Processor):
 
@@ -31,6 +34,9 @@ class InfluxCsvWriter(Processor):
         self._labels = labels or {}
         self._cached_date: str | None = None  ##< Invalidates _cached_filepath on day rollover (T050).
         self._cached_filepath: Path | None = None
+        self._session_stem = ""  ##< Session file name without .csv — the base for part files.
+        self._part = 1           ##< Number of the file currently written within this session/day.
+        self._log = logging.getLogger('ppc.influx_csv_writer')
 
     ## @brief Return the root folder for per-day session subfolders.
     @property
@@ -72,7 +78,14 @@ class InfluxCsvWriter(Processor):
         time = {'time': data['time']} if 'time' in data else {}
         enriched = {**time, 'time_str': now.strftime("%Y-%m-%dT%H:%M:%S"), **data}
 
-        self._writer.write(self._get_filepath(now), enriched)
+        filepath = self._get_filepath(now)
+        try:
+            self._writer.write(filepath, enriched)
+        except PermissionError as e:
+            self._cached_filepath = self._next_part_path(filepath.parent)
+            self._log.warning("%s is locked (%s), continuing in %s",
+                              filepath.name, e.strerror, self._cached_filepath.name)
+            self._writer.write(self._cached_filepath, enriched)
 
     ## @brief Return this session's filepath, caching it for the rest of the calendar day.
     ## @note mkdir() only runs once per day rollover instead of once per record — uncached, on an
@@ -85,9 +98,22 @@ class InfluxCsvWriter(Processor):
             today = self._data_history / date_str
             today.mkdir(parents=True, exist_ok=True)
             self._cached_filepath = self._unused_path(today, now.strftime("%Hh%Mm%Ss"))
+            self._session_stem = self._cached_filepath.stem
+            self._part = 1
             self._cached_date = date_str
         assert self._cached_filepath is not None
         return self._cached_filepath
+
+    ## @brief Advance to the next part file of this session that does not exist yet.
+    ## @note Only PermissionError switches files: any other OSError (disk full, folder gone) would
+    ## fail the same way in a new file and just leave a trail of them behind. A second failure in
+    ## the new part propagates, so one record never opens more than one new file.
+    def _next_part_path(self, folder: Path) -> Path:
+        while True:
+            self._part += 1
+            path = folder / f"{self._session_stem}_part{self._part}.csv"
+            if not path.exists():
+                return path
 
     @staticmethod
     def _unused_path(folder: Path, stem: str) -> Path:
