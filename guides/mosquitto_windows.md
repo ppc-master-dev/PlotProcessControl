@@ -99,7 +99,7 @@ instead of `localhost` there.
    Subscribe Topic e.g. `diyPressoOne/#` (or use **Scan...** to see what arrives), OK.
 3. The status bar shows **MQTT ●** in green once connected.
 
-The device (e.g. the DiyPresso) must publish to *this* broker — set its MQTT host to the
+The device (e.g. the diyPresso) must publish to *this* broker — set its MQTT host to the
 Windows machine's IP. A device configured for a hostname that the network redirects
 elsewhere (e.g. a local DNS override pointing a public broker name at another machine)
 still ends up at that other broker.

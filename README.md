@@ -5,12 +5,12 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
 A PySide6 desktop application for live monitoring and setpoint control of the
-[DiYPressoOne](https://github.com/...) DIY espresso machine over MQTT or Serial.
+[diyPresso One](https://github.com/...) DIY espresso machine over MQTT or Serial.
 
 Designed with industrial HMI conventions in mind — scrolling trend display,
 validated setpoint input, and clear signal-loss indication.
 
-![PPC live on a DiyPresso: four fields, one coloured axis each, status board below](assets/screenshot.png)
+![PPC live on a diyPresso: four fields, one coloured axis each, status board below](assets/screenshot.png)
 <!-- A short GIF showing live data flow is more effective than a static screenshot -->
 
 ## Features
@@ -33,7 +33,7 @@ validated setpoint input, and clear signal-loss indication.
   - PySide6 ≥6.6, paho-mqtt ≥2.1, pyqtgraph ≥0.13, pyserial ≥3.5
 - MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended (only if using the MQTT connector);
   Windows setup: [guides/mosquitto_windows.md](guides/mosquitto_windows.md)
-- DiYPressoOne hardware or compatible MQTT/Serial source
+- diyPresso One hardware or compatible MQTT/Serial source
 
 ## Installation
 
@@ -130,12 +130,12 @@ against a local MQTT broker. Integration tests auto-skip when no broker is avail
 - NL translations are placeholders — strings fall back to English
 - No TLS support yet (port 8883 / MQTT over SSL)
 - Serial is experimental: both connectors hardcode the Line Protocol parser and builder.
-  Devices with their own format (e.g. the DiYPressoOne's serial output) need an exchangeable
+  Devices with their own format (e.g. the diyPresso One's serial output) need an exchangeable
   per-device codec covering both directions (Strategy pattern) — planned, not implemented
 
 ## Credits
 
-Built for the [DiYPressoOne](https://github.com/...) open hardware project.
+Built for the [diyPresso One](https://github.com/...) open hardware project.
 
 ## Contributing
 

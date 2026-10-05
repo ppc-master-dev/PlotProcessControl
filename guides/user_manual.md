@@ -1,8 +1,8 @@
 # PPC User Manual
 
-> **Applies to:** PPC 0.1.0, build `0292d81` (2026-10-04).
+> **Applies to:** PPC 0.1.0, build `9fb8e7a` (2026-10-05).
 > Menu names and behaviour described here are those of that build. A later build may differ —
-> check `git log` since `0292d81` before relying on details.
+> check `git log` since `9fb8e7a` before relying on details.
 
 This manual covers using PPC: getting data in, showing it, sending setpoints and recording.
 Installation is in the [README](../README.md); a Windows broker setup is in
@@ -39,7 +39,12 @@ Nederlands, switches without restart).
 ## 2. Getting data in
 
 PPC expects InfluxDB Line Protocol, e.g. `espresso t_act=93.1,boil="HEATING"`. Numbers become
-numeric fields, quoted values become text fields.
+numeric fields, quoted values become text fields (they may contain spaces and commas).
+
+- A **malformed line** is dropped as a whole — e.g. a missing comma between fields
+  (`m a=1 b=2`), a missing space, an invalid timestamp, or no valid field at all.
+- A **single malformed value** only drops that field; the rest of the line still arrives.
+  `nan`, `inf` and other values outside the Line Protocol grammar count as malformed.
 
 ### MQTT
 
@@ -65,7 +70,7 @@ broker has been saved, MQTT connects automatically on every start.
 ### Serial (experimental)
 
 > Serial is experimental — MQTT is the tested path. It expects one Line Protocol record per
-> line; a device with its own serial format (e.g. the DiyPresso's state output) is not
+> line; a device with its own serial format (e.g. the diyPresso's state output) is not
 > understood yet. Both connectors have the Line Protocol parser and builder built in; reading
 > other formats needs an exchangeable per-device codec (Strategy pattern), which is planned
 > but not implemented.
@@ -195,6 +200,13 @@ The CSV Writer records **every received record, unfiltered**, into
 
 Changing fields or labels mid-session adds new columns; the old ones stay, empty from then on.
 
+**Opening a file while recording.** On Windows, Excel locks a CSV it has open. PPC then
+continues the session in `<HHhMMmSSs>_part2.csv` (then `_part3`, ...) next to it and stays there
+after Excel is closed — nothing is lost, the session is just split across files. To open the
+data in Excel without the split, copy the file first. Excel in a German locale also expects `;`
+and puts everything into column A on double-click; use **Data → From Text/CSV** with comma as
+delimiter instead.
+
 ---
 
 ## 6. Where things live
@@ -234,3 +246,6 @@ over completely, close PPC and delete the settings; the Module Setup dialog appe
 | Filter shows nothing although data arrives                   | Value outside **Set Range** — check the range                |
 | `No send tag set — value not sent`                           | Input has no send tag — **Set Send Tag...**                |
 | Setpoint confirmed although the device is off                | Subscribe topic also matches the publish topic — section 2 |
+| `Parse failed: …`                                            | Line is not valid Line Protocol and was dropped — section 2; the reason is in the log file |
+| `dropped malformed field(s) …`                               | Single values were dropped, the rest arrived — fix them at the sender |
+| `… is locked (…), continuing in …_part2.csv`                 | The CSV is open in another program (Excel) — section 5     |
