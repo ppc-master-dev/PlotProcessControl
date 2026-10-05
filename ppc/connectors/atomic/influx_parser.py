@@ -8,9 +8,20 @@ import re, logging, time
 
 from ppc.contracts import ContractPayload
 
+_FLOAT = re.compile(r'[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?')  ##< LP float — no nan/inf/1_000.
+_INT   = re.compile(r'[+-]?\d+i|\d+u')                          ##< LP integer / unsigned integer.
+_TIMESTAMP = re.compile(r'[+-]?\d+')
+_BOOLS = {'t': True, 'T': True, 'true': True, 'True': True, 'TRUE': True,
+          'f': False, 'F': False, 'false': False, 'False': False, 'FALSE': False}
+_UNESCAPE = re.compile(r'\\([ ,="\\])')
+
+
 ## @brief Parses InfluxDB Line Protocol payloads into typed Python dicts.
 ## Returns a flat dict of field→value pairs plus a 'time' key (Unix seconds).
-## Returns an empty dict on malformed input.
+## Returns an empty dict on a malformed line — the caller logs it with the payload.
+## @note Two levels of failure: a structural error (wrong number of sections, a bad timestamp,
+## no valid field at all) rejects the whole line; a single malformed field value only drops that
+## field, the rest of the line still goes through — the other values are real measurements.
 ## @ingroup connectors
 class InfluxParser:
     ## @brief Start with no cached measurement name.
@@ -24,72 +35,98 @@ class InfluxParser:
 
     ## @brief Parse an InfluxDB Line Protocol string into a typed dict.
     ## @param payload Raw MQTT payload string.
-    ## @return Dict of field→value pairs with 'time' key, or {} on error.
-    def parse(self, payload:str) -> ContractPayload:
+    ## @return Dict of field→value pairs with 'time' key, or {} on a malformed line.
+    def parse(self, payload: str) -> ContractPayload:
         self._measurement_name = None  # avoid returning a stale name from a previous successful parse
 
-        if "=" not in payload:
-            return {}
+        line = payload.strip()
+        if "\n" in line:
+            return self._reject("more than one line", payload)
 
-        # negative lookbehind excludes escaped spaces from the split
-        subject = re.split(r'(?<!\\) ', payload)
+        sections = self._split(line, " ")
+        if not 2 <= len(sections) <= 3 or not all(sections):
+            return self._reject("expected 'measurement fields [timestamp]' separated by single spaces",
+                                payload)
 
-        if len(subject) > 3 or len(subject) < 2:
-            return {}
+        header = self._split(sections[0], ",")
+        if not header[0]:
+            return self._reject("empty measurement name", payload)
 
-        if "," not in subject[0]:
-            self._measurement_name = {'name': subject[0]}
+        data_dict = self._parse_fields(sections[1], payload)
+        if not data_dict:
+            return self._reject("no valid field", payload)
+
+        if len(sections) == 3:
+            if not _TIMESTAMP.fullmatch(sections[2]):
+                reason = "missing ',' between fields?" if "=" in sections[2] else "invalid timestamp"
+                return self._reject(reason, payload)
+            # timestamp is nanoseconds in InfluxDB Line Protocol — convert to seconds
+            data_dict['time'] = int(sections[2]) / 1e9
         else:
-            sec_list = subject[0].split(",")
-            self._measurement_name = {'name': sec_list[0]}
-            for elem in sec_list[1:]:
-                if "=" not in elem:
-                    continue
-                sec_elem = elem.split("=", 1)
-                self._measurement_name |= {sec_elem[0]: sec_elem[1]}
+            data_dict['time'] = time.time()
 
-        sec_subject = subject[1].split(",")
-        data_dict: dict[str, int | float | bool | str] = {}
-
-        for subs in sec_subject:
-            if "=" not in subs:
-                continue
-
-            temp_list = subs.split("=", 1)
-            raw_value = temp_list[1]
-
-            if not raw_value:
-                self._log.error("Corrupted Data")
-                continue
-
-            if raw_value[-1] == 'i':
-                int_value = raw_value[0:-1]
-                try:
-                    data_dict |= {temp_list[0]: int(int_value)}
-                except ValueError:
-                    self._log.error("Corrupted Data")
-                    continue
-
-            elif raw_value in ('t', 'T', 'true', 'True', 'TRUE', 'f', 'F', 'false', 'False', 'FALSE'):
-                data_dict |= {temp_list[0]: raw_value[0] in ('t', 'T')}
-
-            else:
-                try:
-                    data_dict |= {temp_list[0]: float(raw_value)}
-                except ValueError:
-                    if raw_value[0] == '"' and raw_value[-1] == '"':
-                        data_dict |= {temp_list[0]: raw_value[1:-1]}
-                    else:
-                        self._log.error("Corrupted Data")
-                        continue
-
-        # timestamp is nanoseconds in InfluxDB Line Protocol — convert to seconds
-        if len(subject) == 3:
-            try:
-                data_dict |= {'time': float(subject[2]) / 1e9}
-            except ValueError:
-                data_dict |= {'time': time.time()}
-        else:
-            data_dict |= {'time': time.time()}
-
+        self._measurement_name = {'name': self._unescape(header[0])}
+        for tag in header[1:]:
+            key, sep, value = tag.partition("=")
+            if sep:
+                self._measurement_name[self._unescape(key)] = self._unescape(value)
         return data_dict
+
+    ## @brief Parse the comma-separated field set; malformed fields are dropped and reported in
+    ## one warning per line, not one per field.
+    def _parse_fields(self, field_set: str, payload: str) -> dict[str, int | float | bool | str]:
+        fields: dict[str, int | float | bool | str] = {}
+        dropped: list[str] = []
+        for entry in self._split(field_set, ","):
+            key, sep, raw_value = entry.partition("=")
+            value = self._parse_value(raw_value) if sep and key else None
+            if value is None:
+                dropped.append(entry)
+            else:
+                fields[self._unescape(key)] = value
+        if dropped and fields:
+            self._log.warning("dropped malformed field(s) %s in: %s",
+                              ", ".join(map(repr, dropped)), payload)
+        return fields
+
+    ## @brief Convert one raw field value by LP type rules, or None if it matches none of them.
+    @staticmethod
+    def _parse_value(raw: str) -> int | float | bool | str | None:
+        if _INT.fullmatch(raw):
+            return int(raw[:-1])
+        if _FLOAT.fullmatch(raw):
+            return float(raw)
+        if raw in _BOOLS:
+            return _BOOLS[raw]
+        if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+            return _UNESCAPE.sub(r'\1', raw[1:-1])
+        return None
+
+    ## @brief Split on sep wherever it is neither backslash-escaped nor inside a quoted string
+    ## field value — a string field may contain spaces and commas.
+    @staticmethod
+    def _split(text: str, sep: str) -> list[str]:
+        parts, start, i, quoted = [], 0, 0, False
+        while i < len(text):
+            c = text[i]
+            if c == "\\":
+                i += 2
+                continue
+            if c == '"':
+                quoted = not quoted
+            elif c == sep and not quoted:
+                parts.append(text[start:i])
+                start = i + 1
+            i += 1
+        parts.append(text[start:])
+        return parts
+
+    @staticmethod
+    def _unescape(text: str) -> str:
+        return _UNESCAPE.sub(r'\1', text)
+
+    ## @brief Log why a line was rejected at debug level and return {} — Pipeline already logs
+    ## every rejected payload as an error, this adds the reason to the debug log file.
+    def _reject(self, reason: str, payload: str) -> ContractPayload:
+        self._log.debug("rejected (%s): %r", reason, payload)
+        return {}
