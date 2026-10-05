@@ -197,76 +197,100 @@ class ModuleRegistry(QObject):
         self._toggle("modules/connectors", type_, checked)
         self.connectorToggled.emit(type_, checked)
 
-    ## @brief Prompt for a unique instance name, then walk through the type's bootstrap kwargs
+    ## @brief Ask for the new instance key(s), then walk through the type's bootstrap kwargs
     ## (e.g. data_filter's field/min_val/max_val/window/max_delta) one dialog at a time,
-    ## pre-filled with the type's default. Cancelling anywhere — the name or any later field —
-    ## aborts the whole thing; nothing is persisted until every step is accepted.
+    ## pre-filled with the type's default. Cancelling anywhere aborts the whole thing; nothing
+    ## is persisted until every step is accepted.
     ## @param instances_group QSettings array group, e.g. "processors/instances" or
     ## "ui_elements/instances" (T123).
     ## @param type_           Entry Point key of the type being instantiated.
     ## @param type_config     PROCESSOR_CONFIG or UI_CONFIG — bootstrap kwargs keyed by type.
-    ## @param dialog_title    Shown on the "Instance name" prompt, e.g. "Add Processor".
-    ## @note Generic over the bootstrap dict's value types (str/bool/int/float/None) rather than
-    ## knowing what "field"/"min_val" mean — this is what lets it work for any module type
-    ## without ModuleRegistry needing type-specific knowledge, at the cost of only supporting
-    ## scalar kwargs (a list- or dict-valued bootstrap kwarg isn't promptable this way). A
-    ## `None` default is treated as Optional[float] (e.g. data_filter's `max_delta`) — the only
-    ## shape that currently needs it. "subscribe" (UI_CONFIG only) is skipped outright — it
-    ## isn't a constructor kwarg (UiElementManager pops it out before construction) and is
-    ## list-valued, which this loop can't prompt for anyway; a new instance starts from the
-    ## type's default subscription, adjustable afterward via the widget's own "Subscribe to..."
-    ## dialog (T123).
-    ## @note A "field" bootstrap kwarg is the one exception to staying type-agnostic: when the
-    ## field source (see set_field_source()) already knows live fields, the name prompt and
-    ## the "field" prompt are replaced by one multi-selection over those fields, and one
-    ## instance is created per selected field, keyed "<type>_<field>". The remaining kwargs are
-    ## prompted once and shared by all of them. One instance per field rather than one
-    ## instance over several fields: range/window/outlier threshold describe a single physical
-    ## signal and have no meaningful shared value across e.g. °C and bar. With no live fields
-    ## known yet (nothing received), it falls back to the name + free-text prompt.
+    ## @param dialog_title    Shown on the key prompt, e.g. "Add Processor".
+    ## @note "subscribe" (UI_CONFIG only) is skipped outright — it isn't a constructor kwarg
+    ## (UiElementManager pops it out before construction) and is list-valued, which
+    ## _prompt_bootstrap_values() can't prompt for anyway; a new instance starts from the type's
+    ## default subscription, adjustable afterward via the widget's own "Subscribe to..." dialog.
+    ## @note With live fields known and a "field" kwarg, one instance per selected field is
+    ## created (see _keys_from_field_selection()); otherwise one instance under a typed name.
     ## @return The new instances' keys — empty if cancelled anywhere or the typed key collides
     ## with an existing one — lets a caller (see _add_processor_instance()) know which
     ## live-add signals to emit.
     def _add_instance(self, instances_group: str, type_: str, type_config: dict, dialog_title: str) -> list[str]:
         s = app_settings()
-        instances = read_instances(s, instances_group)
         taken = self._taken_keys(s)
         bootstrap = {k: v for k, v in type_config.get(type_, {}).items() if k != 'subscribe'}
 
-        available = self._field_source() if self._field_source is not None and 'field' in bootstrap else []
-        if available:
-            dialog = MultiSelectDialog(dialog_title, "Fields (one instance each):", available, [])
-            if not dialog.exec() or not dialog.get_selected():
-                return []
+        fields = self._field_source() if self._field_source is not None and 'field' in bootstrap else []
+        if fields:
+            per_key = self._keys_from_field_selection(dialog_title, type_, fields, taken)
             del bootstrap['field']
-            per_key: dict[str, dict] = {}
-            for field in dialog.get_selected():
-                candidate = f"{type_}_{field}"
-                key = candidate if candidate not in taken else self._unique_instance_key(candidate, taken)
-                taken.add(key)
-                per_key[key] = {"field": field}
             prompt_title_key = type_
         else:
-            suggested = type_ if type_ not in taken else self._unique_instance_key(type_, taken)
-            key = self._prompt_instance_key(dialog_title, suggested, taken)
-            if key is None:
-                return []
-            per_key = {key: {}}
-            prompt_title_key = key
+            per_key = self._key_from_name_prompt(dialog_title, type_, taken)
+            prompt_title_key = next(iter(per_key), type_)
+        if not per_key:
+            return []
 
+        values = self._prompt_bootstrap_values(prompt_title_key, bootstrap)
+        if values is None:
+            return []
+
+        self._persist_instances(s, instances_group, type_, per_key, values)
+        return list(per_key)
+
+    ## @brief Let the user pick live fields, one new instance per field, keyed "<type>_<field>".
+    ## @return Instance key -> its own bootstrap values ({"field": field}); empty if cancelled
+    ## or nothing selected.
+    ## @note The one exception to _add_instance() staying type-agnostic. One instance per field
+    ## rather than one over several fields: range/window/outlier threshold describe a single
+    ## physical signal and have no meaningful shared value across e.g. °C and bar.
+    ## @note Adds every key it hands out to taken, so two selected fields can't collide either.
+    def _keys_from_field_selection(self, dialog_title: str, type_: str, fields: list[str],
+                                   taken: set[str]) -> dict[str, dict]:
+        dialog = MultiSelectDialog(dialog_title, "Fields (one instance each):", fields, [])
+        if not dialog.exec() or not dialog.get_selected():
+            return {}
+        per_key: dict[str, dict] = {}
+        for field in dialog.get_selected():
+            candidate = f"{type_}_{field}"
+            key = candidate if candidate not in taken else self._unique_instance_key(candidate, taken)
+            taken.add(key)
+            per_key[key] = {"field": field}
+        return per_key
+
+    ## @brief Prompt for one instance name, suggesting the type key (or a free variant of it).
+    ## Fallback when no live fields are known yet (nothing received) or the type has no "field".
+    ## @return {key: {}}, or empty if cancelled.
+    def _key_from_name_prompt(self, dialog_title: str, type_: str, taken: set[str]) -> dict[str, dict]:
+        suggested = type_ if type_ not in taken else self._unique_instance_key(type_, taken)
+        key = self._prompt_instance_key(dialog_title, suggested, taken)
+        return {} if key is None else {key: {}}
+
+    ## @brief Prompt for each bootstrap kwarg in turn; see _prompt_bootstrap_value() for the
+    ## per-type dialog.
+    ## @return Kwarg name -> entered value, or None if any prompt was cancelled.
+    ## @note Generic over the value types (str/bool/int/float/None) rather than knowing what
+    ## "field"/"min_val" mean — this is what lets it work for any module type, at the cost of
+    ## only supporting scalar kwargs (a list- or dict-valued one isn't promptable this way).
+    def _prompt_bootstrap_values(self, instance_key: str, bootstrap: dict) -> dict | None:
         values = {}
         for field_name, default in bootstrap.items():
-            value, ok = self._prompt_bootstrap_value(prompt_title_key, field_name, default)
+            value, ok = self._prompt_bootstrap_value(instance_key, field_name, default)
             if not ok:
-                return []
+                return None
             values[field_name] = value
+        return values
 
+    ## @brief Append the new instances to the persisted list and write each one's bootstrap
+    ## values into its own settings group — shared values first, its own (e.g. "field") on top.
+    @staticmethod
+    def _persist_instances(s, instances_group: str, type_: str, per_key: dict[str, dict], values: dict):
+        instances = read_instances(s, instances_group)
         instances.extend({"key": key, "type": type_} for key in per_key)
         write_instances(s, instances_group, instances)
         for key, own_values in per_key.items():
             for field_name, value in (values | own_values).items():
                 s.setValue(f"{key}/{field_name}", value)
-        return list(per_key)
 
     ## @brief Add new Processor instance(s) — thin wrapper over _add_instance(). Emits
     ## processorAdded per instance so ModuleManager instantiates them live instead of on next
