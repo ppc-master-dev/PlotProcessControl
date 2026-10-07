@@ -189,7 +189,7 @@ void connectWifi() {
 }
 
 void connectMqtt() {
-    ppcMqtt.setBroker(BROKER, PORT);
+    ppcMqtt.setBroker(BROKER, MQTT_PORT);
     char lastError[LCD_COLS + 1] = "";
     for (unsigned attempt = 1; ; attempt++) {
         showConnecting("MQTT", BROKER, attempt, lastError);

@@ -29,7 +29,7 @@ Sending
 
 2. Connect:
 
-     mqtt.setBroker(BROKER, PORT);
+     mqtt.setBroker(BROKER, MQTT_PORT);
      mqtt.connect("my_client_id");
      // The MAC address is appended to the topic automatically,
      // e.g. "mkr/sensorAABBCCDDEEFF"

@@ -56,7 +56,7 @@ Before first upload
 --------------------
 1. Copy arduino_secrets.h.example to arduino_secrets.h and fill in
    WIFI_SSID, WIFI_PASS and BROKER (host name or IP of the MQTT broker PPC
-   connects to), PORT if not 1883. arduino_secrets.h is gitignored — the
+   connects to), MQTT_PORT if not 1883. arduino_secrets.h is gitignored — the
    credentials stay local, only the empty template is versioned.
 2. Install the "LiquidCrystal_I2C" library via Arduino IDE Library Manager.
 3. Wire only the PCF8574T backpack + LCD (not the encoder yet), power up,
