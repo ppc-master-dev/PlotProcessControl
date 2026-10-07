@@ -79,3 +79,23 @@ Controls
   LCD row 1      t_act as currently published
   LCD row 2      WiFi / MQTT connection status
   LCD row 3      Controls hint
+
+
+Connecting
+----------
+WiFi and MQTT are retried every 5 s, at startup and whenever the connection
+drops at runtime. While connecting, LCD row 3 shows why the previous attempt
+failed; Serial (9600 baud) prints the same plus NINA firmware, channel and IP.
+
+  WiFi row 3     <status> r<reason> <signal>, e.g. "FAIL r15 -71dBm"
+    status       NOSSID = network not found, FAIL = login failed,
+                 DISC/LOST = dropped, IDLE = no answer
+    reason       last disconnect reason from the NINA module:
+                   2  auth expired          15  4-way handshake timeout
+                   8  left (normal)              (usually wrong password)
+                 201  AP not found         202  auth failed
+                 203  association failed   204  handshake timeout
+    signal       RSSI of WIFI_SSID from a scan, "not seen" if absent
+                 (2.4 GHz only; below about -80 dBm expect drops)
+  MQTT row 3     "error <n>": -2 TCP refused/unreachable, -1 timeout,
+                 1-5 broker refused (5 = not authorized)

@@ -11,6 +11,9 @@ PpcMqtt::PpcMqtt(Client& network, const char* topic_prefix, const char* measurem
     : _client(network), _builder(measurement), _broker(nullptr), _port(1883) {
     strncpy(_topic, topic_prefix, sizeof(_topic) - 1);
     _topic[sizeof(_topic) - 1] = '\0';
+    _prefixLen = strlen(_topic);
+    if (_prefixLen > sizeof(_topic) - 13) // leave room for 12 hex digits + terminator
+        _prefixLen = sizeof(_topic) - 13;
     _self = this;
     _client.onMessage(PpcMqtt::_msgHandler);
 }
@@ -26,7 +29,8 @@ bool PpcMqtt::connect(const char* clientId) {
 
     byte mac[6];
     WiFi.macAddress(mac);
-    _mac_to_hex(_topic + strlen(_topic), mac);
+    // Written at the prefix end, not appended — connect() runs again on every retry.
+    _mac_to_hex(_topic + _prefixLen, mac);
 
     return _client.connect(_broker, _port) == 1;
 }
@@ -37,6 +41,10 @@ void PpcMqtt::loop() {
 
 bool PpcMqtt::connected() {
     return _client.connected() == 1;
+}
+
+int PpcMqtt::connectError() {
+    return _client.connectError();
 }
 
 void PpcMqtt::write(const char* field, float value) {

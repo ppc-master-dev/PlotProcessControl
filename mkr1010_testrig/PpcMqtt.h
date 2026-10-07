@@ -19,6 +19,7 @@ public:
     bool connect(const char* clientId);
     void loop();
     bool connected();
+    int  connectError();
 
     void write(const char* field, float value);
     void write(const char* field, int32_t value);
@@ -32,7 +33,8 @@ public:
 private:
     MqttClient    _client;
     InfluxBuilder _builder;
-    char          _topic[64]; // mutated once in connect() — MAC suffix appended in place
+    char          _topic[64]; // prefix + MAC, the MAC is (re)written in connect()
+    size_t        _prefixLen;
     const char*   _broker;
     uint16_t      _port;
 

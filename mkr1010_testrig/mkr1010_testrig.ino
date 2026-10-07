@@ -61,6 +61,8 @@
 #define LCD_ROWS 4
 #define LCD_REFRESH_MS 200
 
+#define CONNECT_RETRY_MS 5000
+
 // --- RGB LED — driven by the NINA module, not a regular GPIO ----------------------
 #define LED_PIN_GREEN  25
 #define LED_BRIGHTNESS 20
@@ -112,41 +114,107 @@ void printRow(uint8_t row, const char* text) {
 
 // The connect loops block before loop() ever runs updateLcd(), so they report
 // their own progress — otherwise the LCD stays blank while e.g. no broker answers.
-void showConnecting(const char* what, const char* target, unsigned attempt) {
+// lastError keeps the previous attempt's failure on screen while the next one runs.
+void showConnecting(const char* what, const char* target, unsigned attempt, const char* lastError) {
     char line[LCD_COLS + 1];
     snprintf(line, sizeof(line), "%s connecting", what);
     printRow(0, line);
     printRow(1, target);
     snprintf(line, sizeof(line), "Attempt %u", attempt);
     printRow(2, line);
-    printRow(3, "");
+    printRow(3, lastError);
 }
 
-void connectWifi() {
-    Serial.print("WiFi connecting");
-    unsigned attempt = 1;
-    showConnecting("WiFi", WIFI_SSID, attempt);
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
-    while (WiFi.status() != WL_CONNECTED) {
-        Serial.print(".");
-        delay(500);
-        showConnecting("WiFi", WIFI_SSID, ++attempt);
+// Short names so status, reason and signal fit one LCD row; indexed by wl_status_t.
+const char* wifiStatusName(uint8_t status) {
+    static const char* names[] = { "IDLE", "NOSSID", "SCAN", "OK", "FAIL", "LOST", "DISC" };
+    return status < sizeof(names) / sizeof(names[0]) ? names[status] : "?";
+}
+
+// Signal strength of WIFI_SSID from a scan, or "not seen" — separates "out of
+// reach" from "AP answers but refuses the login".
+void describeSsid(char* out, size_t len) {
+    int count = WiFi.scanNetworks();
+    for (int i = 0; i < count; i++) {
+        if (strcmp(WiFi.SSID(i), WIFI_SSID) == 0) {
+            snprintf(out, len, "%lddBm", (long)WiFi.RSSI(i));
+            Serial.print("  seen on channel ");
+            Serial.print(WiFi.channel(i));
+            Serial.print(", ");
+            Serial.println(out);
+            return;
+        }
     }
-    Serial.println(" OK");
+    snprintf(out, len, "not seen");
+    Serial.print("  SSID not in scan, networks found: ");
+    Serial.println(count);
+}
+
+// Every attempt starts from a clean disconnect and calls begin() again — a single
+// begin() never recovers once the AP has rejected or dropped the handshake.
+// Reason codes: see README.txt.
+void connectWifi() {
+    if (WiFi.status() == WL_NO_MODULE) {
+        showConnecting("WiFi", "module not found", 0, "check NINA, restart");
+        Serial.println("WiFi module not found");
+        while (true) delay(1000);
+    }
+    Serial.print("NINA firmware ");
+    Serial.println(WiFi.firmwareVersion());
+
+    char lastError[LCD_COLS + 1] = "";
+    for (unsigned attempt = 1; ; attempt++) {
+        showConnecting("WiFi", WIFI_SSID, attempt, lastError);
+        Serial.print("WiFi attempt ");
+        Serial.println(attempt);
+        WiFi.disconnect();
+        uint8_t status = WiFi.begin(WIFI_SSID, WIFI_PASS);
+        if (status == WL_CONNECTED) break;
+
+        uint8_t reason = WiFi.reasonCode();
+        Serial.print("  status ");
+        Serial.print(wifiStatusName(status));
+        Serial.print(", reason ");
+        Serial.println(reason);
+        char signal[12];
+        describeSsid(signal, sizeof(signal));
+        snprintf(lastError, sizeof(lastError), "%s r%u %s", wifiStatusName(status), reason, signal);
+        showConnecting("WiFi", WIFI_SSID, attempt, lastError);
+        delay(CONNECT_RETRY_MS);
+    }
+    Serial.print("WiFi OK, IP ");
+    Serial.print(WiFi.localIP());
+    Serial.print(", RSSI ");
+    Serial.println(WiFi.RSSI());
 }
 
 void connectMqtt() {
     ppcMqtt.setBroker(BROKER, PORT);
-    Serial.print("MQTT connecting");
-    unsigned attempt = 1;
-    showConnecting("MQTT", BROKER, attempt);
-    while (!ppcMqtt.connect(CLIENT_ID)) {
-        Serial.print(".");
-        delay(500);
-        showConnecting("MQTT", BROKER, ++attempt);
+    char lastError[LCD_COLS + 1] = "";
+    for (unsigned attempt = 1; ; attempt++) {
+        showConnecting("MQTT", BROKER, attempt, lastError);
+        Serial.print("MQTT attempt ");
+        Serial.println(attempt);
+        if (ppcMqtt.connect(CLIENT_ID)) break;
+
+        snprintf(lastError, sizeof(lastError), "error %d", ppcMqtt.connectError());
+        Serial.print("  ");
+        Serial.println(lastError);
+        delay(CONNECT_RETRY_MS);
     }
-    Serial.println(" OK");
+    Serial.println("MQTT OK");
     lcd.clear();
+}
+
+// Blocking is fine here: the rig has nothing that must keep running while offline.
+void ensureConnected() {
+    if (WiFi.status() != WL_CONNECTED) {
+        connectWifi();
+    }
+    if (!ppcMqtt.connected()) {
+        connectMqtt();
+        ppcMqtt.subscribe(MQTT_SUB_TOPIC);
+    }
 }
 
 void onMqttMessage(const char* topic, const char* payload) {
@@ -254,13 +322,12 @@ void setup() {
     lcd.clear();
 
     blinkReady();
-    connectWifi();
-    connectMqtt();
-    ppcMqtt.subscribe(MQTT_SUB_TOPIC);
     ppcMqtt.setOnMessage(onMqttMessage);
+    ensureConnected();
 }
 
 void loop() {
+    ensureConnected();
     ppcMqtt.loop();
     pollEncoder();
     pollButton();
