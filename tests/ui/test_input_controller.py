@@ -167,11 +167,8 @@ def test_send_without_tag_emits_nothing_and_warns(qtbot, caplog):
     assert "No send tag" in caplog.text
 
 
-## @note "55,0" not "55.0" — the validator's fixed German locale expects a comma decimal
-## separator; sendValue() parses via that same locale (QLocale.toDouble()), no manual
-## comma->dot replace.
 def test_send_value_emits_when_input_valid_and_changed(widget, qtbot):
-    widget._view._edit.setText("55,0")
+    widget._view._edit.setText("55.0")
     with qtbot.waitSignal(widget.valueOutput, timeout=1000) as blocker:
         widget.sendValue()
     assert blocker.args == ["t_set", 55.0]
@@ -179,7 +176,7 @@ def test_send_value_emits_when_input_valid_and_changed(widget, qtbot):
 
 def test_send_value_does_not_emit_when_unchanged(widget, qtbot):
     widget.setValue(55.0)
-    widget._view._edit.setText("55,0")
+    widget._view._edit.setText("55.0")
     with qtbot.assertNotEmitted(widget.valueOutput):
         widget.sendValue()
 
@@ -191,22 +188,22 @@ def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
 
 
 def test_send_value_clears_field_after_send(widget):
-    widget._view._edit.setText("55,0")
+    widget._view._edit.setText("55.0")
     widget.sendValue()
     assert widget._view.text() == ""
 
 
 def test_send_value_clears_field_when_value_unchanged(widget):
     widget.setValue(55.0)
-    widget._view._edit.setText("55,0")
+    widget._view._edit.setText("55.0")
     widget.sendValue()
     assert widget._view.text() == ""
 
 
 def test_send_value_keeps_invalid_input_for_correction(widget):
-    widget._view._edit.setText("500,0")  # above max_val=100
+    widget._view._edit.setText("500.0")  # above max_val=100
     widget.sendValue()
-    assert widget._view.text() == "500,0"
+    assert widget._view.text() == "500.0"
 
 
 # ── configChanged ──────────────────────────────────────────────────────────────────

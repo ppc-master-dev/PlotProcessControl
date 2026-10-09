@@ -49,34 +49,44 @@ def test_show_setpoint_none_shows_no_value(view):
 
 def test_set_range_rejects_value_outside_new_bounds(view):
     view.set_range(0.0, 10.0)
-    view._edit.setText("55,0")
+    view._edit.setText("55.0")
     assert view.has_acceptable_input() is False
 
 
 def test_set_range_accepts_value_inside_new_bounds(view):
     view.set_range(0.0, 100.0)
-    view._edit.setText("55,0")
+    view._edit.setText("55.0")
     assert view.has_acceptable_input() is True
 
 
 # ── text() / parse_current_text() ─────────────────────────────────────────────────
 
 def test_text_returns_raw_edit_text(view):
-    view._edit.setText("55,0")
-    assert view.text() == "55,0"
+    view._edit.setText("55.0")
+    assert view.text() == "55.0"
 
 
-def test_parse_current_text_uses_comma_locale(view):
-    view._edit.setText("55,5")
+def test_parse_current_text_uses_dot_decimal(view):
+    view._edit.setText("55.5")
     value, ok = view.parse_current_text()
     assert ok is True
     assert value == pytest.approx(55.5)
 
 
-def test_parse_current_text_rejects_dot_decimal(view):
-    view._edit.setText("55.5")
-    _, ok = view.parse_current_text()
-    assert ok is False
+def test_typed_comma_becomes_dot_decimal(view, qtbot):
+    qtbot.keyClicks(view._edit, "55,5")
+    assert view.text() == "55.5"
+    value, ok = view.parse_current_text()
+    assert ok is True
+    assert value == pytest.approx(55.5)
+
+
+## @note A grouping locale reads "6.100" as 6100 — the dot must be a decimal point here.
+def test_dot_is_never_read_as_digit_grouping(view, qtbot):
+    qtbot.keyClicks(view._edit, "6.100")
+    value, ok = view.parse_current_text()
+    assert ok is True
+    assert value == pytest.approx(6.1)
 
 
 # ── retranslation ──────────────────────────────────────────────────────────────────

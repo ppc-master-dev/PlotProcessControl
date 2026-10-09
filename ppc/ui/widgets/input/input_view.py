@@ -16,6 +16,25 @@ from PySide6.QtWidgets import (
     QSizePolicy,
 )
 
+## @brief QDoubleValidator on the C locale that also takes "," as the decimal separator and
+## never accepts digit grouping — "93,5" and "93.5" both mean 93.5, shown as "93.5" like the
+## setpoint label, the plot axes and the line protocol payload.
+## @note Without RejectGroupSeparator a grouping locale reads a separator as thousands — the
+## German one turned "6.100" into 6100, a value a thousand times too large, sent silently.
+## "1,000" is read as 1.0: any choice is wrong for someone, this one never grows a value.
+class DecimalValidator(QDoubleValidator):
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        locale = QLocale.c()
+        locale.setNumberOptions(QLocale.NumberOption.RejectGroupSeparator)
+        self.setLocale(locale)
+
+    ## @brief Rewrite "," to "." before validating, so the line edit shows the dot too.
+    def validate(self, text: str, pos: int):
+        return super().validate(text.replace(',', '.'), pos)
+
+
 ## @brief Labeled numeric input field with a live setpoint display. Owns every Qt widget
 ## involved in rendering; exposes intention-revealing accessors (text(), has_acceptable_input(),
 ## parse_current_text()) instead of the raw QLineEdit/QDoubleValidator, so QtInputTemplate never
@@ -41,10 +60,9 @@ class InputView(QWidget):
         self._setValueLabel = QLabel()
         self._setValueLabel.setText(self.tr("Set Value") + ": ")
 
-        self._validator = QDoubleValidator()
-        # Fixed locale, not QLocale::system() — parse_current_text() assumes comma decimal
-        # separator regardless of the host OS locale (CI runners default to C/en_US).
-        self._validator.setLocale(QLocale(QLocale.Language.German, QLocale.Country.Germany))
+        # Fixed locale, not QLocale::system() — parse_current_text() assumes a dot decimal
+        # separator regardless of the host OS locale.
+        self._validator = DecimalValidator()
 
         self._edit = QLineEdit()
         self._edit.setValidator(self._validator)
@@ -94,7 +112,7 @@ class InputView(QWidget):
     def has_acceptable_input(self) -> bool:
         return self._edit.hasAcceptableInput()
 
-    ## @brief Parse the current text via the validator's own locale (comma decimal separator).
+    ## @brief Parse the current text via the validator's own locale (dot decimal separator).
     ## @return (value, ok) — mirrors QLocale.toDouble()'s own return shape.
     def parse_current_text(self) -> tuple[float, bool]:
         return self._validator.locale().toDouble(self._edit.text())
