@@ -18,7 +18,7 @@ import logging
 ## The internal SignalFilter's window size and outlier threshold are bootstrapped via the
 ## `window`/`max_delta` constructor parameters and adjustable live via "Set Window..."/
 ## "Set Outlier Threshold...". Menu title is "<name> (<field>)" — "Set Name..." distinguishes
-## multiple Filter instances (T123) beyond just their field, e.g. two filters both on
+## multiple Filter instances beyond just their field, e.g. two filters both on
 ## different fields still benefit from a name more descriptive than the raw field tag.
 ## @ingroup processing
 class QtDataFilter(QObject, Processor):
@@ -43,7 +43,7 @@ class QtDataFilter(QObject, Processor):
                  window: int = 5, max_delta: float | None = None, parent=None):
         super().__init__(parent)
         self._name = "Filter"  ##< User-settable display name, separate from the field it
-        ## tracks — distinguishes multiple Filter instances (T123) beyond just their field.
+        ## tracks — distinguishes multiple Filter instances beyond just their field.
         self._field = field
         self._min_val = min_val
         self._max_val = max_val
@@ -163,7 +163,7 @@ class QtDataFilter(QObject, Processor):
             self.configChanged.emit()
 
     ## @brief Prompt for a new display name — distinguishes multiple Filter instances beyond
-    ## just their field (T123).
+    ## just their field.
     def _open_name_dialog(self):
         text, ok = QInputDialog.getText(None, "Set Name", "Display name:", text=self._name)
         if ok and text and text != self._name:

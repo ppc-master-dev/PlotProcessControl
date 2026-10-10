@@ -237,7 +237,7 @@ def test_get_available_connector_fields_sorted_from_processing():
 
 
 def test_resolve_twice_without_reset_is_a_noop_with_warning(caplog):
-    # T097 point 2: resolve() called again while a previous resolve()'s connections
+    # resolve() called again while a previous resolve()'s connections
     # are still live must not duplicate them — no reset() happened in between.
     producer = _make_producer("t_act")
     plot     = _make_element()

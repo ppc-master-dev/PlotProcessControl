@@ -36,7 +36,7 @@ class Processor:
 
     _module_key: str | None = None  ##< Set by ModuleLoader.instantiate()/instantiate_instances()
     ## to this instance's unique settings identity (the Entry Point key, or the instance key for
-    ## multi-instance types — see T089). None for directly-constructed instances (e.g. in tests) —
+    ## multi-instance types). None for directly-constructed instances (e.g. in tests) —
     ## settings_group falls back to a class-derived name in that case.
     _module_type: str | None = None  ##< Set by instantiate_instances() to the Entry Point type
     ## key this instance was created from (e.g. "data_filter" for both a "data_filter" and a

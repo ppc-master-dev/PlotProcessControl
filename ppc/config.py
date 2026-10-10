@@ -23,7 +23,7 @@ CONNECTOR_CONFIG = {
 
 PROCESSOR_DEFAULTS = ["csv_writer", "data_filter"]
 
-# @note PROCESSOR_CONFIG is keyed by TYPE (Entry Point key), not by instance — since T089,
+# @note PROCESSOR_CONFIG is keyed by TYPE (Entry Point key), not by instance — since
 # multiple instances of "data_filter" can exist (e.g. one for t_act, one for a reservoir
 # level field), each with its own unique key, created via the Modules menu's "Add data_filter..."
 # and configured afterward through the Filter menu's "Set Field.../Set Range...". Every new

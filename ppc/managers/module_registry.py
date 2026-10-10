@@ -63,7 +63,7 @@ class ModuleRegistry(QObject):
     ## @brief Show setup dialog if no module selection exists in QSettings.
     ## On cancel: write all available modules as default so the dialog
     ## does not reappear on the next startup.
-    ## @note Processors and UI Elements persist as instances (T089/T123: {key, type} pairs,
+    ## @note Processors and UI Elements persist as instances ({key, type} pairs,
     ## one instance per selected type by default, key == type) rather than a flat type list —
     ## Connectors are unaffected, still one-instance-per-type via the flat list (no real
     ## use case yet for a second instance of the same Connector type).
@@ -109,8 +109,8 @@ class ModuleRegistry(QObject):
     ## avoids leaking a QMenu per refresh (submenus are actions' parents; clear() only drops
     ## the leaf QActions added here, none of which wrap further submenus).
     ## @note Processors and UI Elements each list one row per existing *instance*
-    ## (not per type) plus "Add <type>..." and "Remove ..." actions — T089/T123's
-    ## multi-instance model. Connectors stay one-checkbox-per-type — no use case yet for more
+    ## (not per type) plus "Add <type>..." and "Remove ..." actions — the multi-instance
+    ## model. Connectors stay one-checkbox-per-type — no use case yet for more
     ## than one instance of the same Connector type.
     ## @note The "Add ..." label reads the type class's `display_name` class attribute
     ## (e.g. QtDataFilter.display_name = "Filter") if present, falling back to the raw Entry
@@ -203,7 +203,7 @@ class ModuleRegistry(QObject):
     ## pre-filled with the type's default. Cancelling anywhere aborts the whole thing; nothing
     ## is persisted until every step is accepted.
     ## @param instances_group QSettings array group, e.g. "processors/instances" or
-    ## "ui_elements/instances" (T123).
+    ## "ui_elements/instances".
     ## @param type_           Entry Point key of the type being instantiated.
     ## @param type_config     PROCESSOR_CONFIG or UI_CONFIG — bootstrap kwargs keyed by type.
     ## @param dialog_title    Shown on the key prompt, e.g. "Add Processor".
@@ -300,7 +300,7 @@ class ModuleRegistry(QObject):
         for key in self._add_instance("processors/instances", type_, PROCESSOR_CONFIG, "Add Processor"):
             self.processorAdded.emit(key, type_)
 
-    ## @brief Add a new UI Element instance — thin wrapper over _add_instance() (T123). Emits
+    ## @brief Add a new UI Element instance — thin wrapper over _add_instance(). Emits
     ## uiElementAdded so ModuleManager instantiates it live instead of on next restart.
     ## @note Seeds the display name with the instance key unless the type already prompted for
     ## one (e.g. input_t_set's "name") — otherwise every instance of a type shows the
@@ -358,7 +358,7 @@ class ModuleRegistry(QObject):
         self._remove_instance("processors/instances", key)
         self.processorRemoved.emit(key)
 
-    ## @brief Remove one UI Element instance — thin wrapper over _remove_instance() (T123).
+    ## @brief Remove one UI Element instance — thin wrapper over _remove_instance().
     ## Emits uiElementRemoved so ModuleManager tears it down live instead of on next restart.
     def _remove_ui_element_instance(self, key: str):
         self._remove_instance("ui_elements/instances", key)

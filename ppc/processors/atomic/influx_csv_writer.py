@@ -32,7 +32,7 @@ class InfluxCsvWriter(Processor):
         self._writer = CsvWriter()
         self._fields = fields
         self._labels = labels or {}
-        self._cached_date: str | None = None  ##< Invalidates _cached_filepath on day rollover (T050).
+        self._cached_date: str | None = None  ##< Invalidates _cached_filepath on day rollover.
         self._cached_filepath: Path | None = None
         self._session_stem = ""  ##< Session file name without .csv — the base for part files.
         self._part = 1           ##< Number of the file currently written within this session/day.

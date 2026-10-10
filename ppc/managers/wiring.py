@@ -15,7 +15,7 @@ from ppc.managers.ui_element_manager import UiElementManager
 ##   (get_subscriptions()); each element connects to every filter whose field(s) it declared —
 ##   one element can show several fields (e.g. two curves on one QtPlotTemplate).
 ## - Input (UI) → Connector: every input widget's valueOutput fans out to ConnectorManager.send(),
-##   which routes to only the connector(s) whose accepts_tag() accepts that tag (T092/T095).
+##   which routes to only the connector(s) whose accepts_tag() accepts that tag.
 ## Intra-domain connections (dataReady→process, connectionStatus, filterOutput forwarding)
 ## remain in ModuleManager._wire() as plain Facade passthroughs — they don't cross domains.
 ## Supports live re-wiring: call reset() then resolve() after a subscription change.

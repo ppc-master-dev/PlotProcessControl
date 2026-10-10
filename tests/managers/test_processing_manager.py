@@ -40,7 +40,7 @@ def test_process_fans_out_to_every_processor(manager):
 
 
 def test_process_drops_payload_missing_time_key(manager, caplog):
-    # T097 point 3: a record missing 'time' must never reach any processor.
+    # A record missing 'time' must never reach any processor.
     mgr, mock_filter, mock_writer = manager
     with caplog.at_level(logging.WARNING, logger='ppc.processing_manager'):
         mgr.process({"t_act": 90.0, "t_set": 95.0})
@@ -101,7 +101,7 @@ def test_get_producers_by_field_keyed_by_declared_field(manager):
 
 
 def test_get_producers_by_field_warns_on_duplicate_field(manager, caplog):
-    # T097 point 1: two active processors declaring the same field must log a
+    # Two active processors declaring the same field must log a
     # warning naming both, not silently let the second overwrite the first.
     mgr, mock_filter, _ = manager
     dup_filter = MagicMock()
@@ -168,7 +168,7 @@ def test_save_settings_calls_save_settings_on_every_processor(manager):
 def test_seeding_default_instances_persists_them(qtbot):
     # Found live: ModuleRegistry.check_first_run() only ever writes "processors/instances"
     # on a genuine first run (gated on "modules/connectors" existing) — an existing install
-    # upgrading past T089 never re-runs it. If ProcessingManager's fallback default stayed
+    # from before instances never re-runs it. If ProcessingManager's fallback default stayed
     # in-memory only, the first "Add ..." in the Modules menu would read the true (empty)
     # persisted list and silently drop every implicit default, csv_writer included.
     from ppc.platform.app_identity import app_settings, read_instances

@@ -25,11 +25,11 @@ from ppc.ui.abc.ui_element import UiElement
 class UiElementManager(QObject):
 
     ## @brief Instantiate the active UI elements from QSettings ("ui_elements/instances").
-    ## @note T123: several instances can share one type (e.g. two QtPlotTemplate instances
+    ## @note Several instances can share one type (e.g. two QtPlotTemplate instances
     ## showing different fields) — the persisted form is a list of {key, type} pairs, not a
-    ## flat list of type keys (mirrors T089's Processor treatment). Falls back to one default
+    ## flat list of type keys (same as for Processors). Falls back to one default
     ## instance per UI_DEFAULTS type (key == type) if nothing is persisted yet, migrating the
-    ## pre-T123 flat "modules/ui_elements" list if present — not auto-migrated beyond that.
+    ## older flat "modules/ui_elements" list if present — not auto-migrated beyond that.
     ## @note Constructs via ModuleLoader.instantiate_instances() — same mechanism
     ## ProcessingManager already uses, tags each instance with _module_key/_module_type for
     ## free instead of assigning them by hand. "subscribe" is stripped from each type's config

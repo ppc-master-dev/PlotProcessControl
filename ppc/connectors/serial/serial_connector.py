@@ -77,7 +77,7 @@ class SerialConnector(Connector):
 
     ## @brief Read port/baudrate from this connector's QSettings group and apply them.
     ## @note Falls back to the value already set (from the constructor) when a key isn't
-    ## persisted yet — not a second hardcoded literal (T106).
+    ## persisted yet — not a second hardcoded literal that could drift from config.py.
     def load_settings(self, s: QSettings) -> None:
         current = self.get_settings()
         s.beginGroup(self.settings_group)

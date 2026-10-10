@@ -20,9 +20,9 @@ class MqttController:
     ## localhost:1883 with no topic until set_settings() configures one.
     ## @note "topic" is the subscribe filter (may contain wildcards); "publish_topic" is the
     ## concrete outgoing target — kept as two separate settings, not one. A shared single topic
-    ## broke in two ways once send() first ran against real hardware (T122): a wildcard
+    ## broke in two ways once send() first ran against real hardware: a wildcard
     ## subscribe filter is not a valid publish target (paho raises ValueError), and this
-    ## project's device firmware (PpcMqtt, T034/T046) subscribes on the plain prefix but
+    ## project's device firmware (PpcMqtt) subscribes on the plain prefix but
     ## publishes on prefix+MAC-suffix for multi-device collision avoidance — so the topic a
     ## device listens on and the topic it publishes telemetry on were never the same string
     ## to begin with.

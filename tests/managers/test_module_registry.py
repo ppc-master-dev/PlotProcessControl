@@ -57,7 +57,7 @@ def test_get_menu_includes_ui_elements_submenu(registry):
     assert "UI Elements" in submenu_titles
 
 
-# ── Processors submenu — instances, not types (T089) ────────────────────────────
+# ── Processors submenu — instances, not types ──────────────────────────────────
 
 def test_processors_submenu_shows_one_row_per_instance(registry):
     s = app_settings()
@@ -284,7 +284,7 @@ def test_unique_instance_key_finds_next_free_suffix():
     assert key == "data_filter_3"
 
 
-# ── UI Elements submenu — instances, not types (T123) ────────────────────────────
+# ── UI Elements submenu — instances, not types ──────────────────────────────────
 
 def test_ui_elements_submenu_shows_one_row_per_instance(registry):
     s = app_settings()

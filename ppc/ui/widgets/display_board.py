@@ -21,11 +21,11 @@ STALE_CHECK_MS = 1000  ##< Staleness check interval — the timeout's resolution
 
 ## @brief Displays the latest value of an arbitrary set of fields as a read-only label grid.
 ## Fields are not configured at construction time — a row is allocated lazily on first
-## on_field_sample() for a given field, mirroring QtPlotTemplate's lazy curve allocation
-## (T088). Keeps no history and produces no output; counterpart to QtPlotTemplate (keeps
+## on_field_sample() for a given field, mirroring QtPlotTemplate's lazy curve allocation.
+## Keeps no history and produces no output; counterpart to QtPlotTemplate (keeps
 ## a time series, one field per curve) and QtInputTemplate (single field, no display grid).
-## Demonstrates that "shows multiple fields" and "keeps a time series" are independent axes
-## (T104) — this widget has the first without the second.
+## Demonstrates that "shows multiple fields" and "keeps a time series" are independent axes —
+## this widget has the first without the second.
 ## @ingroup ui
 class QtDisplayBoard(QWidget, UiElement):
 

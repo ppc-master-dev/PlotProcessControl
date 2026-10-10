@@ -17,7 +17,7 @@
 ## Mediator; intra-domain passthroughs (dataReady→process, connectionStatus, filterOutput)
 ## stay in ModuleManager._wire(). The send path (Input→Connector) fans out through
 ## ConnectorManager.send(), which dispatches only to connectors whose accepts_tag() accepts
-## that tag (T092/T095).
+## that tag.
 ##
 ## No module selection in ModuleRegistry's "Modules" menu requires an app restart anymore.
 ## All three domains take effect live: ModuleRegistry's processorAdded/processorRemoved,

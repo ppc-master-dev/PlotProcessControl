@@ -22,7 +22,7 @@ class MqttConfigDialog(QDialog):
     ## @param port          Initial port (1–65535).
     ## @param topic         Initial subscribe topic (may contain MQTT wildcards).
     ## @param publish_topic Initial publish topic (concrete, no wildcards — see
-    ## MqttController's own note on why this is separate from "topic", T122).
+    ## MqttController's own note on why this is separate from "topic").
     ## @param keep_alive    Initial keep-alive interval in seconds.
     ## @param scanner       Topic discovery backend behind "Scan..."; defaults to a real
     ## TopicScanner, injectable for tests.

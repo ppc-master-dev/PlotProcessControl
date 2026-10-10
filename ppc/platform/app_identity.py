@@ -37,7 +37,7 @@ def settings_list(s: QSettings, key: str, default: list[str]) -> list[str]:
         return [value]
     return list(cast(list, value))
 
-## @brief Read a QSettings array of {"key": str, "type": str} entries (T089 — one Manager
+## @brief Read a QSettings array of {"key": str, "type": str} entries (one Manager
 ## group's persisted instance list: which unique instances exist and what type each is).
 ## @return [] if the group doesn't exist yet — same "no entries" meaning as an empty array.
 ## @ingroup platform

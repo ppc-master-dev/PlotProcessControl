@@ -93,7 +93,7 @@ class ModuleLoader:
         return result
 
     ## @brief Instantiate a list of {"key": instance_id, "type": entry_point_key} entries —
-    ## the T089 multi-instance form: several instances can share one type (e.g. two
+    ## the multi-instance form: several instances can share one type (e.g. two
     ## QtDataFilter instances filtering different fields), each with its own key.
     ## @param group      Entry Point group name (e.g. "ppc.processors").
     ## @param instances  Each entry's "type" is looked up in available(group) for the class;

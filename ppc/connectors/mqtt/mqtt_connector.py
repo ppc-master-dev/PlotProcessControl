@@ -26,10 +26,10 @@ class MqttConnector(Connector):
     _raw_status = Signal(str, bool)  # thread handoff: paho-thread → main thread
 
     ## @param topic         Subscribe filter (may contain wildcards). Required, not defaulted —
-    ## the real default lives in config.py's CONNECTOR_CONFIG; a second copy here only invited
-    ## drift (T106).
+    ## the real default lives in config.py's CONNECTOR_CONFIG; a second copy here had already
+    ## drifted out of sync once.
     ## @param publish_topic Concrete publish target for outgoing messages — see MqttController's
-    ## own note on why this is separate from "topic" (T122).
+    ## own note on why this is separate from "topic".
     ## @param measurement   Forwarded to MqttPipeline/InfluxBuilder — see InfluxBuilder's own note.
     ## @param send_tags     Tags this connector accepts via send(); None means accept all.
     ## @param parent        Qt parent object.
@@ -86,7 +86,7 @@ class MqttConnector(Connector):
     ## group and apply them.
     ## @note Falls back to the value already set (from the constructor, i.e. config.py's
     ## CONNECTOR_CONFIG) when a key isn't persisted yet — not a second hardcoded literal,
-    ## which had drifted out of sync with config.py's topic default (T106).
+    ## which had drifted out of sync with config.py's topic default.
     def load_settings(self, s: QSettings) -> None:
         current = self.get_settings()
         s.beginGroup(self.settings_group)

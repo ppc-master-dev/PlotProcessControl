@@ -11,9 +11,9 @@ class InfluxBuilder:
 
     ## @param measurement Measurement name prefixed to every build() call, e.g. "input" —
     ## required, not defaulted, mirroring config.py's CONNECTOR_CONFIG single-source-of-truth
-    ## convention (T106). Without it, the receiving side's InfluxParser (Python and Arduino
+    ## convention. Without it, the receiving side's InfluxParser (Python and Arduino
     ## both require a measurement + space to separate it from the field list) can never parse
-    ## the payload — this was silently broken until T122's rig first exercised send() end to end.
+    ## the payload — this was silently broken until a test rig first exercised send() end to end.
     def __init__(self, measurement: str):
         self._measurement = measurement
         self._fields = {}

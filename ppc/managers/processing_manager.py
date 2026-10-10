@@ -37,14 +37,14 @@ class FieldProducer(Protocol):
 class ProcessingManager(QObject):
 
     ## @brief Instantiate the active processor instances from QSettings ("processors/instances").
-    ## @note T089: several instances can share one type (e.g. two QtDataFilter instances
+    ## @note Several instances can share one type (e.g. two QtDataFilter instances
     ## filtering different fields) — the persisted form is a list of {key, type} pairs, not a
     ## flat list of type keys like ConnectorManager/UiElementManager still use. Falls back to
     ## one default instance per PROCESSOR_DEFAULTS type (key == type) if nothing is persisted
     ## yet, and — unlike settings_list()'s in-memory-only fallback elsewhere — writes that
     ## seed straight back to QSettings.
     ## @note Found the hard way on an existing installation: ModuleRegistry.check_first_run()
-    ## gates entirely on "modules/connectors" existing, so an install that predates T089 never
+    ## gates entirely on "modules/connectors" existing, so an install that predates instances never
     ## re-runs it and "processors/instances" is never written by that path. Without persisting
     ## the fallback here, the first "Add ..." in the Modules menu reads the true (empty) list,
     ## appends just the new instance, and silently drops every implicit default — csv_writer

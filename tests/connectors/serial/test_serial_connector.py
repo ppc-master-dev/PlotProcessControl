@@ -59,7 +59,7 @@ def test_load_settings_applies_persisted_values(connector):
     s.remove("serial")
 
 
-## @note Values here happened to already match the constructor defaults (T106 was only
+## @note Values here happened to already match the constructor defaults (the drift was only
 ## latent for Serial, unlike MQTT) — but the fallback is now "whatever's already set" via
 ## get_settings(), not an independently maintained literal, same fix as MqttConnector.
 def test_load_settings_applies_defaults_when_empty(connector):

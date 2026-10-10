@@ -15,10 +15,10 @@ class MqttPipeline(Pipeline):
 
     ## @param topic         Initial subscribe filter, seeded into the transport. May contain
     ## MQTT wildcards. Required, not defaulted — the real default lives in config.py's
-    ## CONNECTOR_CONFIG; a second copy here only invited drift (see T106).
+    ## CONNECTOR_CONFIG; a second copy here had already drifted out of sync once.
     ## @param publish_topic Initial publish target, seeded into the transport (single source
     ## of truth — see send()'s @note). Must be a concrete topic, no wildcards — see
-    ## MqttController's own note on why this is a separate setting from "topic" (T122).
+    ## MqttController's own note on why this is a separate setting from "topic".
     ## @param measurement Forwarded to the shared Pipeline base — see InfluxBuilder's own note.
     def __init__(self, topic: str, publish_topic: str, measurement: str):
         super().__init__(MqttController(), "mqtt_pipeline", measurement)
@@ -28,8 +28,8 @@ class MqttPipeline(Pipeline):
     ## current publish topic.
     ## @note Reads the topic fresh from the transport on every call instead of caching it —
     ## set_settings() only updates the transport, so a cached copy here would silently drift
-    ## from the actual publish topic on any settings change (dialog or persisted), same bug
-    ## class as T106.
+    ## from the actual publish topic on any settings change (dialog or persisted) — the same
+    ## kind of drift as a duplicated default.
     ## @note An empty publish topic means "sending not configured" (the fresh-install default)
     ## and skips the publish — paho would raise on an empty topic.
     def send(self, tag: str, value: float):

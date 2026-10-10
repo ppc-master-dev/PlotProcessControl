@@ -55,7 +55,7 @@ itself (`localhost`). For other devices to connect, a listener must be configure
 
 > **Security:** `allow_anonymous true` lets *anyone* on the network publish — including
 > setpoints to the machine PPC controls. PPC can't authenticate against a broker yet
-> (username/password are missing from its MQTT dialog — T129), so a password file isn't an
+> (username/password are missing from its MQTT dialog), so a password file isn't an
 > option for now. Limit who can reach the port instead (step 3), and don't use this setup
 > outside a trusted lab network.
 

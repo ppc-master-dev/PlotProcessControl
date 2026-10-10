@@ -32,7 +32,7 @@ def manager(qtbot):
     from ppc.platform.app_identity import app_settings
     s = app_settings()
     s.remove("ui/subscriptions")
-    s.remove("ui_elements/instances")  # T123: __init__ seeds+persists UI_DEFAULTS if absent
+    s.remove("ui_elements/instances")  # __init__ seeds+persists UI_DEFAULTS if absent
 
     mock_plot  = _make_plot_mock()
     mock_input = _make_input_mock()
@@ -245,7 +245,7 @@ def test_set_subscriptions_does_not_persist(manager):
     assert not s.contains("ui/subscriptions/plot_t_act")
 
 
-# ── multi-instance construction (T123) ───────────────────────────────────────────
+# ── multi-instance construction ───────────────────────────────────────────────
 
 def test_init_seeds_and_persists_ui_defaults_when_nothing_persisted(qtbot):
     from ppc.platform.app_identity import app_settings, read_instances
@@ -265,9 +265,8 @@ def test_init_seeds_and_persists_ui_defaults_when_nothing_persisted(qtbot):
 
 
 def test_init_migrates_legacy_flat_ui_elements_list(qtbot):
-    # Pre-T123 installs persisted a flat "modules/ui_elements" type list, no "ui_elements/
-    # instances" array yet. Not migrated by an explicit script (same call T089 made for
-    # Processors) — picked up lazily as the seed the first time __init__ finds no instances.
+    # Older installs persisted a flat "modules/ui_elements" type list, no "ui_elements/
+    # instances" array yet. Not migrated by an explicit script (same as for Processors) — picked up lazily as the seed the first time __init__ finds no instances.
     from ppc.platform.app_identity import app_settings, read_instances
     s = app_settings()
     s.remove("ui_elements/instances")

@@ -58,7 +58,7 @@ def test_load_settings_applies_persisted_values(connector):
     s.remove("mqtt")
 
 
-## @note Regression test for the topic drift bug (T106): the fallback used to be a second,
+## @note Regression test for the topic drift bug: the fallback used to be a second,
 ## independently maintained literal ("diyPressoOne", missing "/settings") that had drifted
 ## out of sync with config.py's CONNECTOR_CONFIG. It's now simply "whatever's already set" —
 ## this asserts the constructor's value survives untouched when nothing is persisted.
