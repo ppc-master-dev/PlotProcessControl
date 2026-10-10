@@ -1,6 +1,6 @@
 # PPC User Manual
 
-> **Applies to:** PPC 0.1.0, build `8dc8d31` (2026-10-10).
+> **Applies to:** PPC 0.1.0, build `1660ef9` (2026-10-10).
 > Menu names and behaviour described here are those of that build. A later build may differ —
 > check `git log` since `9fb8e7a` before relying on details.
 
@@ -16,7 +16,7 @@ On the very first start a **Module Setup** dialog lists every available module, 
 
 | Group       | Modules                                      |
 |-------------|----------------------------------------------|
-| Connectors  | `mqtt`, `serial`                             |
+| Connectors  | `mqtt`                                       |
 | Processors  | `csv_writer`, `data_filter`, `text_filter`   |
 | UI Elements | `plot_t_act`, `input_t_set`, `display_board` |
 
@@ -67,17 +67,13 @@ broker has been saved, MQTT connects automatically on every start.
 > publish topic, the broker echoes every setpoint straight back, and the Input shows it as
 > confirmed even with the device switched off.
 
-### Serial (experimental)
+### Serial (not available)
 
-> Serial is experimental — MQTT is the tested path. It expects one Line Protocol record per
-> line; a device with its own serial format (e.g. the diyPresso's state output) is not
-> understood yet. Both connectors have the Line Protocol parser and builder built in; reading
-> other formats needs an exchangeable per-device codec (Strategy pattern), which is planned
-> but not implemented.
-
-**PPC → Connection → Serial → Configure...** — pick **Port** (**Refresh** rescans) and
-**Baudrate**, then **PPC → Connection → Serial → Connect**. Serial does not connect
-automatically on start.
+A Serial connector exists in the code but is not offered by this build. It only understands
+one Line Protocol record per line, and a device with its own serial format (e.g. the
+diyPresso's state output) needs an exchangeable per-device codec, which is planned but not
+implemented. An older install that had Serial active logs
+`unknown module key 'serial'` on start and continues with MQTT.
 
 ### Connection state
 
@@ -226,7 +222,7 @@ over completely, close PPC and delete the settings; the Module Setup dialog appe
 
 **PPC → Modules** — changes apply immediately, no restart.
 
-- **Connectors:** check or uncheck `mqtt` / `serial`.
+- **Connectors:** check or uncheck `mqtt`.
 - **Processors / UI Elements:** the current instances are listed, followed by **Add ...** per
   type and **Remove ...**. Several instances of one type are possible (e.g. two Plots, one
   Filter per field). Removing an instance also deletes its settings.

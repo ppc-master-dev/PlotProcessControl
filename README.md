@@ -5,7 +5,7 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
 A PySide6 desktop application for live monitoring and setpoint control of the
-[diyPresso One](https://github.com/diyPresso/diyPresso-One) DIY espresso machine over MQTT or Serial.
+[diyPresso One](https://github.com/diyPresso/diyPresso-One) DIY espresso machine over MQTT.
 
 Designed with industrial HMI conventions in mind — scrolling trend display,
 validated setpoint input, and clear signal-loss indication.
@@ -18,7 +18,7 @@ validated setpoint input, and clear signal-loss indication.
 - **Live trend** — scrolling time window, NaN gap on signal loss (no false interpolation)
 - **Signal conditioning** — outlier rejection and configurable moving average via `SignalFilter`
 - **Setpoint control** — labeled input widget with configurable range validation
-- **MQTT and Serial (experimental)** — connect / disconnect / configure without restart; status indicator per connection
+- **MQTT** — connect / disconnect / configure without restart; status indicator per connection
 - **Live module management** — add or remove Connectors, Processors and UI widgets from a
   running instance via the Modules menu; changes take effect immediately, no restart required
 - **Persistence** — active modules, their instance settings, field subscriptions and language
@@ -31,9 +31,9 @@ validated setpoint input, and clear signal-loss indication.
 - Python 3.12
 - Dependencies: `pip install -e .`
   - PySide6 ≥6.6, paho-mqtt ≥2.1, pyqtgraph ≥0.13, pyserial ≥3.5
-- MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended (only if using the MQTT connector);
+- MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended;
   Windows setup: [guides/mosquitto_windows.md](guides/mosquitto_windows.md)
-- diyPresso One hardware or compatible MQTT/Serial source
+- diyPresso One hardware or compatible MQTT source
 
 ## Installation
 
@@ -129,9 +129,10 @@ against a local MQTT broker. Integration tests auto-skip when no broker is avail
   install; a multi-device registry is planned (not yet implemented)
 - NL translations are placeholders — strings fall back to English
 - No TLS support yet (port 8883 / MQTT over SSL)
-- Serial is experimental: both connectors hardcode the Line Protocol parser and builder.
-  Devices with their own format (e.g. the diyPresso One's serial output) need an exchangeable
-  per-device codec covering both directions (Strategy pattern) — planned, not implemented
+- Serial is not offered by the app: the connector exists in the code, but both connectors
+  hardcode the Line Protocol parser and builder. Devices with their own format (e.g. the
+  diyPresso One's serial output) need an exchangeable per-device codec covering both
+  directions (Strategy pattern) — planned, not implemented
 
 ## Credits
 
