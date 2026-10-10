@@ -148,10 +148,11 @@ class MainWindow(QMainWindow):
             self._retranslate()
         super().changeEvent(event)
 
-    ## @brief Re-apply the translated window title and Language menu title.
+    ## @brief Re-apply the translated window title, Language menu title and module menus.
     def _retranslate(self):
         self.setWindowTitle(self.tr("Plot, Process & Control"))
         self._menu_language.setTitle(self.tr("Language"))
+        self.module_manager.retranslate_menus()
 
     ## @note Qt calls this automatically when the window is closing; disconnects all connectors first.
     def closeEvent(self, event):

@@ -33,7 +33,7 @@ class ConnectorManager(QObject):
             c.dataReady.connect(self.dataReady)
             c.statusChanged.connect(self.connectionStatus)
 
-        self._menu = QMenu("Connection")  ##< Persistent, mirrors ProcessingManager's
+        self._menu = QMenu(self.tr("Connection"))  ##< Persistent, mirrors ProcessingManager's
         ## "Processing" / UiElementManager's "UI Widget" — kept alive across
         ## add_instance()/remove_instance() so ModuleManager only ever adds one "Connection"
         ## QAction to "PPC". Left unpopulated here rather than refreshed eagerly — same
@@ -115,6 +115,12 @@ class ConnectorManager(QObject):
     def collect_menus(self) -> list:
         self._refresh_menu()
         return [self._menu]
+
+    ## @brief Re-apply the translated menu title and rebuild the content, whose entries are
+    ## created translated on every build — called on a runtime language change.
+    def retranslate_menu(self):
+        self._menu.setTitle(self.tr("Connection"))
+        self._refresh_menu()
 
     ## @brief Rebuild the "Connection" menu's content from the current connector list. Called
     ## at first collect_menus() and again on every add_instance()/remove_instance() —

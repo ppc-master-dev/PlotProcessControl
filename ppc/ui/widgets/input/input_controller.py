@@ -111,10 +111,10 @@ class QtInputTemplate(QWidget, UiElement):
     ## @brief Return a sysadmin QMenu for runtime reconfiguration of this widget.
     def get_menu(self) -> QMenu:
         menu = QMenu(self._name)
-        act_send     = QAction("Set Send Tag...",     menu)
-        act_feedback = QAction("Set Feedback Tag...", menu)
-        act_name     = QAction("Set Name...",         menu)
-        act_range    = QAction("Set Range...",        menu)
+        act_send     = QAction(self.tr("Set Send Tag..."),     menu)
+        act_feedback = QAction(self.tr("Set Feedback Tag..."), menu)
+        act_name     = QAction(self.tr("Set Name..."),         menu)
+        act_range    = QAction(self.tr("Set Range..."),        menu)
         act_send.triggered.connect(self._open_send_tag_dialog)
         act_feedback.triggered.connect(self._open_feedback_dialog)
         act_name.triggered.connect(self._open_name_dialog)

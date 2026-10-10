@@ -57,7 +57,7 @@ class UiElementManager(QObject):
             self._elements[key] = e
             self._apply_subscription_default(key, self._default_subscribe(e, e._module_type), s)
 
-        self._menu = QMenu("UI Widget")  ##< Persistent, mirrors ProcessingManager's "Processing"
+        self._menu = QMenu(self.tr("UI Widget"))  ##< Persistent, mirrors ProcessingManager's "Processing"
         ## menu — kept alive across add_instance()/remove_instance() so ModuleManager
         ## only ever adds one "UI Widget" QAction to "PPC". Left unpopulated here rather than
         ## refreshed eagerly — collect_menus() does the first refresh, same reasoning as
@@ -178,6 +178,12 @@ class UiElementManager(QObject):
     def collect_menus(self) -> list:
         self._refresh_menu()
         return [self._menu]
+
+    ## @brief Re-apply the translated menu title and rebuild the content, whose entries are
+    ## created translated on every build — called on a runtime language change.
+    def retranslate_menu(self):
+        self._menu.setTitle(self.tr("UI Widget"))
+        self._refresh_menu()
 
     ## @brief Rebuild the "UI Widget" menu's content from the current element list. Called at
     ## first collect_menus() and again on every add_instance()/remove_instance() —

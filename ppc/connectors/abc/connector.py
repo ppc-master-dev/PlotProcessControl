@@ -16,10 +16,11 @@
 ## conflicts with PySide6's QObject metaclass. Active Connectors are discovered via Entry
 ## Points ("ppc.connectors") and owned by ConnectorManager (see @ref managers).
 
-from PySide6.QtCore import QObject, Signal, QSettings
+from PySide6.QtCore import QCoreApplication, QObject, Signal, QSettings
 from PySide6.QtWidgets import QLabel, QMenu
 from PySide6.QtGui import QAction
 from ppc.contracts import ContractDict
+
 
 
 ## @brief Interface contract for all connectors.
@@ -101,10 +102,12 @@ class Connector(QObject):
     ## ConnectorManager's own menu.clear() first). Same reasoning as QtDataFilter's get_menu().
     def get_menu(self) -> QMenu:
         menu = QMenu(self._name)
-        self._act_connect    = QAction("Connect",      menu)
-        self._act_disconnect = QAction("Disconnect",   menu)
-        self._act_reconnect  = QAction("Reconnect",    menu)
-        act_configure  = QAction("Configure...", menu)
+        # translate() with a fixed context, not self.tr(): PySide6 looks a translation up under
+        # the runtime class name (e.g. "MqttConnector"), lupdate files it under "Connector".
+        self._act_connect    = QAction(QCoreApplication.translate("Connector", "Connect"), menu)
+        self._act_disconnect = QAction(QCoreApplication.translate("Connector", "Disconnect"), menu)
+        self._act_reconnect  = QAction(QCoreApplication.translate("Connector", "Reconnect"), menu)
+        act_configure  = QAction(QCoreApplication.translate("Connector", "Configure..."), menu)
         self._act_connect.setEnabled(not self._connected)
         self._act_disconnect.setEnabled(self._connected)
         self._act_reconnect.setEnabled(self._connected)

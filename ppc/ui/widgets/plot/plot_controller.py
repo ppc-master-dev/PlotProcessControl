@@ -145,13 +145,13 @@ class QtPlotTemplate(QWidget, UiElement):
     def _build_menu(self) -> QMenu:
         menu = QMenu(self._name, self)
 
-        act_rename = QAction("Rename...", menu)
+        act_rename = QAction(self.tr("Rename..."), menu)
         act_rename.triggered.connect(self._open_rename_dialog)
 
-        act_subscribe = QAction("Subscribe to...", menu)
+        act_subscribe = QAction(self.tr("Subscribe to..."), menu)
         act_subscribe.triggered.connect(self._open_subscribe_dialog)
 
-        act_axes = QAction("Axes...", menu)
+        act_axes = QAction(self.tr("Axes..."), menu)
         act_axes.triggered.connect(self._open_axis_dialog)
 
         menu.addAction(act_rename)

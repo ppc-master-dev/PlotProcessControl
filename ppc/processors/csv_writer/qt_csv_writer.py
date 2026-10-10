@@ -44,14 +44,14 @@ class QtCsvWriter(QObject, Processor):
 
     ## @brief Return a QMenu with "Open Output Folder" and "Configure Fields..." actions.
     def get_menu(self) -> QMenu:
-        menu = QMenu("CSV Writer")
-        act_open = QAction("Open Output Folder", menu)
+        menu = QMenu(self.tr("CSV Writer"))
+        act_open = QAction(self.tr("Open Output Folder"), menu)
         act_open.triggered.connect(
             lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self._writer.data_history))
             )
         )
-        act_fields = QAction("Configure Fields...", menu)
+        act_fields = QAction(self.tr("Configure Fields..."), menu)
         act_fields.triggered.connect(self._open_fields_dialog)
         menu.addAction(act_open)
         menu.addAction(act_fields)

@@ -61,7 +61,7 @@ class ProcessingManager(QObject):
         self._log = logging.getLogger('ppc.processing_manager')
         self._known_fields: set[str] = set()  ##< Union of field names ever seen in process() —
         ## lets a Filter's "Set Field..." dialog offer a selection instead of free text.
-        self._menu = QMenu("Processing")  ##< Persistent — kept alive across add_instance()/
+        self._menu = QMenu(self.tr("Processing"))  ##< Persistent — kept alive across add_instance()/
         ## remove_instance() so ModuleManager only ever adds one "Processing" QAction to the
         ## "PPC" menu; its content is refreshed in place (see _refresh_menu()) instead of the
         ## whole submenu needing to be rebuilt and re-added by whoever collects menus. Left
@@ -167,6 +167,12 @@ class ProcessingManager(QObject):
     def collect_menus(self) -> list:
         self._refresh_menu()
         return [self._menu]
+
+    ## @brief Re-apply the translated menu title and rebuild the content, whose entries are
+    ## created translated on every build — called on a runtime language change.
+    def retranslate_menu(self):
+        self._menu.setTitle(self.tr("Processing"))
+        self._refresh_menu()
 
     ## @brief Rebuild the "Processing" menu's content from the current processor list. Called
     ## at construction and again on every add_instance()/remove_instance() — eager, not

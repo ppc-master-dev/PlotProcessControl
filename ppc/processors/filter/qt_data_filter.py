@@ -118,12 +118,12 @@ class QtDataFilter(QObject, Processor):
     def get_menu(self) -> QMenu:
         menu = QMenu(f"{self._name} ({self._field})")
         self._menu = menu
-        act_field      = QAction("Set Field...", menu)
-        act_name       = QAction("Set Name...", menu)
-        act_range      = QAction("Set Range...", menu)
-        act_window     = QAction("Set Window...", menu)
-        act_max_delta  = QAction("Set Outlier Threshold...", menu)
-        act_reset      = QAction("Reset", menu)
+        act_field      = QAction(self.tr("Set Field..."), menu)
+        act_name       = QAction(self.tr("Set Name..."), menu)
+        act_range      = QAction(self.tr("Set Range..."), menu)
+        act_window     = QAction(self.tr("Set Window..."), menu)
+        act_max_delta  = QAction(self.tr("Set Outlier Threshold..."), menu)
+        act_reset      = QAction(self.tr("Reset"), menu)
         act_field.triggered.connect(self._open_field_dialog)
         act_name.triggered.connect(self._open_name_dialog)
         act_range.triggered.connect(self._open_range_dialog)

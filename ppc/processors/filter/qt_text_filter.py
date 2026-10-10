@@ -75,9 +75,9 @@ class QtTextFilter(QObject, Processor):
     def get_menu(self) -> QMenu:
         menu = QMenu(f"{self._name} ({self._field})")
         self._menu = menu
-        act_field   = QAction("Set Field...", menu)
-        act_name    = QAction("Set Name...", menu)
-        act_max_len = QAction("Set Max Length...", menu)
+        act_field   = QAction(self.tr("Set Field..."), menu)
+        act_name    = QAction(self.tr("Set Name..."), menu)
+        act_max_len = QAction(self.tr("Set Max Length..."), menu)
         act_field.triggered.connect(self._open_field_dialog)
         act_name.triggered.connect(self._open_name_dialog)
         act_max_len.triggered.connect(self._open_max_len_dialog)

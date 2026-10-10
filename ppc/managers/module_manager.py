@@ -276,6 +276,14 @@ class ModuleManager(QObject):
             ppc.addMenu(m)
         return [ppc]
 
+    ## @brief Re-apply translated menu titles and rebuild translated entries in every module
+    ## menu — called by MainWindow on a runtime language change.
+    def retranslate_menus(self) -> None:
+        self._registry.retranslate_menu()
+        self._connectors.retranslate_menu()
+        self._processing.retranslate_menu()
+        self._ui.retranslate_menu()
+
     ## @brief Add each connector's status widget to the given QStatusBar.
     def contribute_to_statusbar(self, statusbar) -> None:
         self._connectors.contribute_to_statusbar(statusbar)

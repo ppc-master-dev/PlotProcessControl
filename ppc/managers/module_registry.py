@@ -93,16 +93,32 @@ class ModuleRegistry(QObject):
     ## Processor add/remove shows up without a fresh menu object.
     def get_menu(self) -> QMenu:
         if self._menu is None:
-            self._menu = QMenu("Modules")
-            self._conn_menu = QMenu("Connectors", self._menu)
-            self._proc_menu = QMenu("Processors", self._menu)
-            self._ui_menu   = QMenu("UI Elements", self._menu)
+            self._menu = QMenu()
+            self._conn_menu = QMenu(self._menu)
+            self._proc_menu = QMenu(self._menu)
+            self._ui_menu   = QMenu(self._menu)
+            self._set_menu_titles()
             self._menu.addMenu(self._conn_menu)
             self._menu.addMenu(self._proc_menu)
             self._menu.addMenu(self._ui_menu)
             self._menu.aboutToShow.connect(self._refresh_menu)
             self._refresh_menu()
         return self._menu
+
+    ## @brief Re-apply the translated menu titles on a runtime language change. The entries
+    ## themselves are rebuilt translated on every aboutToShow.
+    def retranslate_menu(self):
+        if self._menu is not None:
+            self._set_menu_titles()
+
+    ## @brief Set the translated titles of "Modules" and its three domain submenus.
+    def _set_menu_titles(self):
+        assert self._menu is not None and self._conn_menu is not None
+        assert self._proc_menu is not None and self._ui_menu is not None
+        self._menu.setTitle(self.tr("Modules"))
+        self._conn_menu.setTitle(self.tr("Connectors"))
+        self._proc_menu.setTitle(self.tr("Processors"))
+        self._ui_menu.setTitle(self.tr("UI Elements"))
 
     ## @brief Repopulate the three persistent domain submenus from current QSettings state.
     ## Clears each submenu's actions rather than recreating the QMenu objects themselves —
@@ -132,10 +148,10 @@ class ModuleRegistry(QObject):
 
         self._populate_instance_menu(self._proc_menu, "processors/instances", 'ppc.processors',
                                      self._add_processor_instance, self._remove_processor_instance,
-                                     "Remove Processor...")
+                                     self.tr("Remove Processor..."))
         self._populate_instance_menu(self._ui_menu, "ui_elements/instances", 'ppc.ui_elements',
                                      self._add_ui_element_instance, self._remove_ui_element_instance,
-                                     "Remove UI Element...")
+                                     self.tr("Remove UI Element..."))
 
     ## @brief Fill one instance-based domain submenu: a greyed-out row per existing instance
     ## (overview only), an "Add <type>..." action per available type and one "Remove ..."
@@ -157,7 +173,7 @@ class ModuleRegistry(QObject):
         menu.addSeparator()
         for type_key, cls in ModuleLoader.available(entry_point_group).items():
             display = getattr(cls, 'display_name', type_key)
-            act_add = QAction(f"Add {display}...", menu)
+            act_add = QAction(self.tr("Add {}...").format(display), menu)
             act_add.triggered.connect(lambda checked=False, t=type_key: add(t))
             menu.addAction(act_add)
         act_remove = QAction(remove_label, menu)

@@ -129,13 +129,13 @@ class QtDisplayBoard(QWidget, UiElement):
     ## @brief Build the menu returned by get_menu().
     def _build_menu(self) -> QMenu:
         menu = QMenu(self._name, self)
-        act_rename = QAction("Rename...", menu)
+        act_rename = QAction(self.tr("Rename..."), menu)
         act_rename.triggered.connect(self._open_rename_dialog)
-        act_subscribe = QAction("Subscribe to...", menu)
+        act_subscribe = QAction(self.tr("Subscribe to..."), menu)
         act_subscribe.triggered.connect(self._open_subscribe_dialog)
-        act_labels = QAction("Labels...", menu)
+        act_labels = QAction(self.tr("Labels..."), menu)
         act_labels.triggered.connect(self._open_label_dialog)
-        act_stale = QAction("Stale After...", menu)
+        act_stale = QAction(self.tr("Stale After..."), menu)
         act_stale.triggered.connect(self._open_stale_dialog)
         menu.addAction(act_rename)
         menu.addAction(act_subscribe)
