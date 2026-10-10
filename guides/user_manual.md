@@ -1,8 +1,8 @@
 # PPC User Manual
 
-> **Applies to:** PPC 0.1.0, build `1660ef9` (2026-10-10).
+> **Applies to:** PPC 0.1.0, build `bbfc3d9` (2026-10-10).
 > Menu names and behaviour described here are those of that build. A later build may differ —
-> check `git log` since `9fb8e7a` before relying on details.
+> check `git log` since `bbfc3d9` before relying on details.
 
 This manual covers using PPC: getting data in, showing it, sending setpoints and recording.
 Installation is in the [README](../README.md); a Windows broker setup is in
@@ -66,6 +66,19 @@ broker has been saved, MQTT connects automatically on every start.
 > Subscribe and publish topic must not overlap. If the subscribe filter also matches the
 > publish topic, the broker echoes every setpoint straight back, and the Input shows it as
 > confirmed even with the device switched off.
+
+A device that separates the two directions by topic makes this easy. Example, the diyPresso One
+with the [MQTT-extended firmware](https://github.com/ppc-master-dev/diyPresso-One/tree/development): it publishes
+its state on `diyPressoOne/<MAC>/state` and accepts settings on `diyPressoOne/<MAC>/set`.
+
+| Field           | Value                                                   |
+|-----------------|---------------------------------------------------------|
+| Subscribe Topic | `diyPressoOne/+/state` — every machine's state, no `/set` |
+| Publish Topic   | `diyPressoOne/<MAC>/set` — the one machine to control   |
+
+**Scan...** shows the `…/<MAC>/state` topic; copy its MAC into the publish topic. The `/set`
+topic itself never shows up in a scan — only PPC publishes there. The machine accepts `t_set`,
+`P`, `I` and `D`, and adopts a value only while idle and no earlier than 10 s after receiving it.
 
 ### Serial (not available)
 
@@ -158,6 +171,9 @@ intervals: shorter and a single late message blanks the row.
 
 Type a value into **Set Value** and press Enter. **Setpoint** shows the value the device
 reports back, not the one typed.
+
+Both `,` and `.` are read as decimal point, in every language — `93,5` and `93.5` both send
+93.5. Digit grouping is not accepted: `1,000` is 1.0, never 1000.
 
 | Action               | Effect                                                     |
 |----------------------|------------------------------------------------------------|
