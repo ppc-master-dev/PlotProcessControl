@@ -58,19 +58,29 @@ double-click on `main.py` would use the global Python, which lacks the dependenc
 
 First start: a setup dialog lets you pick which Connectors, Processors and UI widgets to
 activate. PPC ships without device presets, so the window stays empty until a connection,
-Filters and subscriptions are set up — see the [User Manual](guides/user_manual.md).
+Filters and subscriptions are set up — see the [User Manual](docs/guides/user_manual.md).
 
 ## Data Format
 
-Plot, Process & Control expects InfluxDB Line Protocol payloads:
+PPC reads and writes InfluxDB Line Protocol, one record per message:
 
 ```
-measurement field=value[,field=value] [timestamp_ns]
+measurement[,tag=value…] field=value[,field=value…] [timestamp]
 ```
 
-Example:
+- Field values: numbers (`93.5`; integers with an `i` suffix), booleans (`t`, `true`, …) and
+  quoted strings (`"READY"`).
+- The timestamp is optional and in nanoseconds; without one, PPC uses the time of reception.
+- Tags are accepted but not used yet.
+
+Incoming, e.g. the state of a diyPresso One (shortened):
 ```
-espresso temperature=93.5,pressure=9.1 1778061600000000000
+measurement t_set=98.00,t_act=93.10,h_pwr=12.00,r_lvl=64.30,shots=128,boil="READY",brew="IDLE"
+```
+
+Outgoing, a setpoint sent by an Input widget:
+```
+input t_set=95.00
 ```
 
 ## Architecture
