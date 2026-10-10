@@ -395,87 +395,6 @@ def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(plot):
     plot.load_settings(s)
     assert plot._name == "TestPlot"
     assert plot._axes == {}
-    assert plot._legacy_axis is None
-
-
-# ── migration: plot-wide range/label from before per-field axes ───────────────────────────
-
-def _write_legacy(s, group):
-    s.setValue(f"{group}/auto_range", False)
-    s.setValue(f"{group}/y_min", 0.0)
-    s.setValue(f"{group}/y_max", 130.0)
-    s.setValue(f"{group}/label", "Temperature")
-
-
-def test_legacy_plot_wide_range_goes_to_the_first_allocated_field(plot):
-    plot._module_key = "plot_legacy"
-    s = app_settings()
-    _write_legacy(s, "plot_legacy")
-    plot.load_settings(s)
-
-    plot.on_field_sample("t_act", 1000.0, 90.0)
-    plot.on_field_sample("r_lvl", 1000.0, 40.0)
-
-    assert plot._axes == {"t_act": AxisSettings(AxisMode.FIXED, 0.0, 130.0, "Temperature")}
-    assert plot._legacy_axis is None
-    s.remove("plot_legacy")
-
-
-def test_legacy_keys_survive_a_save_before_the_first_sample(plot, qtbot):
-    plot._module_key = "plot_legacy"
-    s = app_settings()
-    _write_legacy(s, "plot_legacy")
-    plot.load_settings(s)
-    plot.save_settings(s)  # e.g. a rename right after startup, no data yet
-
-    other = QtPlotTemplate(name="placeholder")
-    qtbot.addWidget(other)
-    other._module_key = "plot_legacy"
-    other.load_settings(s)
-
-    assert other._legacy_axis == AxisSettings(AxisMode.FIXED, 0.0, 130.0, "Temperature")
-    s.remove("plot_legacy")
-
-
-def test_legacy_keys_are_dropped_once_migrated(plot):
-    plot._module_key = "plot_legacy"
-    s = app_settings()
-    _write_legacy(s, "plot_legacy")
-    plot.load_settings(s)
-    plot.on_field_sample("t_act", 1000.0, 90.0)
-
-    plot.save_settings(s)
-
-    assert not s.contains("plot_legacy/auto_range")
-    assert not s.contains("plot_legacy/label")
-    assert s.value("plot_legacy/axes/t_act/label") == "Temperature"
-    s.remove("plot_legacy")
-
-
-def test_per_field_ranges_format_is_read_and_merged_with_plot_wide_label(plot):
-    # Format shipped briefly before labels moved per field: "ranges/<field>/..." plus a
-    # plot-wide "label" that always belonged to the left (first allocated) axis.
-    plot._module_key = "plot_ranges"
-    s = app_settings()
-    s.setValue("plot_ranges/ranges/t_act/auto", False)
-    s.setValue("plot_ranges/ranges/t_act/y_min", 0.0)
-    s.setValue("plot_ranges/ranges/t_act/y_max", 103.0)
-    s.setValue("plot_ranges/ranges/r_lvl/auto", False)
-    s.setValue("plot_ranges/ranges/r_lvl/y_min", 0.0)
-    s.setValue("plot_ranges/ranges/r_lvl/y_max", 150.0)
-    s.setValue("plot_ranges/label", "Temperatur")
-    plot.load_settings(s)
-
-    plot.on_field_sample("t_act", 1000.0, 90.0)
-    plot.on_field_sample("r_lvl", 1000.0, 40.0)
-    plot.save_settings(s)
-
-    assert plot._axes == {"t_act": AxisSettings(AxisMode.FIXED, 0.0, 103.0, "Temperatur"),
-                          "r_lvl": AxisSettings(AxisMode.FIXED, 0.0, 150.0)}
-    assert not s.contains("plot_ranges/label")
-    assert "ranges" not in s.childGroups() or not s.contains("plot_ranges/ranges/t_act/auto")
-    assert s.value("plot_ranges/axes/t_act/label") == "Temperatur"
-    s.remove("plot_ranges")
 
 
 # ── Mean ± Δ range mode ────────────────────────────────────────────────────────────────
@@ -532,12 +451,13 @@ def test_mode_and_delta_roundtrip(plot, qtbot):
     s.remove("plot_mode")
 
 
-@pytest.mark.parametrize("auto, mode", [(True, AxisMode.AUTO), (False, AxisMode.FIXED)])
-def test_boolean_auto_key_without_mode_is_read_as_mode(plot, auto, mode):
+@pytest.mark.parametrize("stored", [None, "bogus"])
+def test_missing_or_unknown_mode_loads_as_auto(plot, stored):
     plot._module_key = "plot_mode"
     s = app_settings()
-    s.setValue("plot_mode/axes/t_act/auto", auto)
+    s.setValue("plot_mode/axes/t_act/y_max", 50.0)
+    if stored is not None:
+        s.setValue("plot_mode/axes/t_act/mode", stored)
     plot.load_settings(s)
-    assert plot._axes["t_act"].mode == mode
+    assert plot._axes["t_act"].mode == AxisMode.AUTO
     s.remove("plot_mode")
-

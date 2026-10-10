@@ -59,9 +59,6 @@ class QtPlotTemplate(QWidget, UiElement):
 
         self._axes: dict[str, AxisSettings] = {}  ##< Y axis label/range per field, kept
         ## across re-subscribes and applied whenever that field's curve is (re)allocated.
-        self._legacy_axis: AxisSettings | None = None  ##< Plot-wide label/range persisted
-        ## before axes became per-field — it only ever applied to the left axis, so it is handed
-        ## to whichever field allocates first, then dropped. See load_settings().
 
         self._buffers: dict[str, FieldBuffer] = {}
         self._watchdogs: dict[str, QTimer] = {}  ##< One per field — see _start_watchdog().
@@ -188,15 +185,8 @@ class QtPlotTemplate(QWidget, UiElement):
         self.subscriptionChanged.emit(selected)
 
     ## @brief Apply a field's stored label and range to its axis — field name and auto unless
-    ## set otherwise. The first field to allocate inherits a pending pre-per-field (legacy)
-    ## setting, see load_settings().
+    ## set otherwise.
     def _apply_axis(self, field: str):
-        if self._legacy_axis is not None:
-            legacy, self._legacy_axis = self._legacy_axis, None
-            if field not in self._axes:
-                self._axes[field] = legacy
-            elif not self._axes[field].label:
-                self._axes[field].label = legacy.label  # range already per field, label wasn't
         a = self._axes.get(field, AxisSettings())
         self._view.set_axis_label(field, a.label or field)
         self._apply_range(field)
@@ -230,71 +220,41 @@ class QtPlotTemplate(QWidget, UiElement):
             self._apply_axis(field)
         self.configChanged.emit()
 
-    _LEGACY_KEYS = ("auto_range", "y_min", "y_max", "label")  ##< Plot-wide keys from before
-    ## per-field axes — see load_settings().
-
     ## @brief Read name and per-field axis settings from this plot's QSettings group.
-    ## @note Migration, two older formats:
-    ## - "ranges/<field>/auto|y_min|y_max" (per-field ranges, label still plot-wide) is read
-    ##   like "axes" when no "axes" group exists yet.
-    ## - Plot-wide auto_range/y_min/y_max/label: always applied to the left axis, so kept as
-    ##   _legacy_axis and handed to the first field that allocates — merged into that field's
-    ##   per-field range if it already has one (only the label is taken over then).
     def load_settings(self, s) -> None:
         g = self.settings_group
         self._name = str(s.value(f"{g}/name", self._name))
-        fields: list[str] = []
-        for group in ("axes", "ranges"):
-            s.beginGroup(f"{g}/{group}")
-            fields = s.childGroups()
-            s.endGroup()
-            if fields:
-                break
+        s.beginGroup(f"{g}/axes")
+        fields = s.childGroups()
+        s.endGroup()
         for field in fields:
-            key = f"{g}/{group}/{field}"
+            key = f"{g}/axes/{field}"
             self._axes[field] = AxisSettings(
-                mode=self._load_mode(s, f"{key}/mode", f"{key}/auto"),
+                mode=self._load_mode(s, f"{key}/mode"),
                 y_min=float(str(s.value(f"{key}/y_min", 0.0))),
                 y_max=float(str(s.value(f"{key}/y_max", 100.0))),
                 label=str(s.value(f"{key}/label", "")),
                 delta=float(str(s.value(f"{key}/delta", AxisSettings.delta))))
-        # Present only until handed over — save_settings() drops them once _legacy_axis is None.
-        if any(s.contains(f"{g}/{k}") for k in self._LEGACY_KEYS):
-            self._legacy_axis = AxisSettings(
-                mode=self._load_mode(s, None, f"{g}/auto_range"),
-                y_min=float(str(s.value(f"{g}/y_min", 0.0))),
-                y_max=float(str(s.value(f"{g}/y_max", 100.0))),
-                label=str(s.value(f"{g}/label", "")))
 
-    ## @brief Read a range mode, falling back to an older boolean auto key (True = Auto,
-    ## False = Fixed) where no mode key exists; Auto if neither does or the value is unknown.
+    ## @brief Read a range mode; Auto if the key is missing or the value is unknown.
     @staticmethod
-    def _load_mode(s, mode_key: str | None, auto_key: str) -> AxisMode:
-        if mode_key is not None and s.contains(mode_key):
-            try:
-                return AxisMode(str(s.value(mode_key)))
-            except ValueError:
-                return AxisMode.AUTO
-        auto = str(s.value(auto_key, True)).lower() in ("true", "1")
-        return AxisMode.AUTO if auto else AxisMode.FIXED
+    def _load_mode(s, key: str) -> AxisMode:
+        try:
+            return AxisMode(str(s.value(key, AxisMode.AUTO.value)))
+        except ValueError:
+            return AxisMode.AUTO
 
     ## @brief Write name and per-field axis settings to this plot's QSettings group.
-    ## @note The legacy plot-wide keys are only dropped once they have been handed to a field —
-    ## saving before the first sample arrives must not lose them.
     def save_settings(self, s) -> None:
         g = self.settings_group
         s.setValue(f"{g}/name", self._name)
         s.remove(f"{g}/axes")
-        s.remove(f"{g}/ranges")  # older per-field format, read once by load_settings()
         for field, a in self._axes.items():
             s.setValue(f"{g}/axes/{field}/mode", a.mode.value)
             s.setValue(f"{g}/axes/{field}/y_min", a.y_min)
             s.setValue(f"{g}/axes/{field}/y_max", a.y_max)
             s.setValue(f"{g}/axes/{field}/delta", a.delta)
             s.setValue(f"{g}/axes/{field}/label", a.label)
-        if self._legacy_axis is None:
-            for legacy_key in self._LEGACY_KEYS:
-                s.remove(f"{g}/{legacy_key}")
 
     ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
     ## @param field The field whose watchdog timed out — only this curve gets the gap.
