@@ -64,11 +64,11 @@ def test_live_toggle_connector_reaches_real_statusbar(clean_settings, qtbot):
     qtbot.addWidget(window)
     before = len(window.statusBar().findChildren(QLabel))
 
-    window.module_manager._registry.connectorToggled.emit("serial", False)
+    window.module_manager._registry.connectorToggled.emit("mqtt", False)
     qtbot.wait(10)
     assert len(window.statusBar().findChildren(QLabel)) == before - 1
 
-    window.module_manager._registry.connectorToggled.emit("serial", True)
+    window.module_manager._registry.connectorToggled.emit("mqtt", True)
     qtbot.wait(10)
     assert len(window.statusBar().findChildren(QLabel)) == before
 

@@ -12,11 +12,11 @@
 
 # --- Connectors ----------------------------------------------------------------
 
-CONNECTOR_DEFAULTS = ["mqtt", "serial"]
+CONNECTOR_DEFAULTS = ["mqtt"]  # "serial" withheld, see its Entry Point in pyproject.toml
 
 CONNECTOR_CONFIG = {
     "mqtt":   {"topic": "", "publish_topic": "", "measurement": "input"},
-    "serial": {"measurement": "input"},
+    # "serial": {"measurement": "input"},
 }
 
 # --- Processors ----------------------------------------------------------------
