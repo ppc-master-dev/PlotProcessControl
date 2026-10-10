@@ -134,6 +134,8 @@ const char* wifiStatusName(uint8_t status) {
 // Signal strength of WIFI_SSID from a scan, or "not seen" — separates "out of
 // reach" from "AP answers but refuses the login".
 void describeSsid(char* out, size_t len) {
+    // A STA still stuck in a failed connect refuses to scan (count -1).
+    WiFi.disconnect();
     int count = WiFi.scanNetworks();
     for (int i = 0; i < count; i++) {
         if (strcmp(WiFi.SSID(i), WIFI_SSID) == 0) {
@@ -141,7 +143,9 @@ void describeSsid(char* out, size_t len) {
             Serial.print("  seen on channel ");
             Serial.print(WiFi.channel(i));
             Serial.print(", ");
-            Serial.println(out);
+            Serial.print(out);
+            Serial.print(", enc ");
+            Serial.println(WiFi.encryptionType(i));
             return;
         }
     }
