@@ -41,14 +41,17 @@ class QtPlotTemplate(QWidget, UiElement):
     ## configChanged already uses.
 
     ## @param name           Widget display name — shown as menu title, user-renameable at runtime.
-    ## @param window_minutes Width of the visible time window in minutes.
-    ## @param buffer_size    Samples to keep per field. Defaults to window_minutes * 60 (1 Hz assumption).
+    ## @param window_minutes Width of the visible time window in minutes — also how much history
+    ##                       each field's buffer keeps, whatever its sample rate.
+    ## @param buffer_size    Optional hard cap on samples per field, on top of the time window.
+    ##                       None (default) bounds the buffer by the time window alone.
     def __init__(self, name: str = "Plotmenu",
                  window_minutes: int = 10, buffer_size: int | None = None):
         super().__init__()
         self._name = name
         window_sec = window_minutes * 60
-        self._buffer_size = buffer_size if buffer_size is not None else window_sec
+        self._window_sec = window_sec
+        self._buffer_size = buffer_size
         self._wiring = None  ##< Set post-construction via set_wiring() — gives "Subscribe to..."
         ## a live list of fields active Filters produce. None until then (e.g. in tests, or
         ## before ModuleManager finishes wiring), in which case the dialog offers only fields
@@ -79,7 +82,8 @@ class QtPlotTemplate(QWidget, UiElement):
     ## @param value     Numeric value to plot.
     def on_field_sample(self, field: str, timestamp: float, value: float):
         if field not in self._buffers:
-            self._buffers[field] = FieldBuffer(maxlen=self._buffer_size)
+            self._buffers[field] = FieldBuffer(maxlen=self._buffer_size,
+                                               max_age=self._window_sec)
             self._view.allocate_curve(field)
             self._apply_axis(field)
             self._start_watchdog(field)
@@ -287,6 +291,12 @@ class QtPlotTemplate(QWidget, UiElement):
 
     ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
     ## @param field The field whose watchdog timed out — only this curve gets the gap.
+    ## @note Assumes sender and receiver clocks are roughly in sync. The gap marker is stamped
+    ## with this machine's wall clock, while samples carry the sender's timestamp whenever the
+    ## Line Protocol message has one. With noticeable clock skew the marker lands out of order
+    ## (the line runs backwards, the window jumps) and the buffer's time-window eviction is
+    ## measured against the wrong clock. No good fix yet — the sender interval isn't known
+    ## reliably enough to stamp the marker at "last sample + interval" instead.
     def _inject_nan(self, field: str):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
         self._buffers[field].append(float('nan'), now)

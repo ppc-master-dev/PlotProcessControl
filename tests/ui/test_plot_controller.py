@@ -59,6 +59,15 @@ def test_on_field_sample_stores_value_in_buffer(plot):
     assert plot._buffers["t_act"].get_times() == [1000.0]
 
 
+def test_buffer_covers_the_time_window_at_any_sample_rate(qtbot):
+    plot = QtPlotTemplate(name="FastPlot", window_minutes=1)
+    qtbot.addWidget(plot)
+    for i in range(600):  # 10 Hz for 60 s — the old 1-Hz sample count would keep 6 s
+        plot.on_field_sample("t_act", 1000.0 + i / 10, 90.0)
+    assert len(plot._buffers["t_act"].get_values()) == 600
+    plot.on_field_sample("t_act", 1070.0, 90.0)
+    assert plot._buffers["t_act"].get_times()[0] >= 1010.0
+
 # ── _inject_nan() — one watchdog per field ────────────────────────────────────────
 
 def test_inject_nan_only_affects_the_given_field(plot):
@@ -420,13 +429,15 @@ def test_mean_mode_centers_axis_on_buffered_mean_every_sample(plot, monkeypatch)
 
 
 def test_mean_mode_ignores_gap_markers(plot, monkeypatch):
+    import time
+    now = time.time()  # the gap marker is stamped with the wall clock — samples must match it
     plot._axes["t_act"] = AxisSettings(AxisMode.MEAN, delta=5.0)
-    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("t_act", now - 1.0, 90.0)
     plot._inject_nan("t_act")
     applied = []
     monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
 
-    plot.on_field_sample("t_act", 1002.0, 94.0)
+    plot.on_field_sample("t_act", now + 1.0, 94.0)
 
     assert applied == [("t_act", False, 87.0, 97.0)]
 

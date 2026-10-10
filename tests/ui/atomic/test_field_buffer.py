@@ -99,3 +99,34 @@ def test_mean_none_when_empty_or_only_gaps():
     assert b.mean() is None
     b.append(float('nan'), 0.0)
     assert b.mean() is None
+
+
+# ── max_age — time-window eviction ──────────────────────────────────────────────────
+
+def test_max_age_drops_samples_older_than_the_window():
+    b = FieldBuffer(max_age=10.0)
+    for t in (100.0, 105.0, 111.0):  # 100.0 is 11 s behind the newest
+        b.append(t, timestamp=t)
+    assert b.get_times() == [105.0, 111.0]
+    assert b.get_values() == [105.0, 111.0]
+
+
+def test_max_age_keeps_any_number_of_samples_inside_the_window():
+    b = FieldBuffer(max_age=10.0)
+    for i in range(1000):  # 100 Hz for 10 s — a count-based cap of 10 would keep 0.1 s
+        b.append(float(i), timestamp=i / 100)
+    assert len(b.get_values()) == 1000
+
+
+def test_max_age_and_maxlen_both_apply():
+    b = FieldBuffer(maxlen=2, max_age=100.0)
+    for t in (1.0, 2.0, 3.0):
+        b.append(t, timestamp=t)
+    assert b.get_times() == [2.0, 3.0]
+
+
+def test_max_age_ignored_without_timestamps():
+    b = FieldBuffer(max_age=1.0)
+    b.append(1.0)
+    b.append(2.0)
+    assert b.get_values() == [1.0, 2.0]
