@@ -207,26 +207,89 @@ def test_field_re_allocates_a_fresh_curve_after_reconfigure(plot, monkeypatch, q
     assert plot._buffers["r_lvl"].get_values() == [42.0]
 
 
-# ── _clear_plot() — delegates to view, drops own buffer/watchdog state ────────────
+# ── _keep_only() — drops unsubscribed fields, rebuilds the view from kept buffers ──
 
-def test_clear_plot_removes_watchdogs(plot):
+def test_keep_only_nothing_removes_watchdogs(plot):
     plot.on_field_sample("t_act", 1000.0, 90.0)
     watchdog = plot._watchdogs["t_act"]
-    plot._clear_plot()
+    plot._keep_only([])
     assert plot._watchdogs == {}
     assert not watchdog.isActive()
 
 
-def test_clear_plot_removes_buffers(plot):
+def test_keep_only_nothing_removes_buffers(plot):
     plot.on_field_sample("t_act", 1000.0, 90.0)
-    plot._clear_plot()
+    plot._keep_only([])
     assert plot._buffers == {}
 
 
-def test_clear_plot_clears_the_view(plot):
+def test_keep_only_nothing_clears_the_view(plot):
     plot.on_field_sample("t_act", 1000.0, 90.0)
-    plot._clear_plot()
+    plot._keep_only([])
     assert plot._view.get_fields() == []
+
+
+def test_keep_only_preserves_history_of_kept_fields(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+    plot.on_field_sample("t_act", 1001.0, 91.0)
+
+    plot._keep_only(["t_act"])
+
+    assert plot.get_fields() == ["t_act"]
+    assert plot._buffers["t_act"].get_values() == [90.0, 91.0]
+    xs, ys = plot._view._curves["t_act"].getData()
+    assert list(xs) == [1000.0, 1001.0]
+    assert list(ys) == [90.0, 91.0]
+
+
+def test_keep_only_stops_dropped_watchdogs_and_keeps_kept_ones_running(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+    dropped, kept = plot._watchdogs["r_lvl"], plot._watchdogs["t_act"]
+
+    plot._keep_only(["t_act"])
+
+    assert not dropped.isActive()
+    assert kept.isActive()
+    assert plot._watchdogs == {"t_act": kept}
+
+
+def test_keep_only_keeps_allocation_order_not_selection_order(plot):
+    plot.on_field_sample("t_act", 1000.0, 90.0)  # owns the left axis
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+
+    plot._keep_only(["r_lvl", "t_act"])  # dialog order is alphabetical
+
+    assert plot._view.get_fields() == ["t_act", "r_lvl"]
+    assert plot._view.getAxis('left').labelText == "t_act"
+
+
+def test_keep_only_reapplies_stored_axis_to_kept_fields(plot, monkeypatch):
+    plot._axes["t_act"] = AxisSettings(AxisMode.FIXED, 20.0, 30.0)
+    plot.on_field_sample("t_act", 1000.0, 25.0)
+    applied = []
+    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+
+    plot._keep_only(["t_act"])
+
+    assert applied == [("t_act", False, 20.0, 30.0)]
+
+
+def test_subscribe_accept_keeps_history_of_still_selected_field(plot, monkeypatch):
+    from ppc.ui.widgets.plot import plot_controller
+    plot.on_field_sample("t_act", 1000.0, 90.0)
+    plot.on_field_sample("r_lvl", 1000.0, 40.0)
+    monkeypatch.setattr(plot_controller.MultiSelectDialog, "__init__",
+        lambda self, *a, **kw: None)
+    monkeypatch.setattr(plot_controller.MultiSelectDialog, "exec", lambda self: 1)  # Accepted
+    monkeypatch.setattr(plot_controller.MultiSelectDialog, "get_selected",
+        lambda self: ["t_act", "t_set"])
+
+    plot._open_subscribe_dialog()
+
+    assert plot.get_fields() == ["t_act"]  # t_set allocates on its first sample
+    assert plot._buffers["t_act"].get_values() == [90.0]
 
 
 # ── configChanged ──────────────────────────────────────────────────────────────────
@@ -298,7 +361,7 @@ def test_range_dialog_cancel_changes_nothing(plot, monkeypatch, qtbot):
 def test_stored_range_is_reapplied_after_resubscribe(plot, monkeypatch):
     plot._axes["t_act"] = AxisSettings(AxisMode.FIXED, 20.0, 30.0)
     plot.on_field_sample("t_act", 1000.0, 25.0)
-    plot._clear_plot()
+    plot._keep_only([])
     applied = []
     monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
 

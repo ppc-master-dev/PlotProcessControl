@@ -117,19 +117,25 @@ class QtPlotTemplate(QWidget, UiElement):
         watchdog.start()
         self._watchdogs[field] = watchdog
 
-    ## @brief Remove every curve, watchdog and right-axis allocation — mirrors QtDisplayBoard's
-    ## full reset on subscription change (found live there: an unsubscribed field stayed frozen
-    ## otherwise). Curves for fields that remain subscribed re-accumulate from their next
-    ## sample; history prior to the change is lost, same trade-off QtDisplayBoard already
-    ## accepts. A partial removal (keep still-subscribed curves, drop the rest) was considered
-    ## and rejected — the main-vs-right axis ownership depends on allocation *order*
-    ## ("first field gets the main axis"), which a partial removal would leave ambiguous.
-    def _clear_plot(self):
-        for watchdog in self._watchdogs.values():
-            watchdog.stop()
+    ## @brief Drop every field not in `fields`, then rebuild the view from the remaining
+    ## buffers — still-subscribed fields keep their history across a subscription change.
+    ## @note The view is reset completely rather than having single curves removed: which
+    ## field owns the main (left) axis depends on allocation *order* ("first field gets the
+    ## main axis"), which a partial removal would leave ambiguous. Kept fields are re-allocated
+    ## in their current order, not the dialog's (alphabetical) one, so the left axis stays with
+    ## its field as long as that field stays subscribed. Newly subscribed fields allocate
+    ## lazily on their first sample, as before. Dropping unsubscribed fields at all mirrors
+    ## QtDisplayBoard (found live there: an unsubscribed field stayed frozen otherwise).
+    def _keep_only(self, fields: list[str]):
+        for field in [f for f in self._buffers if f not in fields]:
+            self._watchdogs.pop(field).stop()
+            del self._buffers[field]
         self._view.reset()
-        self._buffers.clear()
-        self._watchdogs.clear()
+        for field, buffer in self._buffers.items():
+            times = buffer.get_times()
+            self._view.allocate_curve(field)
+            self._apply_axis(field)
+            self._view.update_curve(field, times, buffer.get_values(), times[-1])
 
     ## @brief Return a fresh "Rename.../Subscribe to.../Axes..." QMenu reflecting
     ## current state. Rebuilt on every call, not cached — UiElementManager calls this again on
@@ -177,8 +183,9 @@ class QtPlotTemplate(QWidget, UiElement):
                                    max_selected=MAX_CURVES)
         if not dialog.exec():
             return
-        self._clear_plot()
-        self.subscriptionChanged.emit(dialog.get_selected())
+        selected = dialog.get_selected()
+        self._keep_only(selected)
+        self.subscriptionChanged.emit(selected)
 
     ## @brief Apply a field's stored label and range to its axis — field name and auto unless
     ## set otherwise. The first field to allocate inherits a pending pre-per-field (legacy)
