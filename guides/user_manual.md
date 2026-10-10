@@ -1,6 +1,6 @@
 # PPC User Manual
 
-> **Applies to:** PPC 0.1.0, build `9fb8e7a` (2026-10-05).
+> **Applies to:** PPC 0.1.0, build `8dc8d31` (2026-10-10).
 > Menu names and behaviour described here are those of that build. A later build may differ —
 > check `git log` since `9fb8e7a` before relying on details.
 
