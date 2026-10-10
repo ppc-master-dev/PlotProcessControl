@@ -86,27 +86,18 @@ input t_set=95.00
 ## Architecture
 
 ```
-               ┌─────────────────────┐
-               │    ModuleManager    │  ◄── main.py
-               └──────────┬──────────┘
-        ┌─────────────────┼─────────────────┐
-        ▼                 ▼                 ▼
- ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
- │  Connector-  │  │  Processing- │  │  UiElement-  │
- │  Manager     │  │  Manager     │  │  Manager     │
- └──────────────┘  └──────────────┘  └──────────────┘
-        └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┬╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘
-                          ╎
-                   ┌──────┴──────┐
-                   │   Wiring    │
-                   └──────┬──────┘
-                          ╎
-        ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┴╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐
+                            ModuleManager  ◄── main.py
+           ┌──────────────────────┼────────────────────────────┐
+    ConnectorManager      ProcessingManager            UiElementManager
+           │ owns                 │ owns                       │ owns
+           ▼                      ▼                            ▼
+─LP─► MqttConnector ═dict═► QtDataFilter ┄FieldSample┄► Plot, Input, DisplayBoard
+           ▲                QtTextFilter ┄TextSample┄┄► DisplayBoard
+           │                QtCsvWriter  ─────────────► CSV file
+           │
+           └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ SetPoint ┄┄┄┄┄┄┄┄┄┄┄┄┄ Input
 
- MqttConnector ─┬─► QtDataFilter ──► Plot, Input, DisplayBoard
-       ▲        ├─► QtTextFilter ──► DisplayBoard
-       │        └─► QtCsvWriter  ──► CSV file
-       └─────────── setpoint ◄────── Input
+─── I/O   ═══ direct (ModuleManager)   ┄┄┄ resolved by Wiring   LP = InfluxDB Line Protocol
 ```
 
 - **ModuleManager** — Facade; the only interface `main.py` touches. Also reacts to module
@@ -117,7 +108,7 @@ input t_set=95.00
   `QtTextFilter`, `QtCsvWriter`)
 - **UiElementManager** — owns active Plot, Input and DisplayBoard widgets; maintains the field
   subscription table
-- **Wiring** — Mediator (dashed); connects each Processor's `filterOutput` to every subscribed
+- **Wiring** — Mediator (dotted); connects each Processor's `filterOutput` to every subscribed
   UI widget's `on_field_sample()`, and each Input widget's `valueOutput` to
   `ConnectorManager.send()`, which routes only to the Connector(s) that accept that tag
 - **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable); the Connector is
