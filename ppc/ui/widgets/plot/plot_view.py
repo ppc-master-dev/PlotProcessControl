@@ -30,6 +30,7 @@ MAX_CURVES = len(_COLORS)  ##< Curves beyond this would repeat a color — the s
 AXIS_GAP_PX = 8  ##< Horizontal gap between neighboring right axes.
 
 
+## @brief RGB tuple as "#rrggbb".
 def _hex(color: tuple[int, int, int]) -> str:
     return "#{:02x}{:02x}{:02x}".format(*color)
 
@@ -182,6 +183,7 @@ class PlotView(pg.PlotWidget):
         assert self.plotItem is not None
         return cast(QGraphicsGridLayout, self.plotItem.layout)
 
+    ## @brief Draw an axis line and its tick labels in the given color.
     @staticmethod
     def _color_axis(axis: pg.AxisItem, color: tuple[int, int, int]):
         axis.setPen(pg.mkPen(color=color))

@@ -148,6 +148,7 @@ class MainWindow(QMainWindow):
             self._retranslate()
         super().changeEvent(event)
 
+    ## @brief Re-apply the translated window title and Language menu title.
     def _retranslate(self):
         self.setWindowTitle(self.tr("Plot, Process & Control"))
         self._menu_language.setTitle(self.tr("Language"))

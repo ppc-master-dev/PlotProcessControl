@@ -182,6 +182,7 @@ class ModuleRegistry(QObject):
         for key in selected:
             remove(key)
 
+    ## @brief Add or remove one key in a persisted active-module list.
     def _toggle(self, setting_key: str, key: str, checked: bool):
         s = app_settings()
         active = settings_list(s, setting_key, [])
@@ -398,6 +399,7 @@ class ModuleRegistry(QObject):
             QMessageBox.warning(None, title, problem)
             text = key
 
+    ## @brief First free key of the form type_ + "_N", counting N up from 2.
     @staticmethod
     def _unique_instance_key(type_: str, existing: set[str]) -> str:
         i = 2

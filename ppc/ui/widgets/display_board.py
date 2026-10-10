@@ -110,6 +110,7 @@ class QtDisplayBoard(QWidget, UiElement):
     def set_wiring(self, wiring):
         self._wiring = wiring
 
+    ## @brief Add a label row for a field on its first sample.
     def _allocate_row(self, field: str):
         row = len(self._value_labels)
         name_label = QLabel(f"{self._labels.get(field) or field}:")
@@ -125,6 +126,7 @@ class QtDisplayBoard(QWidget, UiElement):
     def get_menu(self) -> QMenu:
         return self._build_menu()
 
+    ## @brief Build the menu returned by get_menu().
     def _build_menu(self) -> QMenu:
         menu = QMenu(self._name, self)
         act_rename = QAction("Rename...", menu)
@@ -141,6 +143,7 @@ class QtDisplayBoard(QWidget, UiElement):
         menu.addAction(act_stale)
         return menu
 
+    ## @brief Prompt for the seconds without data after which a row blanks (0 = never).
     def _open_stale_dialog(self):
         seconds, ok = QInputDialog.getInt(
             self, "Stale After", "Seconds without data until a row blanks (0 = never):",
@@ -167,6 +170,7 @@ class QtDisplayBoard(QWidget, UiElement):
             self._name_labels[field].setText(f"{label or field}:")
         self.configChanged.emit()
 
+    ## @brief Prompt for a new display name.
     def _open_rename_dialog(self):
         text = prompt_new_name(self, self._name)
         if text:

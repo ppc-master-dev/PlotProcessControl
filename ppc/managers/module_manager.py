@@ -26,9 +26,7 @@
 ## _on_ui_element_removed() and _on_connector_toggled(), which instantiate/tear down through
 ## each domain Manager's add_instance()/remove_instance() and re-resolve Wiring (Connectors are
 ## the exception — see _on_connector_toggled()'s note on why no Wiring re-resolve is needed
-## there). A prior no-arg unload() hook this note used to point to never matched the eventual
-## shape (per-instance teardown driven by ModuleRegistry's own signals, not a generic
-## "unload everything" call) and has been removed.
+## there).
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu
@@ -84,6 +82,8 @@ class ModuleManager(QObject):
         self._registry.uiElementRemoved.connect(self._on_ui_element_removed)
         self._registry.connectorToggled.connect(self._on_connector_toggled)
 
+    ## @brief Startup wiring: connector data into the processors, each UI element's and
+    ## processor's own signals, then the cross-domain connections via Wiring.
     def _wire(self):
         self._connectors.dataReady.connect(self._processing.process)
         for key, w in self._ui.get_elements().items():
@@ -185,7 +185,7 @@ class ModuleManager(QObject):
     ## @note No Wiring.reset()/resolve() here, unlike the other two domains — Wiring never
     ## connects to an individual Connector. It wires UI input widgets to the *aggregate*
     ## ConnectorManager.send() (which re-dispatches to whichever connectors currently
-    ## accept_tag() a given tag, queried fresh on every send() call) and ConnectorManager
+    ## accepts_tag() a given tag, queried fresh on every send() call) and ConnectorManager
     ## re-emits every member connector's dataReady/statusChanged through its own aggregate
     ## signals — both already wired once in _wire()/ModuleManager.__init__ and unaffected by
     ## which concrete connectors are currently in ConnectorManager._connectors.
@@ -211,6 +211,7 @@ class ModuleManager(QObject):
         self._ui.set_subscriptions(ui_key, fields)
         self._resolve_after_subscription_change()
 
+    ## @brief Persist the subscription table and re-resolve Wiring from it.
     def _resolve_after_subscription_change(self):
         self._ui.save_subscriptions(app_settings())
         self._wiring.reset()

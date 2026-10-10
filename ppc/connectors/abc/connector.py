@@ -11,7 +11,7 @@
 ## by MqttPipeline) lives under `atomic/`. The Connector (MqttConnector, SerialConnector) wraps
 ## exactly one Pipeline and adds nothing protocol-specific of its own — it is a pure Qt boundary:
 ## Signal handoff from background threads, the config dialog, and QSettings persistence. The
-## Connector ABC enforces connect()/disconnect()/open_config_dialog() via __init_subclass__,
+## Connector ABC enforces open()/close()/open_config_dialog() via __init_subclass__,
 ## same mechanism as Processor (see @ref processing) — not abc.ABCMeta, since that metaclass
 ## conflicts with PySide6's QObject metaclass. Active Connectors are discovered via Entry
 ## Points ("ppc.connectors") and owned by ConnectorManager (see @ref managers).

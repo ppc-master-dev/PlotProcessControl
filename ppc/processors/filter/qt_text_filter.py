@@ -57,12 +57,14 @@ class QtTextFilter(QObject, Processor):
     def settings_group(self) -> str:
         return self._module_key or f"text_filter_{self._field}"
 
+    ## @brief Read name, field and max length from this filter's QSettings group.
     def load_settings(self, s: QSettings) -> None:
         g = self.settings_group
         self._name    = str(s.value(f"{g}/name", self._name))
         self._field   = str(s.value(f"{g}/field", self._field))
         self._max_len = int(str(s.value(f"{g}/max_len", self._max_len)))
 
+    ## @brief Write name, field and max length to this filter's QSettings group.
     def save_settings(self, s: QSettings) -> None:
         s.setValue(f"{self.settings_group}/name", self._name)
         s.setValue(f"{self.settings_group}/field", self._field)
@@ -85,6 +87,8 @@ class QtTextFilter(QObject, Processor):
         menu.addAction(act_max_len)
         return menu
 
+    ## @brief Prompt for the field — a pick list of fields seen from Connectors when Wiring is
+    ## set, free text otherwise.
     def _open_field_dialog(self):
         available = self._wiring.get_available_connector_fields() if self._wiring is not None else []
         if available:
@@ -98,6 +102,7 @@ class QtTextFilter(QObject, Processor):
             self._retitle_menu()
             self.configChanged.emit()
 
+    ## @brief Prompt for the display name shown in the menu title.
     def _open_name_dialog(self):
         text, ok = QInputDialog.getText(None, "Set Name", "Display name:", text=self._name)
         if ok and text and text != self._name:
@@ -105,6 +110,7 @@ class QtTextFilter(QObject, Processor):
             self._retitle_menu()
             self.configChanged.emit()
 
+    ## @brief Prompt for the maximum text length; longer values are cut with an ellipsis.
     def _open_max_len_dialog(self):
         max_len, ok = QInputDialog.getInt(
             None, "Set Max Length", "Max characters:", self._max_len, 1, 1000)
@@ -112,10 +118,13 @@ class QtTextFilter(QObject, Processor):
             self._max_len = max_len
             self.configChanged.emit()
 
+    ## @brief Update the cached menu's "name (field)" title after a rename.
     def _retitle_menu(self):
         if self._menu is not None:
             self._menu.setTitle(f"{self._name} ({self._field})")
 
+    ## @brief Emit this filter's string field from a record, cut to max_len; records without
+    ## the field are skipped silently, non-string values with a warning.
     def process(self, data: ContractPayload):
 
         if 'time' not in data:

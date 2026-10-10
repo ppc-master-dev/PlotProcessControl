@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 ## "1,000" is read as 1.0: any choice is wrong for someone, this one never grows a value.
 class DecimalValidator(QDoubleValidator):
 
+    ## @brief C locale without digit grouping; "," is mapped to "." in validate().
     def __init__(self, parent=None):
         super().__init__(parent)
         locale = QLocale.c()
@@ -123,6 +124,7 @@ class InputView(QWidget):
             self._retranslate()
         super().changeEvent(event)
 
+    ## @brief Re-apply translated label texts.
     def _retranslate(self):
         self._setValueLabel.setText(self.tr("Set Value") + ": ")
         self.show_setpoint(self._current_value)

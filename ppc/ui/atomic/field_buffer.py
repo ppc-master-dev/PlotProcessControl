@@ -35,6 +35,7 @@ class FieldBuffer:
         if timestamp is not None and self._max_age is not None:
             self._drop_older_than(timestamp - self._max_age)
 
+    ## @brief Drop samples (oldest first) whose timestamp is before cutoff.
     def _drop_older_than(self, cutoff: float):
         while self._times and self._times[0] < cutoff:
             self._times.popleft()

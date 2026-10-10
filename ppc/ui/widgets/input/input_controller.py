@@ -147,12 +147,14 @@ class QtInputTemplate(QWidget, UiElement):
             self.subscriptionChanged.emit([text])
             self.configChanged.emit()
 
+    ## @brief Prompt for a new display name.
     def _open_name_dialog(self):
         text = prompt_new_name(self, self._name, title="Set Name", label="Display name:")
         if text:
             self.setName(text)
             self.configChanged.emit()
 
+    ## @brief Prompt for min and max of the accepted setpoint range.
     def _open_range_dialog(self):
         min_val, ok = QInputDialog.getDouble(self, "Set Range", "Min:", self._min, -1e6, 1e6, 2)
         if not ok:

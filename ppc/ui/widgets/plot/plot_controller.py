@@ -141,6 +141,7 @@ class QtPlotTemplate(QWidget, UiElement):
     def get_menu(self) -> QMenu:
         return self._build_menu()
 
+    ## @brief Build the menu returned by get_menu().
     def _build_menu(self) -> QMenu:
         menu = QMenu(self._name, self)
 
@@ -159,6 +160,7 @@ class QtPlotTemplate(QWidget, UiElement):
         menu.addAction(act_axes)
         return menu
 
+    ## @brief Prompt for a new display name.
     def _open_rename_dialog(self):
         text = prompt_new_name(self, self._name)
         if text:

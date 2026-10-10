@@ -115,11 +115,13 @@ class MqttController:
             if self._status_callback:
                 self._status_callback("MQTT", True)
 
+    ## @brief paho callback (network thread): log the disconnect and report the status as down.
     def _on_disconnect(self, client, userdata, disconnect_flags, reason_code, properties):
         self._log.info("Disconnected from %s", self._broker)
         if self._status_callback:
             self._status_callback("MQTT", False)
 
+    ## @brief paho callback (network thread): hand the decoded payload to the output callback.
     def _on_message(self, client, userdata, msg):
         payload = msg.payload.decode()
         if self._output_callback:

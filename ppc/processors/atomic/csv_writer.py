@@ -20,6 +20,7 @@ from pathlib import Path
 ## @ingroup processing
 class CsvWriter:
 
+    ## @brief Start without a file — the header is read on the first write() to a path.
     def __init__(self):
         self._filepath: Path | None = None
         self._columns: list[str] = []  ##< Header of _filepath, in file order.

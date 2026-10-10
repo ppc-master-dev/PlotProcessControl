@@ -53,6 +53,7 @@ class MultiSelectDialog(QDialog):
         items = (self._list.item(i) for i in range(self._list.count()))
         return [item.text() for item in items if item.isSelected()]
 
+    ## @brief True once max_selected items are selected.
     def _limit_reached(self) -> bool:
         return self._max_selected is not None and len(self._list.selectedItems()) >= self._max_selected
 

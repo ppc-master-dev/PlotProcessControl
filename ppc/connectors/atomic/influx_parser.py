@@ -121,6 +121,7 @@ class InfluxParser:
         parts.append(text[start:])
         return parts
 
+    ## @brief Remove Line Protocol backslash escapes from a measurement, tag or field name.
     @staticmethod
     def _unescape(text: str) -> str:
         return _UNESCAPE.sub(r'\1', text)

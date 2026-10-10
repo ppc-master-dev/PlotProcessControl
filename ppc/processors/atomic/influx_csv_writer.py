@@ -17,7 +17,7 @@ from ppc.contracts import ContractPayload
 ## A session is this instance's lifetime: it writes one file of its own, named by its first
 ## record's time, and starts a new one in the next day's folder at midnight. If the session file
 ## is locked by another program (Excel on Windows opens a CSV write-protected), the session
-## continues in a new <session>_partN.csv next to it.
+## continues in a new `<session>_partN.csv` next to it.
 ## @ingroup processing
 class InfluxCsvWriter(Processor):
 
@@ -115,6 +115,7 @@ class InfluxCsvWriter(Processor):
             if not path.exists():
                 return path
 
+    ## @brief First file name in folder not taken yet: stem.csv, then stem_2.csv, stem_3.csv, ...
     @staticmethod
     def _unused_path(folder: Path, stem: str) -> Path:
         path, n = folder / f"{stem}.csv", 2

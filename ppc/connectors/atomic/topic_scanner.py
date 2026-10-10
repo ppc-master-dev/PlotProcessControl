@@ -21,6 +21,7 @@ import logging
 ## @ingroup connectors
 class TopicScanner:
 
+    ## @brief Start idle — no client until start() is called.
     def __init__(self):
         self._client: mqtt.Client | None = None
         self._topics: set[str] = set()
@@ -57,6 +58,7 @@ class TopicScanner:
     def connected(self) -> bool:
         return self._connected
 
+    ## @brief paho callback: subscribe to every topic ("#") once the broker accepts the connection.
     def _on_connect(self, client, userdata, connect_flags, reason_code, properties):
         if reason_code.is_failure:
             self._log.warning("Topic scan connection failed. Code: %s", reason_code)
@@ -64,6 +66,7 @@ class TopicScanner:
         self._connected = True
         client.subscribe("#")
 
+    ## @brief paho callback (network thread): record the message's topic.
     def _on_message(self, client, userdata, msg):
         with self._lock:
             self._topics.add(msg.topic)

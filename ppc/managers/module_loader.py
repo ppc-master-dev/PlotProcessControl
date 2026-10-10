@@ -24,6 +24,7 @@ _GROUP_CONTRACTS: dict[str, tuple[tuple, tuple]] = {
 }
 
 
+## @brief Readable name of a contract type (or None) for log messages.
 def _type_name(t) -> str:
     return getattr(t, '__name__', repr(t))
 

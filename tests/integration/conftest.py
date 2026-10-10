@@ -87,7 +87,7 @@ def mqtt_ctrl(mqtt_broker):
 ## (what every test here actually wants), not a first run. A full-stack test touches every other
 ## domain's settings group too — clearing everything first is simpler and safer than enumerating
 ## each one by hand, and does not touch the developer's real
-## ~/.config/PlotProcessControl/DiyPresso.ini (conftest.py already redirected QSettings'
+## ~/.config/PlotProcessControl/DiyPresso.conf (conftest.py already redirected QSettings'
 ## backing path to a throwaway directory for the whole test session).
 @pytest.fixture
 def clean_settings():

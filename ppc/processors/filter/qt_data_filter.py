@@ -92,6 +92,7 @@ class QtDataFilter(QObject, Processor):
         self._signal_filter.set_max_delta(
             self._load_optional_float(s, f"{g}/max_delta", self._signal_filter.max_delta))
 
+    ## @brief Read an optional float setting; an empty string means None (no bound).
     @staticmethod
     def _load_optional_float(s: QSettings, key: str, current: float | None) -> float | None:
         stored = str(s.value(key, "" if current is None else current))
@@ -107,6 +108,7 @@ class QtDataFilter(QObject, Processor):
         s.setValue(f"{self.settings_group}/max_delta",
                    self._optional_setting(self._signal_filter.max_delta))
 
+    ## @brief Store None as an empty string — QSettings has no portable null.
     @staticmethod
     def _optional_setting(value: float | None) -> float | str:
         return "" if value is None else value

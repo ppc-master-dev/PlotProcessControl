@@ -44,6 +44,8 @@ class SignalFilter:
         self._window.append(value)
         return sum(self._window) / len(self._window)
 
+    ## @brief True if value lies within max_delta of the last rejected sample — two consecutive
+    ## samples agreeing on a new level are a real step, not an outlier.
     def _confirms_step(self, value: float) -> bool:
         assert self._max_delta is not None
         return self._candidate is not None and abs(value - self._candidate) <= self._max_delta

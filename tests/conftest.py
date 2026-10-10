@@ -9,7 +9,7 @@ from PySide6.QtCore import QSettings
 
 
 ## @brief Redirect every QSettings(org, app) instance created during the test session into a
-## throwaway directory instead of the real ~/.config/PlotProcessControl/DiyPresso.ini.
+## throwaway directory instead of the real ~/.config/PlotProcessControl/DiyPresso.conf.
 ## QSettings.setPath() is keyed by Format, and the two-argument QSettings(org, app) constructor
 ## resolves to NativeFormat — IniFormat is redirected too for any test that constructs QSettings
 ## with an explicit format. Applies for the whole session since it's global Qt process state;
