@@ -15,15 +15,19 @@ validated setpoint input, and clear signal-loss indication.
 
 ## Features
 
-- **Live trend** — scrolling time window, NaN gap on signal loss (no false interpolation)
+- **Live trend** — scrolling time window, one coloured Y axis per field (auto, fixed or
+  mean ± Δ range), NaN gap on signal loss per field (no false interpolation)
+- **Display Board** — latest numeric and text values at a glance, blanked when they go stale
 - **Signal conditioning** — outlier rejection and configurable moving average via `SignalFilter`
-- **Setpoint control** — labeled input widget with configurable range validation
+- **Setpoint control** — labeled input widget with range validation and read-back of the
+  device's confirmed value
 - **MQTT** — connect / disconnect / configure without restart; status indicator per connection
 - **Live module management** — add or remove Connectors, Processors and UI widgets from a
   running instance via the Modules menu; changes take effect immediately, no restart required
 - **Persistence** — active modules, their instance settings, field subscriptions and language
   all saved via QSettings
-- **CSV export** — every received data point written to timestamped file
+- **CSV export** — one file per session, columns grow as new fields arrive; continues in a
+  part file while the current one is locked (e.g. open in Excel)
 - **i18n** — DE / EN; runtime language switch without restart
 
 ## Requirements
@@ -82,29 +86,32 @@ espresso temperature=93.5,pressure=9.1 1778061600000000000
  │  Manager     │  │  Manager     │  │  Manager     │
  └──────────────┘  └──────────────┘  └──────────────┘
         └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┬╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘
-                           ╎
+                          ╎
                    ┌──────┴──────┐
                    │   Wiring    │
                    └──────┬──────┘
-                           ╎
+                          ╎
         ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┴╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐
 
- MqttConnector   ─┬─► QtDataFilter ──► UI widgets (Plot, DisplayBoard, ...)
- SerialConnector ─┴─► QtCsvWriter  ──► CSV file
+ MqttConnector ─┬─► QtDataFilter ──► Plot, Input, DisplayBoard
+       ▲        ├─► QtTextFilter ──► DisplayBoard
+       │        └─► QtCsvWriter  ──► CSV file
+       └─────────── setpoint ◄────── Input
 ```
 
 - **ModuleManager** — Facade; the only interface `main.py` touches. Also reacts to module
   add/remove/toggle events (see below) and re-resolves Wiring accordingly.
-- **ConnectorManager** — owns all active Connectors (MQTT, Serial); emits `dataReady({fields})`
+- **ConnectorManager** — owns all active Connectors (MQTT); emits `dataReady({fields})`
   (internal contract)
-- **ProcessingManager** — fans the dict out to all active Processors (e.g. `QtDataFilter`,
-  `QtCsvWriter`)
+- **ProcessingManager** — fans the dict out to all active Processors (`QtDataFilter`,
+  `QtTextFilter`, `QtCsvWriter`)
 - **UiElementManager** — owns active Plot, Input and DisplayBoard widgets; maintains the field
   subscription table
 - **Wiring** — Mediator (dashed); connects each Processor's `filterOutput` to every subscribed
   UI widget's `on_field_sample()`, and each Input widget's `valueOutput` to
   `ConnectorManager.send()`, which routes only to the Connector(s) that accept that tag
-- **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable), thin Qt wrapper on top
+- **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable); the Connector is
+  the only Qt boundary per protocol
 
 ### Live module management
 
@@ -120,8 +127,10 @@ placement appears (or disappears) without restarting. No module selection requir
 pytest tests/
 ```
 
-Unit tests (signal filter, parser), Qt-signal tests (`pytest-qt`) and integration tests
-against a local MQTT broker. Integration tests auto-skip when no broker is available.
+Unit tests (atomics, managers, widgets), Qt-signal tests (`pytest-qt`) and integration tests
+through the real main window and against a local MQTT broker. The broker tests start their own
+Mosquitto and skip when the `mosquitto` binary is not installed. CI also runs `pyright` as a
+type-check gate.
 
 ## Known Limitations
 
