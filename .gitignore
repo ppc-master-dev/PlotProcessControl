@@ -30,7 +30,8 @@ translations/*.qm
 _legacy/
 
 # Internal development notes
-docs/
+docs/private/
+docs/Doxygen/
 
 # Arduino credentials — copy arduino_secrets.h.example and fill in locally
 arduino_secrets.h

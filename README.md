@@ -36,7 +36,7 @@ validated setpoint input, and clear signal-loss indication.
 - Dependencies: `pip install -e .`
   - PySide6 ≥6.6, paho-mqtt ≥2.1, pyqtgraph ≥0.13, pyserial ≥3.5
 - MQTT broker — local [Mosquitto](https://mosquitto.org/) recommended;
-  Windows setup: [guides/mosquitto_windows.md](guides/mosquitto_windows.md)
+  Windows setup: [docs/guides/mosquitto_windows.md](docs/guides/mosquitto_windows.md)
 - diyPresso One hardware or compatible MQTT source
 
 ## Installation
@@ -122,6 +122,9 @@ input t_set=95.00
   `ConnectorManager.send()`, which routes only to the Connector(s) that accept that tag
 - **Atomic / Qt split** — pure-Python core classes (Qt-free, unit-testable); the Connector is
   the only Qt boundary per protocol
+
+The design decisions behind this structure are recorded as Architecture Decision Records in
+[docs/adr](docs/adr/README.md).
 
 ### Live module management
 

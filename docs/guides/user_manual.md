@@ -5,7 +5,7 @@
 > check `git log` since `bbfc3d9` before relying on details.
 
 This manual covers using PPC: getting data in, showing it, sending setpoints and recording.
-Installation is in the [README](../README.md); a Windows broker setup is in
+Installation is in the [README](../../README.md); a Windows broker setup is in
 [mosquitto_windows.md](mosquitto_windows.md).
 
 ---
