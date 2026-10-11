@@ -16,6 +16,8 @@ from ppc.ui.widgets.multi_select_dialog import MultiSelectDialog
 from ppc.ui.widgets.plot.plot_view import PlotView, MAX_CURVES
 from ppc.ui.widgets.plot.axis_dialog import AxisMode, AxisSettings, AxisDialog
 
+STALE_AFTER_MS = 10_000  ##< A field silent this long gets a gap marker in its curve.
+
 ## @defgroup ui UI Elements
 ## @brief How UI widgets are built: QtPlotTemplate and QtInputTemplate are discovered via Entry Points
 ## ("ppc.ui_elements") and managed by UiElementManager, mirroring the Connector/Processor pattern.
@@ -91,10 +93,9 @@ class QtPlotTemplate(QWidget, UiElement):
             self._apply_axis(field)
             self._start_watchdog(field)
         self._watchdogs[field].start()
-        self._buffers[field].append(value, timestamp)
-        self._view.update_curve(
-            field, self._buffers[field].get_times(), self._buffers[field].get_values(), timestamp
-        )
+        buffer = self._buffers[field]
+        buffer.append(value, timestamp)
+        self._view.update_curve(field, buffer.get_times(), buffer.get_values(), timestamp)
         if self._axes.get(field, AxisSettings()).mode == AxisMode.MEAN:
             self._apply_range(field)
 
@@ -105,7 +106,7 @@ class QtPlotTemplate(QWidget, UiElement):
     ## not mask another field going silent.
     def _start_watchdog(self, field: str):
         watchdog = QTimer(self)
-        watchdog.setInterval(10_000)
+        watchdog.setInterval(STALE_AFTER_MS)
         watchdog.timeout.connect(lambda f=field: self._inject_nan(f))
         watchdog.start()
         self._watchdogs[field] = watchdog
@@ -121,10 +122,9 @@ class QtPlotTemplate(QWidget, UiElement):
     ## reliably enough to stamp the marker at "last sample + interval" instead.
     def _inject_nan(self, field: str):
         now = QDateTime.currentDateTime().toSecsSinceEpoch()
-        self._buffers[field].append(float('nan'), now)
-        self._view.update_curve(
-            field, self._buffers[field].get_times(), self._buffers[field].get_values(), now
-        )
+        buffer = self._buffers[field]
+        buffer.append(float('nan'), now)
+        self._view.update_curve(field, buffer.get_times(), buffer.get_values(), now)
 
 
 
@@ -247,9 +247,9 @@ class QtPlotTemplate(QWidget, UiElement):
         if a.mode == AxisMode.MEAN:
             mean = self._buffers[field].mean()
             if mean is not None:
-                self._view.set_axis_range(field, False, mean - a.delta, mean + a.delta)
+                self._view.set_axis_range(field, auto=False, y_min=mean - a.delta, y_max=mean + a.delta)
         else:
-            self._view.set_axis_range(field, a.mode == AxisMode.AUTO, a.y_min, a.y_max)
+            self._view.set_axis_range(field, auto=a.mode == AxisMode.AUTO, y_min=a.y_min, y_max=a.y_max)
 
 
     ## @brief Edit every plotted field's axis label and Y range in one table.

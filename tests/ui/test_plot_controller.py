@@ -269,7 +269,8 @@ def test_keep_only_reapplies_stored_axis_to_kept_fields(plot, monkeypatch):
     plot._axes["t_act"] = AxisSettings(AxisMode.FIXED, 20.0, 30.0)
     plot.on_field_sample("t_act", 1000.0, 25.0)
     applied = []
-    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    monkeypatch.setattr(plot._view, "set_axis_range",
+                        lambda field, auto, y_min, y_max: applied.append((field, auto, y_min, y_max)))
 
     plot._keep_only(["t_act"])
 
@@ -337,7 +338,8 @@ def test_range_dialog_applies_per_field_and_emits_config_changed(plot, monkeypat
     plot.on_field_sample("t_act", 1000.0, 90.0)
     plot.on_field_sample("r_lvl", 1000.0, 40.0)
     applied, labels = [], []
-    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    monkeypatch.setattr(plot._view, "set_axis_range",
+                        lambda field, auto, y_min, y_max: applied.append((field, auto, y_min, y_max)))
     monkeypatch.setattr(plot._view, "set_axis_label", lambda *a: labels.append(a))
     _fake_axis_dialog(monkeypatch, True, {"t_act": AxisSettings(AxisMode.AUTO, 0.0, 100.0, "Temp °C"),
                                           "r_lvl": AxisSettings(AxisMode.FIXED, 10.0, 60.0)})
@@ -363,7 +365,8 @@ def test_stored_range_is_reapplied_after_resubscribe(plot, monkeypatch):
     plot.on_field_sample("t_act", 1000.0, 25.0)
     plot._keep_only([])
     applied = []
-    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    monkeypatch.setattr(plot._view, "set_axis_range",
+                        lambda field, auto, y_min, y_max: applied.append((field, auto, y_min, y_max)))
 
     plot.on_field_sample("t_act", 1001.0, 25.0)
 
@@ -402,7 +405,8 @@ def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(plot):
 def test_mean_mode_centers_axis_on_buffered_mean_every_sample(plot, monkeypatch):
     plot._axes["t_act"] = AxisSettings(AxisMode.MEAN, delta=5.0)
     applied = []
-    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    monkeypatch.setattr(plot._view, "set_axis_range",
+                        lambda field, auto, y_min, y_max: applied.append((field, auto, y_min, y_max)))
 
     plot.on_field_sample("t_act", 1000.0, 90.0)
     plot.on_field_sample("t_act", 1001.0, 94.0)
@@ -417,7 +421,8 @@ def test_mean_mode_ignores_gap_markers(plot, monkeypatch):
     plot.on_field_sample("t_act", now - 1.0, 90.0)
     plot._inject_nan("t_act")
     applied = []
-    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    monkeypatch.setattr(plot._view, "set_axis_range",
+                        lambda field, auto, y_min, y_max: applied.append((field, auto, y_min, y_max)))
 
     plot.on_field_sample("t_act", now + 1.0, 94.0)
 
@@ -429,7 +434,8 @@ def test_auto_and_fixed_are_applied_once_not_per_sample(plot, monkeypatch, mode)
     plot._axes["t_act"] = AxisSettings(mode, 0.0, 100.0)
     plot.on_field_sample("t_act", 1000.0, 90.0)
     applied = []
-    monkeypatch.setattr(plot._view, "set_axis_range", lambda *a: applied.append(a))
+    monkeypatch.setattr(plot._view, "set_axis_range",
+                        lambda field, auto, y_min, y_max: applied.append((field, auto, y_min, y_max)))
 
     plot.on_field_sample("t_act", 1001.0, 91.0)
 

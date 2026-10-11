@@ -142,8 +142,7 @@ class ModuleManager(QObject):
         if p is None:
             return
         self._wire_processor(p)
-        self._wiring.reset()
-        self._wiring.resolve()
+        self._rewire()
 
 
     ## @brief Live counterpart to removing a Processor instance via the Modules menu.
@@ -159,8 +158,7 @@ class ModuleManager(QObject):
                 config_changed.disconnect(self._on_processor_config_changed)
             except RuntimeError:
                 pass
-        self._wiring.reset()
-        self._wiring.resolve()
+        self._rewire()
 
 
 
@@ -175,8 +173,7 @@ class ModuleManager(QObject):
         if w is None:
             return
         self._wire_ui_element(key, w)
-        self._wiring.reset()
-        self._wiring.resolve()
+        self._rewire()
         if w.output_type is None:
             self.plotWidgetAdded.emit(w)
         else:
@@ -200,8 +197,7 @@ class ModuleManager(QObject):
                     signal.disconnect()
                 except RuntimeError:
                     pass
-        self._wiring.reset()
-        self._wiring.resolve()
+        self._rewire()
         self.uiWidgetRemoved.emit(w)
 
 
@@ -234,6 +230,11 @@ class ModuleManager(QObject):
 
     # ── Re-wiring on changes ──────────────────────────────────────────────────
 
+    ## @brief Drop every cross-domain connection and resolve them again from the current state.
+    def _rewire(self):
+        self._wiring.reset()
+        self._wiring.resolve()
+
     ## @brief Re-wire after a subscription change (QtPlotTemplate's/QtDisplayBoard's
     ## "Subscribe to...", QtInputTemplate's "Set Feedback Tag...").
     def _on_subscription_changed(self, ui_key: str, fields: list[str]):
@@ -243,8 +244,7 @@ class ModuleManager(QObject):
     ## @brief Persist the subscription table and re-resolve Wiring from it.
     def _resolve_after_subscription_change(self):
         self._ui.save_subscriptions(app_settings())
-        self._wiring.reset()
-        self._wiring.resolve()
+        self._rewire()
 
 
     ## @brief Re-wire after a Processor's field/bounds change (e.g. QtDataFilter's
@@ -253,8 +253,7 @@ class ModuleManager(QObject):
     ## already takes for UI subscriptions.
     def _on_processor_config_changed(self):
         self._processing.save_settings()
-        self._wiring.reset()
-        self._wiring.resolve()
+        self._rewire()
 
 
     ## @brief Save every UI element's settings after one's rename/range/label (or similar
