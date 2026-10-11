@@ -62,7 +62,7 @@ class QtInputTemplate(QWidget, UiElement):
 
         self._view = InputView(name)
         self._view.set_range(min_val, max_val)
-        self._view.submitted.connect(self.sendValue)
+        self._view.submitted.connect(self.send_value)
 
         layout = QVBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
@@ -75,23 +75,23 @@ class QtInputTemplate(QWidget, UiElement):
     # ── Setters ───────────────────────────────────────────────────────────────
 
     ## @brief Set the widget's display name.
-    def setName(self, nameIn: str):
-        self._name = nameIn
-        self._view.set_name(nameIn)
+    def set_name(self, name: str):
+        self._name = name
+        self._view.set_name(name)
 
     ## @brief Set the allowed input range. Also updates the validator.
-    def setBoundaries(self, min_val: float, max_val: float):
+    def set_boundaries(self, min_val: float, max_val: float):
         self._min = min_val
         self._max = max_val
         self._view.set_range(min_val, max_val)
 
     ## @brief Update the displayed current setpoint value.
-    def setValue(self, now: float):
-        self._buffer.append(now)
-        self._view.show_setpoint(now)
+    def set_value(self, value: float):
+        self._buffer.append(value)
+        self._view.show_setpoint(value)
 
     ## @brief Set the tag outgoing setpoints are sent under.
-    def setTag(self, tag: str):
+    def set_send_tag(self, tag: str):
         self._tag = tag
 
 
@@ -122,7 +122,7 @@ class QtInputTemplate(QWidget, UiElement):
     ## widget only ever displays the latest value, it keeps no history.
     def on_field_sample(self, field: str, timestamp: float, value: float):
         if field == self._feedback_tag:
-            self.setValue(value)
+            self.set_value(value)
 
 
 
@@ -175,7 +175,7 @@ class QtInputTemplate(QWidget, UiElement):
     def _open_name_dialog(self):
         text = prompt_new_name(self, self._name, title="Set Name", label="Display name:")
         if text:
-            self.setName(text)
+            self.set_name(text)
             self.configChanged.emit()
 
 
@@ -186,7 +186,7 @@ class QtInputTemplate(QWidget, UiElement):
             return
         max_val, ok = QInputDialog.getDouble(self, "Set Range", "Max:", self._max, -1e6, 1e6, 2)
         if ok:
-            self.setBoundaries(min_val, max_val)
+            self.set_boundaries(min_val, max_val)
             self.configChanged.emit()
 
 
@@ -196,14 +196,14 @@ class QtInputTemplate(QWidget, UiElement):
 
     ## @brief Read name/tags/range from this input's QSettings group and apply them.
     def load_settings(self, s) -> None:
-        self.setName(str(s.value(f"{self.settings_group}/name", self._name)))
+        self.set_name(str(s.value(f"{self.settings_group}/name", self._name)))
         tag = s.value(f"{self.settings_group}/tag", self._tag)
         self._tag = str(tag) if tag is not None else None
         feedback = s.value(f"{self.settings_group}/feedback_tag", self._feedback_tag)
         self._feedback_tag = str(feedback) if feedback is not None else None
         min_val = float(str(s.value(f"{self.settings_group}/min_val", self._min)))
         max_val = float(str(s.value(f"{self.settings_group}/max_val", self._max)))
-        self.setBoundaries(min_val, max_val)
+        self.set_boundaries(min_val, max_val)
 
 
     ## @brief Write current name/tags/range to this input's QSettings group.
@@ -224,7 +224,7 @@ class QtInputTemplate(QWidget, UiElement):
     ## is cleared either way — the confirmed value shows in the setpoint label, not here;
     ## invalid input stays so it can be corrected. Without a send tag nothing is sent — a fresh
     ## install has none preset, and an untagged setpoint has no device field to land on.
-    def sendValue(self):
+    def send_value(self):
         if not self._tag:
             self._log.warning("No send tag set — value not sent: %s", self._view.text())
             return

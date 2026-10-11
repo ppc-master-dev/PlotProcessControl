@@ -63,10 +63,10 @@ def test_on_field_sample_follows_feedback_tag_not_send_tag(qtbot):
     assert w._buffer.latest() == 2.0
 
 
-# ── setTag() ──────────────────────────────────────────────────────────────────
+# ── set_send_tag() ──────────────────────────────────────────────────────────────────
 
 def test_set_tag_changes_send_tag_only(widget):
-    widget.setTag("t_new")
+    widget.set_send_tag("t_new")
     assert widget.get_send_tag() == "t_new"
     assert widget.get_field() == "t_set"
 
@@ -144,65 +144,65 @@ def test_set_name_dialog_cancel_keeps_name(widget, monkeypatch):
 
 
 def test_set_name_updates_view_label(widget):
-    widget.setName("New Name")
+    widget.set_name("New Name")
     assert widget._view._nameLabel.text() == "New Name"
 
 
-# ── setBoundaries() ───────────────────────────────────────────────────────────────
+# ── set_boundaries() ───────────────────────────────────────────────────────────────
 
 def test_set_boundaries_updates_view_validator_range(widget):
-    widget.setBoundaries(-10.0, 10.0)
+    widget.set_boundaries(-10.0, 10.0)
     assert widget._view._validator.bottom() == pytest.approx(-10.0)
     assert widget._view._validator.top() == pytest.approx(10.0)
 
 
-# ── sendValue() ───────────────────────────────────────────────────────────────
+# ── send_value() ───────────────────────────────────────────────────────────────
 
 def test_send_without_tag_emits_nothing_and_warns(qtbot, caplog):
     w = QtInputTemplate(name="Untagged")
     qtbot.addWidget(w)
     w._view._edit.setText("55")
     with qtbot.assertNotEmitted(w.valueOutput):
-        w.sendValue()
+        w.send_value()
     assert "No send tag" in caplog.text
 
 
 def test_send_value_emits_when_input_valid_and_changed(widget, qtbot):
     widget._view._edit.setText("55.0")
     with qtbot.waitSignal(widget.valueOutput, timeout=1000) as blocker:
-        widget.sendValue()
+        widget.send_value()
     assert blocker.args == ["t_set", 55.0]
 
 
 def test_send_value_does_not_emit_when_unchanged(widget, qtbot):
-    widget.setValue(55.0)
+    widget.set_value(55.0)
     widget._view._edit.setText("55.0")
     with qtbot.assertNotEmitted(widget.valueOutput):
-        widget.sendValue()
+        widget.send_value()
 
 
 def test_send_value_does_not_emit_on_invalid_input(widget, qtbot):
     widget._view._edit.setText("not a number")
     with qtbot.assertNotEmitted(widget.valueOutput):
-        widget.sendValue()
+        widget.send_value()
 
 
 def test_send_value_clears_field_after_send(widget):
     widget._view._edit.setText("55.0")
-    widget.sendValue()
+    widget.send_value()
     assert widget._view.text() == ""
 
 
 def test_send_value_clears_field_when_value_unchanged(widget):
-    widget.setValue(55.0)
+    widget.set_value(55.0)
     widget._view._edit.setText("55.0")
-    widget.sendValue()
+    widget.send_value()
     assert widget._view.text() == ""
 
 
 def test_send_value_keeps_invalid_input_for_correction(widget):
     widget._view._edit.setText("500.0")  # above max_val=100
-    widget.sendValue()
+    widget.send_value()
     assert widget._view.text() == "500.0"
 
 
@@ -228,10 +228,10 @@ def test_set_range_dialog_emits_config_changed(widget, monkeypatch, qtbot):
 
 def test_save_then_load_settings_roundtrip(widget, qtbot):
     widget._module_key = "input_test"
-    widget.setName("Reservoir Setpoint")
+    widget.set_name("Reservoir Setpoint")
     widget._tag = "r_set"
     widget._feedback_tag = "r_lvl_set"
-    widget.setBoundaries(0.0, 50.0)
+    widget.set_boundaries(0.0, 50.0)
     s = app_settings()
     widget.save_settings(s)
 

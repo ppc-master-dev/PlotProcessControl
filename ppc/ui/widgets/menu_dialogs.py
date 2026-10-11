@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QInputDialog
 
 ## @brief Prompt for a new name via QInputDialog.getText().
 ## @note Applying the result is left to the caller — it legitimately differs per widget (a
-## plain attribute for QtPlotTemplate/QtDisplayBoard, QtInputTemplate.setName() which also
+## plain attribute for QtPlotTemplate/QtDisplayBoard, QtInputTemplate.set_name() which also
 ## updates a visible label). Only the dialog boilerplate itself is identical across all three.
 ## @param parent  Parent widget for the modal dialog.
 ## @param current Current name, pre-filled as the dialog's starting text.
