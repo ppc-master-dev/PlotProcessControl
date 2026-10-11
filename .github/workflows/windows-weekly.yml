@@ -46,6 +46,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      # Also exercises startup.py's Windows layout (Scripts\pyside6-lrelease.exe); without the
+      # .qm files the language-switch tests would skip.
+      - name: Compile translations
+        run: python startup.py --qm-only --venv (python -c "import sys; print(sys.prefix)")
+
       # No coverage gate here: this job exists to surface Windows-only failures (registry
       # QSettings, file locks, encodings), and a coverage miss would only hide them.
       - name: Run tests

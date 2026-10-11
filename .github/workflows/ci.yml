@@ -30,6 +30,11 @@ jobs:
       - name: Install Python dependencies
         run: pip install -e ".[dev]"
 
+      # .qm files are gitignored; without them the language-switch tests skip. The runner's
+      # Python is no venv, so startup.py gets its prefix (bin/ holds pyside6-lrelease).
+      - name: Compile translations
+        run: python startup.py --qm-only --venv "$(python -c 'import sys; print(sys.prefix)')"
+
       - name: Audit dependencies
         run: |
           pip install pip-audit
