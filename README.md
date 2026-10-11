@@ -65,11 +65,11 @@ Filters and subscriptions are set up — see the [User Manual](docs/guides/user_
 PPC reads and writes InfluxDB Line Protocol, one record per message:
 
 ```
-measurement[,tag=value…] field=value[,field=value…] [timestamp]
+<measurement>[,<tag_key>=<tag_value>[,…]] <field_key>=<field_value>[,…] [<timestamp>]
 ```
 
-- Field values: numbers (`93.5`; integers with an `i` suffix), booleans (`t`, `true`, …) and
-  quoted strings (`"READY"`).
+- Field values: numbers (`93.5`; integers need an `i` suffix — `128` without one is read as
+  the float `128.0`), booleans (`t`, `true`, …) and quoted strings (`"READY"`).
 - The timestamp is optional and in nanoseconds; without one, PPC uses the time of reception.
 - Tags are accepted but not used yet.
 
@@ -86,18 +86,20 @@ input t_set=95.00
 ## Architecture
 
 ```
-                            ModuleManager  ◄── main.py
-           ┌──────────────────────┼────────────────────────────┐
-    ConnectorManager      ProcessingManager            UiElementManager
-           │ owns                 │ owns                       │ owns
-           ▼                      ▼                            ▼
-─LP─► MqttConnector ═dict═► QtDataFilter ┄FieldSample┄► Plot, Input, DisplayBoard
-           ▲                QtTextFilter ┄TextSample┄┄► DisplayBoard
-           │                QtCsvWriter  ─────────────► CSV file
-           │
-           └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ SetPoint ┄┄┄┄┄┄┄┄┄┄┄┄┄ Input
+                             ModuleManager  ◄── main.py
+            ┌──────────────────────┼─────────────────────────────┐
+     ConnectorManager      ProcessingManager             UiElementManager
+            │ owns                 │ owns                        │ owns
+            ▼                      ▼                             ▼
+─LP─► MqttConnector ═dict═╦═► QtDataFilter ┄FieldSample┄► Plot, Input, DisplayBoard
+◄─LP─       ▲             ╠═► QtTextFilter ┄TextSample┄┄► DisplayBoard
+            │             ╚═► QtCsvWriter  ─────────────► CSV file
+            │
+            └┄┄ send() ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ SetPoint ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ Input
 
 ─── I/O   ═══ direct (ModuleManager)   ┄┄┄ resolved by Wiring   LP = InfluxDB Line Protocol
+╦╠╚ fan-out: every record reaches every Processor; send() reaches only the Connectors
+    whose accepts_tag() matches
 ```
 
 - **ModuleManager** — Facade; the only interface `main.py` touches. Also reacts to module
