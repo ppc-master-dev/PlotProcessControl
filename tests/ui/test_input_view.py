@@ -18,31 +18,31 @@ def view(qtbot):
 # ── construction ────────────────────────────────────────────────────────────────
 
 def test_name_label_set_at_construction(view):
-    assert view._nameLabel.text() == "TestView"
+    assert view._name_label.text() == "TestView"
 
 
 def test_setpoint_shows_no_value_at_construction(view):
-    assert view._setpointLabel.text() == "Setpoint: No Value"
+    assert view._setpoint_label.text() == "Setpoint: No Value"
 
 
 # ── set_name() ──────────────────────────────────────────────────────────────────
 
 def test_set_name_updates_label(view):
     view.set_name("Renamed")
-    assert view._nameLabel.text() == "Renamed"
+    assert view._name_label.text() == "Renamed"
 
 
 # ── show_setpoint() ───────────────────────────────────────────────────────────────
 
 def test_show_setpoint_formats_value(view):
     view.show_setpoint(42.5)
-    assert view._setpointLabel.text() == "Setpoint: 42.50"
+    assert view._setpoint_label.text() == "Setpoint: 42.50"
 
 
 def test_show_setpoint_none_shows_no_value(view):
     view.show_setpoint(42.5)
     view.show_setpoint(None)
-    assert view._setpointLabel.text() == "Setpoint: No Value"
+    assert view._setpoint_label.text() == "Setpoint: No Value"
 
 
 # ── set_range() / has_acceptable_input() ──────────────────────────────────────────
@@ -94,9 +94,9 @@ def test_dot_is_never_read_as_digit_grouping(view, qtbot):
 def test_retranslate_preserves_currently_shown_value(view):
     view.show_setpoint(42.5)
     view._retranslate()
-    assert view._setpointLabel.text() == "Setpoint: 42.50"
+    assert view._setpoint_label.text() == "Setpoint: 42.50"
 
 
 def test_retranslate_preserves_no_value_state(view):
     view._retranslate()
-    assert view._setpointLabel.text() == "Setpoint: No Value"
+    assert view._setpoint_label.text() == "Setpoint: No Value"

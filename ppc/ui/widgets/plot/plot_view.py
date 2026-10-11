@@ -58,9 +58,9 @@ class PlotView(pg.PlotWidget):
         self.setStyleSheet("border: 1px solid #888888; border-radius: 4px;")
         self.addLegend()
 
-        self._dateAxis = pg.DateAxisItem()
-        self._dateAxis.setLabel(self.tr('Time'))
-        self.setAxisItems({'bottom': self._dateAxis})
+        self._date_axis = pg.DateAxisItem()
+        self._date_axis.setLabel(self.tr('Time'))
+        self.setAxisItems({'bottom': self._date_axis})
         self.enableAutoRange('y')
         self.disableAutoRange('x')
 
@@ -82,7 +82,7 @@ class PlotView(pg.PlotWidget):
     ## @brief Retranslates the time axis label on runtime language change.
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
-            self._dateAxis.setLabel(self.tr('Time'))
+            self._date_axis.setLabel(self.tr('Time'))
         super().changeEvent(event)
 
 

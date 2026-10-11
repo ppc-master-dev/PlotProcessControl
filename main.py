@@ -80,22 +80,22 @@ class MainWindow(QMainWindow):
         self.module_manager.contribute_to_statusbar(self.statusBar())
 
         ## @todo Replace the fixed QHBoxLayout/QVBoxLayout split with a QDockWidget-based layout.
-        self._masterLayout = QHBoxLayout()
-        self._numericLayout = QVBoxLayout()
+        self._master_layout = QHBoxLayout()
+        self._numeric_layout = QVBoxLayout()
         for w in self.module_manager.get_input_widgets():
-            self._numericLayout.addWidget(w)
-        self._numericLayout.addStretch()
+            self._numeric_layout.addWidget(w)
+        self._numeric_layout.addStretch()
 
-        self._plotLayout = QVBoxLayout()
+        self._plot_layout = QVBoxLayout()
         for w in self.module_manager.get_plot_widgets():
-            self._plotLayout.addWidget(w)
+            self._plot_layout.addWidget(w)
 
-        self._masterLayout.addLayout(self._numericLayout)
-        self._masterLayout.addLayout(self._plotLayout)
+        self._master_layout.addLayout(self._numeric_layout)
+        self._master_layout.addLayout(self._plot_layout)
 
-        self._mainWidget = QWidget()
-        self._mainWidget.setLayout(self._masterLayout)
-        self.setCentralWidget(self._mainWidget)
+        self._main_widget = QWidget()
+        self._main_widget.setLayout(self._master_layout)
+        self.setCentralWidget(self._main_widget)
 
         # A UI Element added/removed live (via the Modules menu, no restart) must join/leave
         # these same two layouts, not just ModuleManager's internal bookkeeping.
@@ -112,20 +112,20 @@ class MainWindow(QMainWindow):
 
 
     ## @brief Add a live-added plot widget to the plot layout.
-    ## @note Not connected directly to self._plotLayout.addWidget — PySide6/Shiboken can fail to
+    ## @note Not connected directly to self._plot_layout.addWidget — PySide6/Shiboken can fail to
     ## synthesize a dynamic slot wrapper for an overloaded built-in Qt method
     ## (QBoxLayout.addWidget(QWidget*, int stretch=0, Qt::Alignment=...)) connected straight to a
     ## Signal, raising "addMetaMethod: ... No Wrapper found" at connect() time. A plain Python
     ## slot sidesteps it — same reasoning as _on_status_widget_added() below.
     def _on_plot_widget_added(self, widget):
-        self._plotLayout.addWidget(widget)
+        self._plot_layout.addWidget(widget)
 
 
     ## @brief Insert a live-added input widget before the trailing addStretch() — plain
     ## addWidget() would land it visually below the stretch's empty space instead of
     ## immediately after the last existing input widget.
     def _on_input_widget_added(self, widget):
-        self._numericLayout.insertWidget(self._numericLayout.count() - 1, widget)
+        self._numeric_layout.insertWidget(self._numeric_layout.count() - 1, widget)
 
 
     ## @brief Add a live-added Connector's status QLabel to the status bar.

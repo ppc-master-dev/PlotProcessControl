@@ -53,14 +53,14 @@ class InputView(QWidget):
         self._current_value: float | None = None  ##< Last value passed to show_setpoint() —
         ## kept only to redraw the label correctly on a runtime language change.
 
-        self._nameLabel = QLabel()
-        self._nameLabel.setText(name)
+        self._name_label = QLabel()
+        self._name_label.setText(name)
 
-        self._setpointLabel = QLabel()
-        self._setpointLabel.setText(self.tr("Setpoint: No Value"))
+        self._setpoint_label = QLabel()
+        self._setpoint_label.setText(self.tr("Setpoint: No Value"))
 
-        self._setValueLabel = QLabel()
-        self._setValueLabel.setText(self.tr("Set Value") + ": ")
+        self._set_value_label = QLabel()
+        self._set_value_label.setText(self.tr("Set Value") + ": ")
 
         # Fixed locale, not QLocale::system() — parse_current_text() assumes a dot decimal
         # separator regardless of the host OS locale.
@@ -71,11 +71,11 @@ class InputView(QWidget):
         self._edit.returnPressed.connect(self.submitted.emit)
 
         layout = QVBoxLayout()
-        layout.addWidget(self._nameLabel)
-        layout.addWidget(self._setpointLabel)
+        layout.addWidget(self._name_label)
+        layout.addWidget(self._setpoint_label)
 
         setpoint_layout = QHBoxLayout()
-        setpoint_layout.addWidget(self._setValueLabel)
+        setpoint_layout.addWidget(self._set_value_label)
         setpoint_layout.addWidget(self._edit)
         layout.addLayout(setpoint_layout)
 
@@ -91,7 +91,7 @@ class InputView(QWidget):
 
     ## @brief Update the displayed name label.
     def set_name(self, name: str):
-        self._nameLabel.setText(name)
+        self._name_label.setText(name)
 
     ## @brief Reconfigure the validator's accepted range.
     def set_range(self, min_val: float, max_val: float):
@@ -102,9 +102,9 @@ class InputView(QWidget):
     def show_setpoint(self, value: float | None):
         self._current_value = value
         if value is None:
-            self._setpointLabel.setText(self.tr("Setpoint: No Value"))
+            self._setpoint_label.setText(self.tr("Setpoint: No Value"))
         else:
-            self._setpointLabel.setText(self.tr("Setpoint") + f": {value:.2f}")
+            self._setpoint_label.setText(self.tr("Setpoint") + f": {value:.2f}")
 
 
 
@@ -137,5 +137,5 @@ class InputView(QWidget):
 
     ## @brief Re-apply translated label texts.
     def _retranslate(self):
-        self._setValueLabel.setText(self.tr("Set Value") + ": ")
+        self._set_value_label.setText(self.tr("Set Value") + ": ")
         self.show_setpoint(self._current_value)

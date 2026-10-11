@@ -145,7 +145,7 @@ def test_set_name_dialog_cancel_keeps_name(widget, monkeypatch):
 
 def test_set_name_updates_view_label(widget):
     widget.set_name("New Name")
-    assert widget._view._nameLabel.text() == "New Name"
+    assert widget._view._name_label.text() == "New Name"
 
 
 # ── set_boundaries() ───────────────────────────────────────────────────────────────

@@ -33,21 +33,21 @@ def test_real_module_manager_constructs_and_wires_without_mocks(clean_settings, 
 def test_live_add_plot_element_reaches_real_mainwindow_layout(clean_settings, qtbot):
     window = main_module.MainWindow()
     qtbot.addWidget(window)
-    before = window._plotLayout.count()
+    before = window._plot_layout.count()
 
     window.module_manager._registry.uiElementAdded.emit("plot_t_act_2", "plot_t_act")
 
-    assert window._plotLayout.count() == before + 1
+    assert window._plot_layout.count() == before + 1
 
 
 def test_live_add_input_element_reaches_real_mainwindow_layout(clean_settings, qtbot):
     window = main_module.MainWindow()
     qtbot.addWidget(window)
-    before = window._numericLayout.count()  # includes the trailing addStretch()
+    before = window._numeric_layout.count()  # includes the trailing addStretch()
 
     window.module_manager._registry.uiElementAdded.emit("input_t_set_2", "input_t_set")
 
-    assert window._numericLayout.count() == before + 1
+    assert window._numeric_layout.count() == before + 1
 
 
 ## @brief Toggles a live-active connector off then on again — exercises both
