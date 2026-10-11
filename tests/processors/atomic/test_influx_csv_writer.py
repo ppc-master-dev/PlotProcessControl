@@ -22,6 +22,15 @@ def writer(tmp_path):
     return InfluxCsvWriter(data_history=tmp_path)
 
 
+## @brief Without an explicit path the writer uses DEFAULT_DATA_HISTORY as it is at construction
+## time — what lets the session fixture keep tests out of the real ~/ppc/DataHistory.
+def test_default_root_is_read_at_construction(tmp_path, monkeypatch):
+    from ppc.processors.atomic import influx_csv_writer
+    monkeypatch.setattr(influx_csv_writer, "DEFAULT_DATA_HISTORY", tmp_path / "redirected")
+    assert InfluxCsvWriter().data_history == tmp_path / "redirected"
+    assert (tmp_path / "redirected").is_dir()
+
+
 def _read_rows(tmp_path) -> list[dict]:
     files = list(tmp_path.rglob("*.csv"))
     assert len(files) == 1

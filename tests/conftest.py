@@ -21,6 +21,17 @@ def _isolate_qsettings(tmp_path_factory):
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, path)
 
 
+## @brief Redirect the CSV writer's default root into a throwaway directory instead of the real
+## ~/ppc/DataHistory. Integration tests build the real object graph, whose QtCsvWriter passes no
+## path of its own — without this, every run would leave CSV files next to the user's recordings.
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_data_history(tmp_path_factory):
+    from ppc.processors.atomic import influx_csv_writer
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(influx_csv_writer, "DEFAULT_DATA_HISTORY", tmp_path_factory.mktemp("data_history"))
+        yield
+
+
 ## @brief Configure the modules for a DiyPresso-like device, for tests that exercise bootstrap,
 ## subscription and wiring mechanics against a configured install. The shipped config.py is
 ## device-neutral on purpose (no field, tag or subscription preset) — these tests need concrete

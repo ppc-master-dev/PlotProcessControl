@@ -11,6 +11,10 @@ from ppc.processors.abc.processor import Processor
 from ppc.processors.atomic.csv_writer import CsvWriter
 from ppc.contracts import ContractPayload
 
+## @brief Root folder for per-day session subfolders when none is passed. Read at construction,
+## not bound as a default argument, so the test session can redirect it.
+DEFAULT_DATA_HISTORY = Path.home() / "ppc" / "DataHistory"
+
 
 ## @brief Manages the per-session CSV file and enriches each record with a wall-clock timestamp.
 ## Delegates the actual file write to CsvWriter, which keeps the column set grow-only.
@@ -27,7 +31,7 @@ class InfluxCsvWriter(Processor):
     ## keep their raw name as header.
     def __init__(self, data_history: Path | None = None, fields: list[str] | None = None,
                  labels: dict[str, str] | None = None):
-        self._data_history = data_history or Path.home() / "ppc" / "DataHistory"
+        self._data_history = data_history or DEFAULT_DATA_HISTORY
         self._data_history.mkdir(parents=True, exist_ok=True)
         self._writer = CsvWriter()
         self._fields = fields
