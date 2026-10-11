@@ -39,6 +39,19 @@ def test_process_fans_out_to_every_processor(manager):
     mock_writer.process.assert_called_once_with(payload)
 
 
+def test_process_failing_processor_does_not_starve_the_next_one(manager, caplog):
+    # The first processor raises; the second must still get the record, and the failure
+    # must be logged with its traceback instead of propagating to the connector.
+    mgr, mock_filter, mock_writer = manager
+    mock_filter.process.side_effect = ValueError("boom")
+    payload = {"t_act": 90.0, "time": 1000.0}
+    with caplog.at_level(logging.ERROR, logger='ppc.processing_manager'):
+        mgr.process(payload)
+    mock_writer.process.assert_called_once_with(payload)
+    assert "boom" in caplog.text
+    assert caplog.records[-1].exc_info is not None
+
+
 def test_process_drops_payload_missing_time_key(manager, caplog):
     # A record missing 'time' must never reach any processor.
     mgr, mock_filter, mock_writer = manager

@@ -125,6 +125,8 @@ class ProcessingManager(QObject):
     ## @brief Fan out one ContractPayload to every active processor.
     ## @note Guards the bus boundary once here rather than in each processor: a record missing
     ## 'time' or carrying no fields at all is dropped with a warning before it reaches anyone.
+    ## @note Each processor is isolated from the others: an exception in one is logged with its
+    ## traceback and the record still reaches every processor after it.
     def process(self, data: ContractPayload):
         if 'time' not in data or len(data) < 2:
             self._log.warning("ContractPayload missing minimum required keys "
@@ -132,7 +134,10 @@ class ProcessingManager(QObject):
             return
         self._known_fields |= data.keys() - {'time'}
         for p in self._processors:
-            p.process(data)
+            try:
+                p.process(data)
+            except Exception:
+                self._log.exception("processor %r failed on %s", p, data)
 
     ## @brief Return every field name ever seen in a valid ContractPayload, 'time' excluded.
     ## @note Empty until the first record arrives — a Filter's field-selection dialog falls
