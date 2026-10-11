@@ -23,6 +23,9 @@ from ppc.platform.log_controller import LogController
 from ppc.platform.app_identity import app_settings
 from ppc.managers.module_manager import ModuleManager
 
+
+
+
 _translator = QTranslator()
 # Anchored to this file, not the CWD — starting from another directory must not lose the translation
 _TRANSLATIONS_DIR = Path(__file__).resolve().parent / "translations"
@@ -41,6 +44,9 @@ def _load_language(locale: str) -> bool:
         return True
     logging.getLogger('ppc.main').warning("Translation not loaded, running untranslated: %s", path)
     return False
+
+
+
 
 ## @brief Application main window. Owns the layout, menus, status bar and signal wiring.
 ## Delegates all pipeline logic to ModuleManager.
@@ -101,6 +107,9 @@ class MainWindow(QMainWindow):
         self.module_manager.connectorStatusWidgetAdded.connect(self._on_status_widget_added)
         self.module_manager.connectorStatusWidgetRemoved.connect(self._on_status_widget_removed)
 
+
+
+
     ## @brief Add a live-added plot widget to the plot layout.
     ## @note Not connected directly to self._plotLayout.addWidget — PySide6/Shiboken can fail to
     ## synthesize a dynamic slot wrapper for an overloaded built-in Qt method
@@ -123,6 +132,9 @@ class MainWindow(QMainWindow):
     def _on_status_widget_added(self, widget):
         self.statusBar().addPermanentWidget(widget)
 
+
+
+
     ## @brief Detach a live-removed UI element from whichever layout it was in and schedule
     ## its deletion. setParent(None) alone removes it from its layout — Qt layouts track
     ## membership via widget parentage, so no need to know (or search for) which of the two
@@ -139,6 +151,9 @@ class MainWindow(QMainWindow):
         self.statusBar().removeWidget(widget)
         widget.deleteLater()
 
+
+
+
     ## @note Qt calls this automatically on QEvent.Type.LanguageChange (e.g. after installTranslator()).
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
@@ -151,10 +166,16 @@ class MainWindow(QMainWindow):
         self._menu_language.setTitle(self.tr("Language"))
         self.module_manager.retranslate_menus()
 
+
+
+
     ## @note Qt calls this automatically when the window is closing; disconnects all connectors first.
     def closeEvent(self, event):
         self.module_manager.close()
         super().closeEvent(event)
+
+
+
 
 if __name__ == "__main__":
         # Started here, not at import: tests import this module, and LogController would
