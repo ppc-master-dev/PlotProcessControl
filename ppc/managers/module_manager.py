@@ -2,31 +2,25 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sascha Schödl
 ## @file
-## @brief Facade over ConnectorManager and ProcessingManager.
+## @brief Facade over ConnectorManager, ProcessingManager and UiElementManager.
 
 ## @defgroup managers Managers
 ## @brief How the Manager layer is built: one Manager per group (Connectors, Processing, UI),
 ## plus ModuleManager as the outer Facade that MainWindow talks to.
 ##
-## ConnectorManager, ProcessingManager, and UiElementManager each own the active instances of
-## their group (instantiated via ModuleLoader from QSettings/Entry Points) and expose a uniform
-## surface (collect_menus(), contribute_to_statusbar()) regardless of which concrete modules are
-## active. ModuleManager composes all three; MainWindow only sees ModuleManager.
+## ConnectorManager, ProcessingManager and UiElementManager each own the active instances of
+## their group (instantiated via ModuleLoader from QSettings/Entry Points) and contribute their
+## own menu via collect_menus(). ModuleManager composes all three; MainWindow only sees
+## ModuleManager.
 ##
-## Cross-domain signal connections (Filter→Plot, Input→Connector) are resolved by the Wiring
-## Mediator; intra-domain passthroughs (dataReady→process, connectionStatus, filterOutput)
-## stay in ModuleManager._wire(). The send path (Input→Connector) fans out through
-## ConnectorManager.send(), which dispatches only to connectors whose accepts_tag() accepts
-## that tag.
+## Cross-domain connections (Filter→UI element, Input→Connector) are resolved by the Wiring
+## Mediator; the one intra-domain path, connector data into the processors, is connected in
+## ModuleManager._wire(). The send path fans out through ConnectorManager.send(), which
+## dispatches only to connectors whose accepts_tag() accepts that tag.
 ##
-## No module selection in ModuleRegistry's "Modules" menu requires an app restart anymore.
-## All three domains take effect live: ModuleRegistry's processorAdded/processorRemoved,
-## uiElementAdded/uiElementRemoved and connectorToggled drive ModuleManager's
-## _on_processor_added()/_on_processor_removed(), _on_ui_element_added()/
-## _on_ui_element_removed() and _on_connector_toggled(), which instantiate/tear down through
-## each domain Manager's add_instance()/remove_instance() and re-resolve Wiring (Connectors are
-## the exception — see _on_connector_toggled()'s note on why no Wiring re-resolve is needed
-## there).
+## Module selections in ModuleRegistry's "Modules" menu take effect live: its signals drive
+## the _on_*_added()/_on_*_removed()/_on_connector_toggled() handlers here, which go through
+## each Manager's add_instance()/remove_instance() and re-resolve Wiring.
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu
@@ -40,7 +34,8 @@ from ppc.managers.wiring import Wiring
 
 
 ## @brief Outer facade. MainWindow only interacts with this class.
-## Owns ConnectorManager (left of contract) and ProcessingManager (right of contract).
+## Owns ConnectorManager (left of contract), ProcessingManager (right of contract) and
+## UiElementManager.
 ## @ingroup managers
 class ModuleManager(QObject):
 
@@ -174,10 +169,7 @@ class ModuleManager(QObject):
 
     ## @brief Live counterpart to ModuleRegistry's "Add <UI Element>..." — instantiate
     ## immediately, wire it in, fold it into the active Wiring graph, and tell MainWindow which
-    ## layout to add it to. No-op if type_ isn't a registered Entry Point (UiElementManager.
-    ## add_instance() has nothing to log — unlike ProcessingManager, since ModuleRegistry
-    ## already validated type_ against the same ModuleLoader.available() the dialog offered
-    ## choices from; only kept here for symmetry with _on_processor_added()'s guard).
+    ## layout to add it to. No-op if type_ isn't a registered Entry Point.
     def _on_ui_element_added(self, key: str, type_: str):
         w = self._ui.add_instance(key, type_)
         if w is None:
@@ -218,13 +210,9 @@ class ModuleManager(QObject):
     # ── Live connectors ───────────────────────────────────────────────────────
 
     ## @brief Live counterpart to checking/unchecking a Connector type in the Modules menu.
-    ## @note No Wiring.reset()/resolve() here, unlike the other two domains — Wiring never
-    ## connects to an individual Connector. It wires UI input widgets to the *aggregate*
-    ## ConnectorManager.send() (which re-dispatches to whichever connectors currently
-    ## accepts_tag() a given tag, queried fresh on every send() call) and ConnectorManager
-    ## re-emits every member connector's dataReady/statusChanged through its own aggregate
-    ## signals — both already wired once in _wire()/ModuleManager.__init__ and unaffected by
-    ## which concrete connectors are currently in ConnectorManager._connectors.
+    ## @note No Wiring re-resolve, unlike the other two domains: Wiring only ever connects to
+    ## ConnectorManager's aggregate send() and signals, never to a single Connector, so
+    ## adding or removing one changes nothing there.
     def _on_connector_toggled(self, type_: str, active: bool):
         if active:
             c = self._connectors.add_instance(type_)

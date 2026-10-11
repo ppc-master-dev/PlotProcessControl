@@ -20,12 +20,9 @@ from ppc.config import PROCESSOR_CONFIG, UI_CONFIG
 ## @brief Single source of truth for which modules are active.
 ## Opens the setup dialog on first run; provides a runtime "Modules" menu
 ## that persists selection to QSettings.
-## @note All three domains take effect live: processorAdded/processorRemoved,
-## uiElementAdded/uiElementRemoved and connectorToggled let ModuleManager instantiate/tear
-## down and re-resolve Wiring immediately — see ModuleManager._on_processor_added()/
-## _on_processor_removed(), _on_ui_element_added()/_on_ui_element_removed() and
-## _on_connector_toggled(). No module selection in the "Modules" menu requires a restart
-## anymore, hence no "requires a restart" notice in it.
+## @note Every selection takes effect live: processorAdded/processorRemoved,
+## uiElementAdded/uiElementRemoved and connectorToggled let ModuleManager instantiate or tear
+## down the module and re-resolve Wiring immediately.
 ## @ingroup managers
 class ModuleRegistry(QObject):
 
@@ -172,11 +169,10 @@ class ModuleRegistry(QObject):
     ## @brief Fill one instance-based domain submenu: a greyed-out row per existing instance
     ## (overview only), an "Add <type>..." action per available type and one "Remove ..."
     ## action covering every instance.
-    ## @note Rows are disabled rather than checkable — a checkbox that deletes the instance and
-    ## its settings on uncheck was found not discoverable as a removal in live use. Removal goes
-    ## through one explicit, confirmed "Remove ..." dialog instead of a per-instance submenu,
-    ## which would need its own QMenu per row and leak those on every refresh (clear() only
-    ## drops actions, see _refresh_menu()).
+    ## @note Rows are disabled rather than checkable — unchecking a box is not recognizable as
+    ## "delete this instance and its settings". Removal goes through one explicit, confirmed
+    ## "Remove ..." dialog instead of a per-instance submenu, which would need its own QMenu per
+    ## row and leak those on every refresh (clear() only drops actions, see _refresh_menu()).
     def _populate_instance_menu(self, menu: QMenu, instances_group: str, entry_point_group: str,
                                 add: Callable[[str], None], remove: Callable[[str], None],
                                 remove_label: str):
@@ -214,8 +210,8 @@ class ModuleRegistry(QObject):
         s.setValue(setting_key, active)
 
 
-    ## @brief Toggle one Connector type — thin wrapper over _toggle(). Emits connectorToggled
-    ## so ModuleManager instantiates/tears it down live instead of on next restart.
+    ## @brief Toggle one Connector type and emit connectorToggled, so ModuleManager
+    ## instantiates or tears it down live.
     def _toggle_connector(self, type_: str, checked: bool):
         self._toggle("modules/connectors", type_, checked)
         self.connectorToggled.emit(type_, checked)
@@ -317,7 +313,8 @@ class ModuleRegistry(QObject):
     ## value's type. bool is checked before int — bool is a subclass of int in Python, and a
     ## True/False default should not turn into a spinbox. A `None` default is prompted as free
     ## text instead of getDouble — getDouble has no way to represent "disabled" — empty text
-    ## keeps it None, invalid (non-empty, non-numeric) text is treated like Cancel.
+    ## yields "" (stored as such and read back as None by the module's own settings loader),
+    ## invalid (non-empty, non-numeric) text is treated like Cancel.
     @staticmethod
     def _prompt_bootstrap_value(instance_key: str, field_name: str, default):
         title = f"Configure {instance_key}"
@@ -357,16 +354,15 @@ class ModuleRegistry(QObject):
                 s.setValue(f"{key}/{field_name}", value)
 
 
-    ## @brief Add new Processor instance(s) — thin wrapper over _add_instance(). Emits
-    ## processorAdded per instance so ModuleManager instantiates them live instead of on next
-    ## restart.
+    ## @brief Add new Processor instance(s) and emit processorAdded for each, so ModuleManager
+    ## instantiates them live.
     def _add_processor_instance(self, type_: str):
         for key in self._add_instance("processors/instances", type_, PROCESSOR_CONFIG, "Add Processor"):
             self.processorAdded.emit(key, type_)
 
 
-    ## @brief Add a new UI Element instance — thin wrapper over _add_instance(). Emits
-    ## uiElementAdded so ModuleManager instantiates it live instead of on next restart.
+    ## @brief Add new UI Element instance(s) and emit uiElementAdded for each, so ModuleManager
+    ## instantiates them live.
     ## @note Seeds the display name with the instance key unless the type already prompted for
     ## one (e.g. input_t_set's "name") — otherwise every instance of a type shows the
     ## constructor default ("Plotmenu" for every plot) and their menus are indistinguishable.
@@ -409,14 +405,14 @@ class ModuleRegistry(QObject):
         s.remove(key)
 
 
-    ## @brief Remove one Processor instance — thin wrapper over _remove_instance(). Emits
-    ## processorRemoved so ModuleManager tears it down live instead of on next restart.
+    ## @brief Remove one Processor instance and emit processorRemoved, so ModuleManager tears
+    ## it down live.
     def _remove_processor_instance(self, key: str):
         self._remove_instance("processors/instances", key)
         self.processorRemoved.emit(key)
 
-    ## @brief Remove one UI Element instance — thin wrapper over _remove_instance().
-    ## Emits uiElementRemoved so ModuleManager tears it down live instead of on next restart.
+    ## @brief Remove one UI Element instance and emit uiElementRemoved, so ModuleManager tears
+    ## it down live.
     def _remove_ui_element_instance(self, key: str):
         self._remove_instance("ui_elements/instances", key)
         self.uiElementRemoved.emit(key)

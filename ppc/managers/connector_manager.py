@@ -131,8 +131,7 @@ class ConnectorManager(QObject):
     # ── Menu and status bar ───────────────────────────────────────────────────
 
     ## @brief Return the persistent "Connection" QMenu — always the same object, so
-    ## ModuleManager only ever adds it to "PPC" once — its content can change live after
-    ## startup, unlike before. Mirrors ProcessingManager/UiElementManager.
+    ## ModuleManager adds it to "PPC" only once while its content changes live.
     def collect_menus(self) -> list:
         self._refresh_menu()
         return [self._menu]

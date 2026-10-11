@@ -38,17 +38,13 @@ class ProcessingManager(QObject):
 
     ## @brief Instantiate the active processor instances from QSettings ("processors/instances").
     ## @note Several instances can share one type (e.g. two QtDataFilter instances
-    ## filtering different fields) — the persisted form is a list of {key, type} pairs, not a
-    ## flat list of type keys like ConnectorManager/UiElementManager still use. Falls back to
-    ## one default instance per PROCESSOR_DEFAULTS type (key == type) if nothing is persisted
-    ## yet, and — unlike settings_list()'s in-memory-only fallback elsewhere — writes that
-    ## seed straight back to QSettings.
-    ## @note Found the hard way on an existing installation: ModuleRegistry.check_first_run()
-    ## gates entirely on "modules/connectors" existing, so an install that predates instances never
-    ## re-runs it and "processors/instances" is never written by that path. Without persisting
-    ## the fallback here, the first "Add ..." in the Modules menu reads the true (empty) list,
-    ## appends just the new instance, and silently drops every implicit default — csv_writer
-    ## included — since they only ever existed in this constructor's local variable.
+    ## filtering different fields), so the persisted form is a list of {key, type} pairs.
+    ## Falls back to one default instance per PROCESSOR_DEFAULTS type (key == type) if nothing
+    ## is persisted yet, and writes that seed straight back to QSettings.
+    ## @note The seed must be persisted: ModuleRegistry.check_first_run() only runs when
+    ## "modules/connectors" is missing, so on an install that predates instances nobody else
+    ## writes "processors/instances". The first "Add ..." would then read an empty list and
+    ## silently drop every default instance, csv_writer included.
     def __init__(self, parent=None):
         super().__init__(parent)
         s = app_settings()
@@ -197,8 +193,7 @@ class ProcessingManager(QObject):
     # ── Menu ──────────────────────────────────────────────────────────────────
 
     ## @brief Return the persistent "Processing" QMenu — always the same object, so
-    ## ModuleManager only ever adds it to "PPC" once — its content can change live after
-    ## startup, unlike before.
+    ## ModuleManager adds it to "PPC" only once while its content changes live.
     def collect_menus(self) -> list:
         self._refresh_menu()
         return [self._menu]

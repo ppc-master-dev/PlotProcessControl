@@ -113,15 +113,11 @@ class Connector(QObject):
     # ── Menu and status ───────────────────────────────────────────────────────
 
     ## @brief Return a QMenu with Connect, Disconnect, Reconnect and Configure actions.
-    ## @note Connect/Disconnect enabled state is kept in sync with statusChanged (see
-    ## _update_status()) — clicking "Connect" while already connected previously did nothing
-    ## with no feedback that the click had no effect.
-    ## @note ConnectorManager._refresh_menu() may call this again on *any* connector's live
-    ## add/remove, not just once at startup — self._act_connect/
-    ## _act_disconnect get reassigned to fresh QActions each call. Still correct: _update_status()
-    ## always targets whichever actions the most recent get_menu() call created, and that's
-    ## always the menu currently reachable from "PPC" (the old QMenu is dropped by
-    ## ConnectorManager's own menu.clear() first). Same reasoning as QtDataFilter's get_menu().
+    ## @note Connect/Disconnect enabled state follows statusChanged (see _update_status()), so
+    ## only the action that has an effect is clickable.
+    ## @note Called again on every live add/remove of any connector; each call replaces
+    ## self._act_connect/_act_disconnect, and _update_status() updates the newest ones — the
+    ## only menu still reachable from "PPC".
     def get_menu(self) -> QMenu:
         menu = QMenu(self._name)
         # translate() with a fixed context, not self.tr(): PySide6 looks a translation up under
