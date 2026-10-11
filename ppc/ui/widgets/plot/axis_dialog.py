@@ -78,6 +78,9 @@ class AxisDialog(QDialog):
         layout.addLayout(grid)
         layout.addWidget(buttons)
 
+
+
+
     ## @brief A spin box for one bound or Δ, 2 decimals, range ±1e6.
     @staticmethod
     def _spin_box(value: float) -> QDoubleSpinBox:
@@ -86,6 +89,7 @@ class AxisDialog(QDialog):
         spin.setDecimals(2)
         spin.setValue(value)
         return spin
+
 
     ## @brief Enable only the inputs the selected range mode uses: min/max for Fixed, Δ for Mean ± Δ.
     @staticmethod
@@ -96,6 +100,9 @@ class AxisDialog(QDialog):
         y_max.setEnabled(current == AxisMode.FIXED)
         delta.setEnabled(current == AxisMode.MEAN)
 
+
+
+
     ## @brief Return the edited settings per field, in the order passed in.
     ## @note AxisMode(...) is required: QComboBox hands item data of a str-Enum back as a plain
     ## str, which compares equal to the member but has no .value.
@@ -103,6 +110,7 @@ class AxisDialog(QDialog):
         return {field: AxisSettings(AxisMode(mode.currentData()), y_min.value(), y_max.value(),
                                     label.text().strip(), delta.value())
                 for field, (label, mode, y_min, y_max, delta) in self._rows.items()}
+
 
     ## @brief Close only if every row is valid — min < max for Fixed, Δ > 0 for Mean ± Δ;
     ## warn and stay open otherwise.

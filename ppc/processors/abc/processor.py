@@ -51,9 +51,15 @@ class Processor:
         if getattr(cls, 'process') is Processor.process:
             raise TypeError(f"{cls.__name__} must implement: process")
 
+
+
+
     ## @brief Process one record. Must be overridden; the base implementation is an unreachable stub.
     ## @param data ContractPayload — field names as keys plus a "time" key.
     def process(self, data: ContractPayload) -> None: ...
+
+
+
 
     ## @brief Group name this processor owns within QSettings. Defaults to its Entry Point key
     ## (stable across a rename of whatever configurable state the processor holds), falling back
@@ -63,15 +69,20 @@ class Processor:
     def settings_group(self) -> str:
         return self._module_key or type(self).__name__.lower()
 
+
     ## @brief Read this processor's settings from its own QSettings group and apply them.
     ## No-op by default; override in subclasses that persist settings.
     ## @note Not type-hinted as QSettings — this file is Qt-free (see @ref processing) and
     ## Atomic Processors inherit this ABC too; only Qt-facing subclasses import PySide6 at all.
     def load_settings(self, s) -> None: ...
 
+
     ## @brief Write this processor's current settings to its own QSettings group.
     ## No-op by default; override in subclasses that persist settings.
     def save_settings(self, s) -> None: ...
+
+
+
 
     ## @brief Return this processor's runtime-configuration QMenu, or None if it has none.
     ## No-op by default; override in subclasses that offer one.

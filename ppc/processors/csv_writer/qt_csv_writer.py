@@ -34,6 +34,9 @@ class QtCsvWriter(QObject, Processor):
         self._writer = InfluxCsvWriter(fields=fields)
         self._log = logging.getLogger('ppc.csv_writer')
 
+
+
+
     ## @brief Forward one record to InfluxCsvWriter.
     ## @note Never raises — write failures are logged and the record is dropped.
     def process(self, data: ContractPayload):
@@ -41,6 +44,9 @@ class QtCsvWriter(QObject, Processor):
             self._writer.process(data)
         except Exception as e:
             self._log.error("csv write failed: %s", e)
+
+
+
 
     ## @brief Return a QMenu with "Open Output Folder" and "Configure Fields..." actions.
     def get_menu(self) -> QMenu:
@@ -57,6 +63,7 @@ class QtCsvWriter(QObject, Processor):
         menu.addAction(act_fields)
         return menu
 
+
     ## @brief Prompt for a comma-separated field list, each entry either "field" or
     ## "field=Label"; empty input means "write every field with its raw name".
     def _open_fields_dialog(self):
@@ -72,12 +79,14 @@ class QtCsvWriter(QObject, Processor):
         self._writer.set_labels(new_labels)
         self.configChanged.emit()
 
+
     ## @brief Serialize the current field/label configuration into the same "field" /
     ## "field=Label" comma-separated text the Configure Fields... dialog shows and parses.
     def _serialize_fields(self) -> str:
         fields = self._writer.get_fields() or []
         labels = self._writer.get_labels()
         return ", ".join(f"{f}={labels[f]}" if f in labels else f for f in fields)
+
 
     ## @brief Parse the "field" / "field=Label" comma-separated text format into (fields, labels).
     @staticmethod
@@ -94,6 +103,9 @@ class QtCsvWriter(QObject, Processor):
                 labels[field] = label.strip()
         return fields, labels
 
+
+
+
     ## @brief Read the field/label configuration from this writer's QSettings group and apply
     ## it. Empty (nothing persisted) keeps the constructor defaults — same guard QtPlotTemplate's
     ## label load already uses.
@@ -103,6 +115,7 @@ class QtCsvWriter(QObject, Processor):
             fields, labels = self._parse_fields(text)
             self._writer.set_fields(fields or None)
             self._writer.set_labels(labels)
+
 
     ## @brief Write the current field/label configuration to this writer's QSettings group.
     def save_settings(self, s) -> None:

@@ -38,6 +38,7 @@ class FieldLabelDialog(QDialog):
         layout.addLayout(grid)
         layout.addWidget(buttons)
 
+
     ## @brief Return the edited label per field, stripped, in the order passed in.
     def get_labels(self) -> dict[str, str]:
         return {field: edit.text().strip() for field, edit in self._edits.items()}

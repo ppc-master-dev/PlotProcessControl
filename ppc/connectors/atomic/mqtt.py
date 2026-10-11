@@ -44,6 +44,9 @@ class MqttController:
         self._status_callback = None
         self._log = logging.getLogger('ppc.mqtt')
 
+
+
+
     ## @brief Register a callback invoked on every incoming payload: cb(payload: str).
     def set_output_callback(self, cb):
         self._output_callback = cb
@@ -51,6 +54,9 @@ class MqttController:
     ## @brief Register a callback invoked on connect/disconnect: cb(name: str, connected: bool).
     def set_status_callback(self, cb):
         self._status_callback = cb
+
+
+
 
     ## @brief Start the MQTT connection.
     def start_connection(self):
@@ -65,11 +71,15 @@ class MqttController:
         else:
             self._log.warning("No Connection Profile!")
 
+
     ## @brief Stop the connection.
     def stop_connection(self):
         self._client.loop_stop()
         self._log.info("Connection terminated")
         self._client.disconnect()
+
+
+
 
     ## @brief Update connection settings. Omitted parameters are left unchanged.
     def set_settings(self, broker=None, port=None, topic=None, publish_topic=None,
@@ -81,6 +91,7 @@ class MqttController:
         if keep_alive_time is not None: self._keep_alive_time = keep_alive_time
         if sub_qos         is not None: self._sub_qos         = sub_qos
         if pub_qos         is not None: self._pub_qos         = pub_qos
+
 
     ## @brief Return current settings as a dict.
     ## @note sub_qos/pub_qos are the requested levels, not a guarantee — the broker negotiates
@@ -96,9 +107,15 @@ class MqttController:
             "pub_qos":         self._pub_qos,
         }
 
+
+
+
     ## @brief Publish a payload string to the given topic.
     def send(self, topic: str, payload: str):
         self._client.publish(topic, payload, self._pub_qos)
+
+
+
 
     ## @brief paho connect callback. Subscribes here, not in start_connection() — paho only
     ## allows subscribe() after the broker has acknowledged the connection.
@@ -114,6 +131,7 @@ class MqttController:
             self._log.info("Subscribed to: %s", self._topic)
             if self._status_callback:
                 self._status_callback("MQTT", True)
+
 
     ## @brief paho callback (network thread): log the disconnect and report the status as down.
     def _on_disconnect(self, client, userdata, disconnect_flags, reason_code, properties):

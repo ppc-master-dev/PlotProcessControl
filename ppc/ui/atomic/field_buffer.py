@@ -6,6 +6,7 @@
 
 from collections import deque
 
+
 ## @brief Fixed-size ring buffer for one field's samples. Covers both history (Plot, maxlen =
 ## window size) and single-latest-value (Input, maxlen = 1) with the same class — the latter
 ## is a Plot buffer with a window of one, not a separate concept.
@@ -25,6 +26,9 @@ class FieldBuffer:
         self._values = deque(maxlen=maxlen)
         self._max_age = max_age
 
+
+
+
     ## @brief Append one sample.
     ## @param value     The sample value.
     ## @param timestamp Optional — omit when the caller has no use for history (Input).
@@ -35,11 +39,15 @@ class FieldBuffer:
         if timestamp is not None and self._max_age is not None:
             self._drop_older_than(timestamp - self._max_age)
 
+
     ## @brief Drop samples (oldest first) whose timestamp is before cutoff.
     def _drop_older_than(self, cutoff: float):
         while self._times and self._times[0] < cutoff:
             self._times.popleft()
             self._values.popleft()
+
+
+
 
     ## @brief All retained values, oldest first.
     def get_values(self) -> list:
@@ -57,6 +65,9 @@ class FieldBuffer:
     def mean(self) -> float | None:
         real = [v for v in self._values if v == v]  # NaN != NaN
         return sum(real) / len(real) if real else None
+
+
+
 
     ## @brief Drop all retained samples.
     def clear(self):

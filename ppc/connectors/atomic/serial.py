@@ -27,6 +27,9 @@ class SerialController:
         self._stop    = threading.Event()
         self._log     = logging.getLogger('ppc.serial')
 
+
+
+
     ## @brief Register a callback invoked on every incoming line: cb(payload: str).
     def set_output_callback(self, cb):
         self._output_callback = cb
@@ -34,6 +37,9 @@ class SerialController:
     ## @brief Register a callback invoked on connect/disconnect: cb(name: str, connected: bool).
     def set_status_callback(self, cb):
         self._status_callback = cb
+
+
+
 
     ## @brief Open the serial port and start the reader thread.
     def start_connection(self):
@@ -50,6 +56,7 @@ class SerialController:
             if self._status_callback:
                 self._status_callback("Serial", False)
 
+
     ## @brief Stop the reader thread and close the serial port.
     def stop_connection(self):
         self._stop.set()
@@ -61,6 +68,9 @@ class SerialController:
         if self._status_callback:
             self._status_callback("Serial", False)
 
+
+
+
     ## @brief Write a payload line to the serial port. No-op if the port is not open.
     ## @param payload Raw payload string; a newline is appended to match the reader's readline().
     def send(self, payload: str):
@@ -68,6 +78,9 @@ class SerialController:
             self._serial.write((payload + "\n").encode("utf-8"))
         else:
             self._log.warning("Cannot send, port not open: %s", self._port)
+
+
+
 
     ## @brief Update connection settings. Omitted parameters are left unchanged.
     def set_settings(self, port=None, baudrate=None):
@@ -79,6 +92,9 @@ class SerialController:
     ## @brief Return current settings as a dict.
     def get_settings(self) -> dict:
         return {"port": self._port, "baudrate": self._baudrate}
+
+
+
 
     ## @brief Reader thread body. Runs until stop_connection() sets the stop event, or until
     ## a SerialException ends the loop early (e.g. device unplugged).

@@ -20,6 +20,7 @@ from ppc.ui.widgets.plot.axis_dialog import AxisMode, AxisSettings, AxisDialog
 ## @brief How UI widgets are built: QtPlotTemplate and QtInputTemplate are discovered via Entry Points
 ## ("ppc.ui_elements") and managed by UiElementManager, mirroring the Connector/Processor pattern.
 
+
 ## @brief Field-agnostic at construction time; field set grows as data arrives. Owns per-field
 ## sample buffering and stale-data watchdogs; delegates all pyqtgraph rendering to PlotView.
 ## Instance identity (name) is fully decoupled from which fields end up being displayed.
@@ -73,6 +74,11 @@ class QtPlotTemplate(QWidget, UiElement):
         ## instead of QWidget's Preferred/Preferred — otherwise the wrapper would constrain the
         ## plot's growth in MainWindow's layout even though the view itself wants to expand.
 
+
+
+
+    # ── Incoming samples ──────────────────────────────────────────────────────
+
     ## @brief Receive a field sample, allocating a new curve on first encounter of a field.
     ## @param field     Field name — curve is created lazily if not yet seen.
     ## @param timestamp Unix timestamp in seconds.
@@ -92,16 +98,6 @@ class QtPlotTemplate(QWidget, UiElement):
         if self._axes.get(field, AxisSettings()).mode == AxisMode.MEAN:
             self._apply_range(field)
 
-    ## @brief Return the fields currently displayed (grows as new fields arrive via on_field_sample()).
-    def get_fields(self) -> list[str]:
-        return list(self._buffers.keys())
-
-    ## @brief Give this widget a reference to Wiring, for "Subscribe to..." to offer a live
-    ## selection of fields active Filters produce, not just what's already plotted.
-    ## @note Setter, not a constructor param — ModuleLoader.instantiate() builds this instance
-    ## from Entry Points before Wiring exists; ModuleManager calls this once, right after.
-    def set_wiring(self, wiring):
-        self._wiring = wiring
 
     ## @note OT-security relevant: surfaces silent data loss on THIS field (e.g. a stalled
     ## connector that never fires statusChanged) as a visible gap instead of a flatline that
@@ -113,6 +109,40 @@ class QtPlotTemplate(QWidget, UiElement):
         watchdog.timeout.connect(lambda f=field: self._inject_nan(f))
         watchdog.start()
         self._watchdogs[field] = watchdog
+
+
+    ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
+    ## @param field The field whose watchdog timed out — only this curve gets the gap.
+    ## @note Assumes sender and receiver clocks are roughly in sync. The gap marker is stamped
+    ## with this machine's wall clock, while samples carry the sender's timestamp whenever the
+    ## Line Protocol message has one. With noticeable clock skew the marker lands out of order
+    ## (the line runs backwards, the window jumps) and the buffer's time-window eviction is
+    ## measured against the wrong clock. No good fix yet — the sender interval isn't known
+    ## reliably enough to stamp the marker at "last sample + interval" instead.
+    def _inject_nan(self, field: str):
+        now = QDateTime.currentDateTime().toSecsSinceEpoch()
+        self._buffers[field].append(float('nan'), now)
+        self._view.update_curve(
+            field, self._buffers[field].get_times(), self._buffers[field].get_values(), now
+        )
+
+
+
+
+    # ── Fields and subscription ───────────────────────────────────────────────
+
+    ## @brief Return the fields currently displayed (grows as new fields arrive via on_field_sample()).
+    def get_fields(self) -> list[str]:
+        return list(self._buffers.keys())
+
+
+    ## @brief Give this widget a reference to Wiring, for "Subscribe to..." to offer a live
+    ## selection of fields active Filters produce, not just what's already plotted.
+    ## @note Setter, not a constructor param — ModuleLoader.instantiate() builds this instance
+    ## from Entry Points before Wiring exists; ModuleManager calls this once, right after.
+    def set_wiring(self, wiring):
+        self._wiring = wiring
+
 
     ## @brief Drop every field not in `fields`, then rebuild the view from the remaining
     ## buffers — still-subscribed fields keep their history across a subscription change.
@@ -134,12 +164,18 @@ class QtPlotTemplate(QWidget, UiElement):
             self._apply_axis(field)
             self._view.update_curve(field, times, buffer.get_values(), times[-1])
 
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
+
     ## @brief Return a fresh "Rename.../Subscribe to.../Axes..." QMenu reflecting
     ## current state. Rebuilt on every call, not cached — UiElementManager calls this again on
     ## any live add/remove (see UiElementManager._refresh_menu()), same convention as
     ## QtDataFilter/Connector; a rename just updates self._name, the next build picks it up.
     def get_menu(self) -> QMenu:
         return self._build_menu()
+
 
     ## @brief Build the menu returned by get_menu().
     def _build_menu(self) -> QMenu:
@@ -160,12 +196,14 @@ class QtPlotTemplate(QWidget, UiElement):
         menu.addAction(act_axes)
         return menu
 
+
     ## @brief Prompt for a new display name.
     def _open_rename_dialog(self):
         text = prompt_new_name(self, self._name)
         if text:
             self._name = text
             self.configChanged.emit()
+
 
     ## @brief Prompt for the set of fields to plot, from a checklist of fields active Filters
     ## produce (Wiring.get_available_filter_fields()) plus whatever is already plotted — the
@@ -186,12 +224,18 @@ class QtPlotTemplate(QWidget, UiElement):
         self._keep_only(selected)
         self.subscriptionChanged.emit(selected)
 
+
+
+
+    # ── Axes ──────────────────────────────────────────────────────────────────
+
     ## @brief Apply a field's stored label and range to its axis — field name and auto unless
     ## set otherwise.
     def _apply_axis(self, field: str):
         a = self._axes.get(field, AxisSettings())
         self._view.set_axis_label(field, a.label or field)
         self._apply_range(field)
+
 
     ## @brief Apply a field's range mode to its axis.
     ## @note Mean ± Δ centers on the mean of the samples currently buffered — the plot's visible
@@ -207,6 +251,7 @@ class QtPlotTemplate(QWidget, UiElement):
         else:
             self._view.set_axis_range(field, a.mode == AxisMode.AUTO, a.y_min, a.y_max)
 
+
     ## @brief Edit every plotted field's axis label and Y range in one table.
     ## @note Offers the fields currently plotted, not the subscription — a field's axis only
     ## exists once its first sample arrived.
@@ -221,6 +266,11 @@ class QtPlotTemplate(QWidget, UiElement):
             self._axes[field] = a
             self._apply_axis(field)
         self.configChanged.emit()
+
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
 
     ## @brief Read name and per-field axis settings from this plot's QSettings group.
     def load_settings(self, s) -> None:
@@ -238,6 +288,7 @@ class QtPlotTemplate(QWidget, UiElement):
                 label=str(s.value(f"{key}/label", "")),
                 delta=float(str(s.value(f"{key}/delta", AxisSettings.delta))))
 
+
     ## @brief Read a range mode; Auto if the key is missing or the value is unknown.
     @staticmethod
     def _load_mode(s, key: str) -> AxisMode:
@@ -245,6 +296,7 @@ class QtPlotTemplate(QWidget, UiElement):
             return AxisMode(str(s.value(key, AxisMode.AUTO.value)))
         except ValueError:
             return AxisMode.AUTO
+
 
     ## @brief Write name and per-field axis settings to this plot's QSettings group.
     def save_settings(self, s) -> None:
@@ -257,18 +309,3 @@ class QtPlotTemplate(QWidget, UiElement):
             s.setValue(f"{g}/axes/{field}/y_max", a.y_max)
             s.setValue(f"{g}/axes/{field}/delta", a.delta)
             s.setValue(f"{g}/axes/{field}/label", a.label)
-
-    ## @brief Append a NaN sample to one field's curve, breaking its line to mark a data gap.
-    ## @param field The field whose watchdog timed out — only this curve gets the gap.
-    ## @note Assumes sender and receiver clocks are roughly in sync. The gap marker is stamped
-    ## with this machine's wall clock, while samples carry the sender's timestamp whenever the
-    ## Line Protocol message has one. With noticeable clock skew the marker lands out of order
-    ## (the line runs backwards, the window jumps) and the buffer's time-window eviction is
-    ## measured against the wrong clock. No good fix yet — the sender interval isn't known
-    ## reliably enough to stamp the marker at "last sample + interval" instead.
-    def _inject_nan(self, field: str):
-        now = QDateTime.currentDateTime().toSecsSinceEpoch()
-        self._buffers[field].append(float('nan'), now)
-        self._view.update_curve(
-            field, self._buffers[field].get_times(), self._buffers[field].get_values(), now
-        )

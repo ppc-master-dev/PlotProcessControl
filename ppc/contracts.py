@@ -29,6 +29,7 @@
 
 from collections.abc import Mapping
 
+
 ## @brief Marker for the internal {fields + timestamp} dict — InfluxDB LP-compatible bus boundary.
 ## Produced by Connectors via dataReady, consumed by Processors (QtDataFilter, QtCsvWriter).
 ## @note Used only as an input_type/output_type class attribute value, compared by identity

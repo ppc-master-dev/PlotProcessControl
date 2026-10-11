@@ -24,6 +24,7 @@ class MqttPipeline(Pipeline):
         super().__init__(MqttController(), "mqtt_pipeline", measurement)
         self._transport.set_settings(topic=topic, publish_topic=publish_topic)
 
+
     ## @brief Serialize a tag/value pair via InfluxBuilder and publish it to the transport's
     ## current publish topic.
     ## @note Reads the topic fresh from the transport on every call instead of caching it —

@@ -44,6 +44,9 @@ class MqttConnector(Connector):
         self._pipeline.set_output_callback(self._raw_data.emit)
         self._pipeline.set_status_callback(self._raw_status.emit)
 
+
+
+
     ## @brief Start the MQTT connection via the pipeline.
     def open(self) -> None:
         self._pipeline.start_connection()
@@ -56,6 +59,9 @@ class MqttConnector(Connector):
     def send(self, tag: str, value: float):
         self._pipeline.send(tag, value)
 
+
+
+
     ## @brief Return current MQTT settings as a dict.
     def get_settings(self) -> dict:
         return self._pipeline.get_settings()
@@ -63,6 +69,7 @@ class MqttConnector(Connector):
     ## @brief Apply new MQTT settings.
     def set_settings(self, **kwargs):
         self._pipeline.set_settings(**kwargs)
+
 
     ## @brief Open the MQTT configuration dialog; apply and persist settings on accept.
     def open_config_dialog(self, parent=None) -> bool:
@@ -82,6 +89,9 @@ class MqttConnector(Connector):
             return True
         return False
 
+
+
+
     ## @brief Read broker/port/topic/publish_topic/keep_alive from this connector's QSettings
     ## group and apply them.
     ## @note Falls back to the value already set (from the constructor, i.e. config.py's
@@ -99,6 +109,7 @@ class MqttConnector(Connector):
         )
         s.endGroup()
 
+
     ## @brief Write current broker/port/topic/publish_topic/keep_alive to this connector's
     ## QSettings group.
     def save_settings(self, s: QSettings) -> None:
@@ -110,6 +121,7 @@ class MqttConnector(Connector):
         s.setValue("publish_topic", settings["publish_topic"])
         s.setValue("keep_alive",    settings["keep_alive_time"])
         s.endGroup()
+
 
     ## @brief Auto-connect on startup if a broker was already persisted.
     def should_auto_connect(self, s: QSettings) -> bool:

@@ -42,6 +42,9 @@ class InfluxCsvWriter(Processor):
         self._part = 1           ##< Number of the file currently written within this session/day.
         self._log = logging.getLogger('ppc.influx_csv_writer')
 
+
+
+
     ## @brief Return the root folder for per-day session subfolders.
     @property
     def data_history(self):
@@ -62,6 +65,9 @@ class InfluxCsvWriter(Processor):
     ## @brief Set field→CSV header label overrides. Pass None or {} to use raw field names.
     def set_labels(self, labels: dict[str, str] | None):
         self._labels = labels or {}
+
+
+
 
     ## @brief Enrich one record with wall-clock time and append it to today's session file.
     ## @param data Dict with field names as keys; 'time' is kept as the raw device timestamp.
@@ -91,6 +97,9 @@ class InfluxCsvWriter(Processor):
                               filepath.name, e.strerror, self._cached_filepath.name)
             self._writer.write(self._cached_filepath, enriched)
 
+
+
+
     ## @brief Return this session's filepath, caching it for the rest of the calendar day.
     ## @note mkdir() only runs once per day rollover instead of once per record — uncached, on an
     ## HDD (5–15 ms per seek) that capped logging at roughly 25–60 Hz and blocked the Qt event
@@ -108,6 +117,7 @@ class InfluxCsvWriter(Processor):
         assert self._cached_filepath is not None
         return self._cached_filepath
 
+
     ## @brief Advance to the next part file of this session that does not exist yet.
     ## @note Only PermissionError switches files: any other OSError (disk full, folder gone) would
     ## fail the same way in a new file and just leave a trail of them behind. A second failure in
@@ -118,6 +128,7 @@ class InfluxCsvWriter(Processor):
             path = folder / f"{self._session_stem}_part{self._part}.csv"
             if not path.exists():
                 return path
+
 
     ## @brief First file name in folder not taken yet: stem.csv, then stem_2.csv, stem_3.csv, ...
     @staticmethod

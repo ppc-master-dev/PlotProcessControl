@@ -32,6 +32,9 @@ class Pipeline:
         self._log = logging.getLogger(f'ppc.{log_name}')
         self._transport.set_output_callback(self._on_raw)
 
+
+
+
     ## @brief Register a callback invoked on every successfully parsed message: cb(data: dict).
     def set_output_callback(self, cb):
         self._output_callback = cb
@@ -39,6 +42,9 @@ class Pipeline:
     ## @brief Register a callback invoked on connect/disconnect: cb(name: str, connected: bool).
     def set_status_callback(self, cb):
         self._transport.set_status_callback(cb)
+
+
+
 
     ## @brief Forward connection settings to the transport.
     def set_settings(self, **kwargs):
@@ -48,6 +54,9 @@ class Pipeline:
     def get_settings(self) -> dict:
         return self._transport.get_settings()
 
+
+
+
     ## @brief Open the connection and start the transport's receive loop.
     def start_connection(self):
         self._transport.start_connection()
@@ -55,6 +64,9 @@ class Pipeline:
     ## @brief Stop the transport's receive loop and close the connection.
     def stop_connection(self):
         self._transport.stop_connection()
+
+
+
 
     ## @brief Parse one raw payload; forward the result via the output callback on success,
     ## log and drop it on parse failure.

@@ -43,6 +43,8 @@ class ConnectorManager(QObject):
 
 
 
+    # ── Settings ──────────────────────────────────────────────────────────────
+
     ## @brief Load each connector's own persisted settings and auto-connect where declared.
     ## @note Side effect: a connector may open a connection from should_auto_connect(), i.e. calling
     ## load_settings() can implicitly open a network connection.
@@ -56,6 +58,8 @@ class ConnectorManager(QObject):
 
 
 
+
+    # ── Live instances ────────────────────────────────────────────────────────
 
     ## @brief Instantiate and register one new Connector by type at runtime — the live
     ## counterpart to the flat type list __init__ bootstraps from. Connectors are
@@ -98,6 +102,8 @@ class ConnectorManager(QObject):
 
 
 
+    # ── Connector control ─────────────────────────────────────────────────────
+
     ## @brief Open every active connector.
     def open(self):
         for c in self._connectors:
@@ -121,6 +127,8 @@ class ConnectorManager(QObject):
 
 
 
+
+    # ── Menu and status bar ───────────────────────────────────────────────────
 
     ## @brief Return the persistent "Connection" QMenu — always the same object, so
     ## ModuleManager only ever adds it to "PPC" once — its content can change live after

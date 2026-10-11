@@ -12,6 +12,7 @@ from ppc.processors.abc.processor import Processor
 from ppc.contracts import ContractDict, ContractPayload, FieldSample
 import logging
 
+
 ## @brief Qt filter: extracts one numeric field from a parsed data dict, gates it by range,
 ## and conditions it through a SignalFilter (outlier rejection + moving average).
 ## Emits filterOutput(field, timestamp, value) when the value passes all checks.
@@ -59,9 +60,15 @@ class QtDataFilter(QObject, Processor):
         ## a live list of fields arriving from Connectors. None until then (e.g. in tests, or
         ## before ModuleManager finishes wiring), in which case the dialog falls back to free text.
 
+
+
+
+    # ── Field and wiring ──────────────────────────────────────────────────────
+
     ## @brief Return the field this filter produces via filterOutput.
     def get_field(self) -> str:
         return self._field
+
 
     ## @brief Give this filter a reference to Wiring, for "Set Field..." to offer a live
     ## selection of fields seen arriving from Connectors instead of free text.
@@ -70,6 +77,11 @@ class QtDataFilter(QObject, Processor):
     def set_wiring(self, wiring):
         self._wiring = wiring
 
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
+
     ## @brief Group name this filter's settings live under — its Entry Point key (e.g.
     ## "data_filter_level"), stable across a field rename, unlike deriving it from the field
     ## itself would be. Falls back to a field-derived name for instances not created via
@@ -77,6 +89,7 @@ class QtDataFilter(QObject, Processor):
     @property
     def settings_group(self) -> str:
         return self._module_key or f"filter_{self._field}"
+
 
     ## @brief Read name/field/bounds/window/max_delta from this filter's QSettings group and
     ## apply them.
@@ -92,11 +105,13 @@ class QtDataFilter(QObject, Processor):
         self._signal_filter.set_max_delta(
             self._load_optional_float(s, f"{g}/max_delta", self._signal_filter.max_delta))
 
+
     ## @brief Read an optional float setting; an empty string means None (no bound).
     @staticmethod
     def _load_optional_float(s: QSettings, key: str, current: float | None) -> float | None:
         stored = str(s.value(key, "" if current is None else current))
         return float(stored) if stored else None
+
 
     ## @brief Write current name/field/bounds/window/max_delta to this filter's QSettings group.
     def save_settings(self, s: QSettings) -> None:
@@ -108,10 +123,16 @@ class QtDataFilter(QObject, Processor):
         s.setValue(f"{self.settings_group}/max_delta",
                    self._optional_setting(self._signal_filter.max_delta))
 
+
     ## @brief Store None as an empty string — QSettings has no portable null.
     @staticmethod
     def _optional_setting(value: float | None) -> float | str:
         return "" if value is None else value
+
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
 
     ## @brief Return a QMenu with Set Field..., Set Name..., Set Range..., Set Window..., Set
     ## Outlier Threshold... and Reset actions.
@@ -140,6 +161,7 @@ class QtDataFilter(QObject, Processor):
         menu.addAction(act_reset)
         return menu
 
+
     ## @brief Prompt for a new field name. Resets the internal SignalFilter — outlier-rejection
     ## and moving-average state from the old field is meaningless for a different signal.
     ## @note Offers a selection of fields actually seen arriving from Connectors
@@ -162,6 +184,7 @@ class QtDataFilter(QObject, Processor):
                 self._menu.setTitle(f"{self._name} ({self._field})")
             self.configChanged.emit()
 
+
     ## @brief Prompt for a new display name — distinguishes multiple Filter instances beyond
     ## just their field.
     def _open_name_dialog(self):
@@ -171,6 +194,7 @@ class QtDataFilter(QObject, Processor):
             if self._menu is not None:
                 self._menu.setTitle(f"{self._name} ({self._field})")
             self.configChanged.emit()
+
 
     ## @brief Prompt for new min/max bounds; either left empty means unbounded on that side.
     ## Min > Max is refused with a warning — it would silently reject every value.
@@ -192,6 +216,7 @@ class QtDataFilter(QObject, Processor):
         self._max_val = max_val
         self.configChanged.emit()
 
+
     ## @brief Free-text prompt for an Optional[float] — getDouble has no way to represent
     ## "disabled". Empty text means None; comma or dot decimal separator. Invalid (non-empty,
     ## non-numeric) text is treated like Cancel, matching every other malformed-input path in
@@ -212,6 +237,7 @@ class QtDataFilter(QObject, Processor):
         except ValueError:
             return None, False
 
+
     ## @brief Prompt for a new moving-average window size. Changing it clears the SignalFilter's
     ## accumulated window — see SignalFilter.set_window().
     def _open_window_dialog(self):
@@ -222,6 +248,7 @@ class QtDataFilter(QObject, Processor):
         self._signal_filter.set_window(window)
         self.configChanged.emit()
 
+
     ## @brief Prompt for a new outlier-rejection threshold; empty disables outlier rejection.
     def _open_max_delta_dialog(self):
         max_delta, ok = self._prompt_optional_float(
@@ -230,6 +257,11 @@ class QtDataFilter(QObject, Processor):
             return
         self._signal_filter.set_max_delta(max_delta)
         self.configChanged.emit()
+
+
+
+
+    # ── Data flow ─────────────────────────────────────────────────────────────
 
     ## @brief Validate and forward one data record.
     ## @param data ContractPayload from ConnectorManager — must contain the configured field key and 'time'.

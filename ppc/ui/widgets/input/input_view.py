@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
 )
 
+
 ## @brief QDoubleValidator on the C locale that also takes "," as the decimal separator and
 ## never accepts digit grouping — "93,5" and "93.5" both mean 93.5, shown as "93.5" like the
 ## setpoint label, the plot axes and the line protocol payload.
@@ -85,6 +86,9 @@ class InputView(QWidget):
         self.setObjectName("inputTemplate")
         self.setStyleSheet("QWidget#inputTemplate { border: 1px solid gray; border-radius: 4px; }")
 
+
+
+
     ## @brief Update the displayed name label.
     def set_name(self, name: str):
         self._nameLabel.setText(name)
@@ -93,6 +97,7 @@ class InputView(QWidget):
     def set_range(self, min_val: float, max_val: float):
         self._validator.setRange(min_val, max_val, 2)
 
+
     ## @brief Display a setpoint value, or "No Value" if None.
     def show_setpoint(self, value: float | None):
         self._current_value = value
@@ -100,6 +105,9 @@ class InputView(QWidget):
             self._setpointLabel.setText(self.tr("Setpoint: No Value"))
         else:
             self._setpointLabel.setText(self.tr("Setpoint") + f": {value:.2f}")
+
+
+
 
     ## @brief Current raw text in the line edit.
     def text(self) -> str:
@@ -117,6 +125,9 @@ class InputView(QWidget):
     ## @return (value, ok) — mirrors QLocale.toDouble()'s own return shape.
     def parse_current_text(self) -> tuple[float, bool]:
         return self._validator.locale().toDouble(self._edit.text())
+
+
+
 
     ## @brief Retranslates all UI strings on runtime language change.
     def changeEvent(self, event):

@@ -4,6 +4,7 @@
 ## @file
 ## @brief Atomic InfluxDB Line Protocol field string builder for outgoing MQTT messages.
 
+
 ## @brief Builds outgoing InfluxDB Line Protocol payloads (Python side), measurement-prefixed.
 ## Fluent interface: call set() for each field, then build() to get the payload string.
 ## @ingroup connectors
@@ -18,12 +19,16 @@ class InfluxBuilder:
         self._measurement = measurement
         self._fields = {}
 
+
+
+
     ## @brief Add or overwrite a field. Returns self for chaining.
     ## @param key   Field name.
     ## @param value Numeric value; formatted to 2 decimal places.
     def set(self, key: str, value: float) -> 'InfluxBuilder':
         self._fields[key] = value
         return self
+
 
     ## @brief Serialize all fields to an InfluxDB-compatible line, measurement-prefixed.
     ## @return e.g. "input t_set=93.50,shots=1.00"; empty string if no fields were set.

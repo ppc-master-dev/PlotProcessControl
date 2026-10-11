@@ -38,6 +38,9 @@ class SerialConnector(Connector):
         self._pipeline.set_output_callback(self._raw_data.emit)
         self._pipeline.set_status_callback(self._raw_status.emit)
 
+
+
+
     ## @brief Forward a tag/value pair to the pipeline for serialization and write.
     def send(self, tag: str, value: float):
         self._pipeline.send(tag, value)
@@ -50,6 +53,9 @@ class SerialConnector(Connector):
     def close(self) -> None:
         self._pipeline.stop_connection()
 
+
+
+
     ## @brief Return current serial settings as a dict.
     def get_settings(self) -> dict:
         return self._pipeline.get_settings()
@@ -57,6 +63,7 @@ class SerialConnector(Connector):
     ## @brief Apply new serial settings.
     def set_settings(self, **kwargs):
         self._pipeline.set_settings(**kwargs)
+
 
     ## @brief Open the serial configuration dialog; apply and persist settings on accept.
     ## @param parent Qt parent widget.
@@ -75,6 +82,9 @@ class SerialConnector(Connector):
             return True
         return False
 
+
+
+
     ## @brief Read port/baudrate from this connector's QSettings group and apply them.
     ## @note Falls back to the value already set (from the constructor) when a key isn't
     ## persisted yet — not a second hardcoded literal that could drift from config.py.
@@ -86,6 +96,7 @@ class SerialConnector(Connector):
             baudrate=self._settings_int(s, "baudrate", current["baudrate"]),
         )
         s.endGroup()
+
 
     ## @brief Write current port/baudrate to this connector's QSettings group.
     def save_settings(self, s: QSettings) -> None:

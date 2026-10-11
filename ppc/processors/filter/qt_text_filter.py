@@ -11,6 +11,7 @@ from ppc.processors.abc.processor import Processor
 from ppc.contracts import ContractDict, ContractPayload, TextSample
 import logging
 
+
 ## @brief Qt filter: extracts one string field from a parsed data dict and truncates it to
 ## max_len. Emits filterOutput(field, timestamp, value) for every string value of that field.
 ## Mirror of QtDataFilter: it drops strings, this one drops everything else. No range gate and
@@ -42,6 +43,11 @@ class QtTextFilter(QObject, Processor):
         self._menu: QMenu | None = None  ##< Kept to retitle on field rename — see QtDataFilter.
         self._wiring = None  ##< Set post-construction via set_wiring(), see QtDataFilter.
 
+
+
+
+    # ── Field and wiring ──────────────────────────────────────────────────────
+
     ## @brief Return the field this filter produces via filterOutput.
     def get_field(self) -> str:
         return self._field
@@ -51,11 +57,17 @@ class QtTextFilter(QObject, Processor):
     def set_wiring(self, wiring):
         self._wiring = wiring
 
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
+
     ## @brief Group name this filter's settings live under — its Entry Point key, with a
     ## field-derived fallback for instances not created via ModuleLoader (e.g. in tests).
     @property
     def settings_group(self) -> str:
         return self._module_key or f"text_filter_{self._field}"
+
 
     ## @brief Read name, field and max length from this filter's QSettings group.
     def load_settings(self, s: QSettings) -> None:
@@ -69,6 +81,11 @@ class QtTextFilter(QObject, Processor):
         s.setValue(f"{self.settings_group}/name", self._name)
         s.setValue(f"{self.settings_group}/field", self._field)
         s.setValue(f"{self.settings_group}/max_len", self._max_len)
+
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
 
     ## @brief Return a fresh "Set Field.../Set Name.../Set Max Length..." QMenu titled
     ## "<name> (<field>)".
@@ -87,6 +104,7 @@ class QtTextFilter(QObject, Processor):
         menu.addAction(act_max_len)
         return menu
 
+
     ## @brief Prompt for the field — a pick list of fields seen from Connectors when Wiring is
     ## set, free text otherwise.
     def _open_field_dialog(self):
@@ -102,6 +120,7 @@ class QtTextFilter(QObject, Processor):
             self._retitle_menu()
             self.configChanged.emit()
 
+
     ## @brief Prompt for the display name shown in the menu title.
     def _open_name_dialog(self):
         text, ok = QInputDialog.getText(None, "Set Name", "Display name:", text=self._name)
@@ -109,6 +128,7 @@ class QtTextFilter(QObject, Processor):
             self._name = text
             self._retitle_menu()
             self.configChanged.emit()
+
 
     ## @brief Prompt for the maximum text length; longer values are cut with an ellipsis.
     def _open_max_len_dialog(self):
@@ -118,10 +138,16 @@ class QtTextFilter(QObject, Processor):
             self._max_len = max_len
             self.configChanged.emit()
 
+
     ## @brief Update the cached menu's "name (field)" title after a rename.
     def _retitle_menu(self):
         if self._menu is not None:
             self._menu.setTitle(f"{self._name} ({self._field})")
+
+
+
+
+    # ── Data flow ─────────────────────────────────────────────────────────────
 
     ## @brief Emit this filter's string field from a record, cut to max_len; records without
     ## the field are skipped silently, non-string values with a warning.

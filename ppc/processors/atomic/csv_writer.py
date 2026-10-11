@@ -25,6 +25,9 @@ class CsvWriter:
         self._filepath: Path | None = None
         self._columns: list[str] = []  ##< Header of _filepath, in file order.
 
+
+
+
     ## @brief Append one row to filepath, growing the header first if data has a new key.
     ## @note The grown column set is only kept once the row is on disk — if the header rewrite or
     ## the append fails (e.g. the file is locked by another program), the next call sees the new
@@ -44,6 +47,7 @@ class CsvWriter:
             writer.writerow(data)
         self._columns = columns
 
+
     ## @brief Return the header of an existing file, or [] if there is none yet — lets a writer
     ## continue a file it did not start without forgetting its columns.
     @staticmethod
@@ -52,6 +56,7 @@ class CsvWriter:
             return []
         with open(filepath, newline="") as f:
             return next(csv.reader(f), [])
+
 
     ## @brief Replace the file's first line with columns, keeping every row below.
     ## @note Written to a temp file in the same folder and swapped in via os.replace() — an

@@ -6,6 +6,7 @@
 
 from collections import deque
 
+
 ## @brief Conditions a numeric time series: rejects outliers, returns a moving average.
 ##
 ## Outlier rejection compares each incoming value against the last accepted value.
@@ -30,6 +31,9 @@ class SignalFilter:
         self._last      = None
         self._candidate: float | None = None  ##< Last rejected sample, awaiting confirmation.
 
+
+
+
     ## @brief Submit a new sample.
     ## @param value Incoming numeric value.
     ## @return Moving average of the current window, or None if the value was rejected as an outlier.
@@ -44,6 +48,7 @@ class SignalFilter:
         self._window.append(value)
         return sum(self._window) / len(self._window)
 
+
     ## @brief True if value lies within max_delta of the last rejected sample — two consecutive
     ## samples agreeing on a new level are a real step, not an outlier.
     def _confirms_step(self, value: float) -> bool:
@@ -56,10 +61,14 @@ class SignalFilter:
         self._last = None
         self._candidate = None
 
+
+
+
     ## @brief Current moving-average window size.
     @property
     def window(self) -> int:
         return self._window_size
+
 
     ## @brief Change the moving-average window size. Clears accumulated state — samples taken
     ## at the old window size don't have a well-defined meaning at the new one.
@@ -69,10 +78,12 @@ class SignalFilter:
         self._last = None
         self._candidate = None
 
+
     ## @brief Current outlier-rejection threshold, or None if outlier rejection is disabled.
     @property
     def max_delta(self) -> float | None:
         return self._max_delta
+
 
     ## @brief Change the outlier-rejection threshold. Pass None to disable outlier rejection.
     ## Unlike set_window(), this does not reset accumulated state — the moving-average window

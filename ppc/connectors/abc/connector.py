@@ -22,7 +22,6 @@ from PySide6.QtGui import QAction
 from ppc.contracts import ContractDict
 
 
-
 ## @brief Interface contract for all connectors.
 ## Each connector must implement open(), close() and open_config_dialog().
 ## get_menu() and get_status_widget() are optional hooks for dynamic UI contribution.
@@ -50,6 +49,7 @@ class Connector(QObject):
             if getattr(cls, m) is getattr(Connector, m):
                 raise TypeError(f"{cls.__name__} must implement '{m}'")
 
+
     ## @param parent Qt parent object.
     ## @param name   Connector display name — used in the status label and, lowercased, as the
     ## default settings_group.
@@ -64,16 +64,27 @@ class Connector(QObject):
         self._status_label.setStyleSheet("color: red;")
         self.statusChanged.connect(self._update_status)
 
+
+
+
+    # ── Connection ────────────────────────────────────────────────────────────
+
     ## @brief Open the connection. Must be overridden; the base implementation is an unreachable stub.
     def open(self) -> None: ...
 
     ## @brief Close the connection. Must be overridden; the base implementation is an unreachable stub.
     def close(self) -> None: ...
 
+
+
+
+    # ── Configuration ─────────────────────────────────────────────────────────
+
     ## @brief Open the connector's configuration dialog.
     ## @return True if the user accepted the dialog. Must be overridden; the base implementation
     ## is an unreachable stub.
     def open_config_dialog(self, parent=None) -> bool: ...
+
 
     ## @brief Close and reopen the connection — the only way a settings change made via
     ## open_config_dialog() (e.g. a new MQTT subscribe topic) reaches an already open connection.
@@ -81,14 +92,25 @@ class Connector(QObject):
         self.close()
         self.open()
 
+
+
+
+    # ── Sending ───────────────────────────────────────────────────────────────
+
     ## @brief Send a tag/value pair. No-op by default; override to add send capability.
     def send(self, tag: str, value: float) -> None: ...
+
 
     ## @brief Whether this connector accepts send() calls for the given tag.
     ## @note Encapsulates the routing decision instead of exposing _send_tags directly —
     ## ConnectorManager.send() asks this, it doesn't need to know how the answer is derived.
     def accepts_tag(self, tag: str) -> bool:
         return self._send_tags is None or tag in self._send_tags
+
+
+
+
+    # ── Menu and status ───────────────────────────────────────────────────────
 
     ## @brief Return a QMenu with Connect, Disconnect, Reconnect and Configure actions.
     ## @note Connect/Disconnect enabled state is kept in sync with statusChanged (see
@@ -122,35 +144,11 @@ class Connector(QObject):
         menu.addAction(act_configure)
         return menu
 
+
     ## @brief Return the QLabel that reflects connection status.
     def get_status_widget(self) -> QLabel:
         return self._status_label
 
-    ## @brief Group name this connector owns within QSettings. Defaults to the connector name,
-    ## lowercased (e.g. "MQTT" → "mqtt"). Override if a different group name is required.
-    @property
-    def settings_group(self) -> str:
-        return self._name.lower()
-
-    ## @brief Read this connector's settings from its own QSettings group and apply them.
-    ## No-op by default; override in subclasses that persist settings.
-    def load_settings(self, s: QSettings) -> None: ...
-
-    ## @brief Write this connector's current settings to its own QSettings group.
-    ## No-op by default; override in subclasses that persist settings.
-    def save_settings(self, s: QSettings) -> None: ...
-
-    ## @brief Whether ConnectorManager should call open() right after load_settings().
-    ## False by default; override for connectors where a persisted configuration implies
-    ## the user wants to connect automatically on startup.
-    def should_auto_connect(self, s: QSettings) -> bool:
-        return False
-
-    ## @brief Read a QSettings value as int, coercing whatever the backend actually returned
-    ## (QSettings.value() is typed as object — an INI-backed store returns everything as str).
-    @staticmethod
-    def _settings_int(s: QSettings, key: str, default: int) -> int:
-        return int(str(s.value(key, default)))
 
     ## @brief Slot on statusChanged — updates the status label's text/color and, if get_menu()
     ## was already called, the Connect/Disconnect/Reconnect actions' enabled state.
@@ -168,3 +166,37 @@ class Connector(QObject):
             self._act_disconnect.setEnabled(connected)
         if self._act_reconnect is not None:
             self._act_reconnect.setEnabled(connected)
+
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
+
+    ## @brief Group name this connector owns within QSettings. Defaults to the connector name,
+    ## lowercased (e.g. "MQTT" → "mqtt"). Override if a different group name is required.
+    @property
+    def settings_group(self) -> str:
+        return self._name.lower()
+
+
+    ## @brief Read this connector's settings from its own QSettings group and apply them.
+    ## No-op by default; override in subclasses that persist settings.
+    def load_settings(self, s: QSettings) -> None: ...
+
+    ## @brief Write this connector's current settings to its own QSettings group.
+    ## No-op by default; override in subclasses that persist settings.
+    def save_settings(self, s: QSettings) -> None: ...
+
+
+    ## @brief Whether ConnectorManager should call open() right after load_settings().
+    ## False by default; override for connectors where a persisted configuration implies
+    ## the user wants to connect automatically on startup.
+    def should_auto_connect(self, s: QSettings) -> bool:
+        return False
+
+
+    ## @brief Read a QSettings value as int, coercing whatever the backend actually returned
+    ## (QSettings.value() is typed as object — an INI-backed store returns everything as str).
+    @staticmethod
+    def _settings_int(s: QSettings, key: str, default: int) -> int:
+        return int(str(s.value(key, default)))

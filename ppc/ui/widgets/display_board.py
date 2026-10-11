@@ -19,6 +19,7 @@ STALE_AFTER_S = 15  ##< Default staleness timeout — three missed records at Di
 ## One late record must not blank a row; 0 disables the check (devices that send only on change).
 STALE_CHECK_MS = 1000  ##< Staleness check interval — the timeout's resolution, not its length.
 
+
 ## @brief Displays the latest value of an arbitrary set of fields as a read-only label grid.
 ## Fields are not configured at construction time — a row is allocated lazily on first
 ## on_field_sample() for a given field, mirroring QtPlotTemplate's lazy curve allocation.
@@ -73,6 +74,11 @@ class QtDisplayBoard(QWidget, UiElement):
         self.setObjectName("displayBoard")
         self.setStyleSheet("QWidget#displayBoard { border: 1px solid gray; border-radius: 4px; }")
 
+
+
+
+    # ── Incoming samples ──────────────────────────────────────────────────────
+
     ## @brief Update a field's displayed value, allocating a new row on first encounter.
     ## @param field     Field name — row is created lazily if not yet seen.
     ## @param timestamp Unix timestamp in seconds — unused, this widget keeps no history.
@@ -84,6 +90,18 @@ class QtDisplayBoard(QWidget, UiElement):
         label.setText(value if isinstance(value, str) else f"{value:.2f}")
         label.setEnabled(True)
         self._last_seen[field] = self._clock()
+
+
+    ## @brief Add a label row for a field on its first sample.
+    def _allocate_row(self, field: str):
+        row = len(self._value_labels)
+        name_label = QLabel(f"{self._labels.get(field) or field}:")
+        self._grid.addWidget(name_label, row, 0)
+        self._name_labels[field] = name_label
+        value_label = QLabel("—")
+        self._grid.addWidget(value_label, row, 1)
+        self._value_labels[field] = value_label
+
 
     ## @brief Blank every row that has not been updated within the staleness timeout.
     ## @note Covers two cases with one rule: a device that went silent, and fields that are only
@@ -101,6 +119,11 @@ class QtDisplayBoard(QWidget, UiElement):
                 label.setText("—")
                 label.setEnabled(False)
 
+
+
+
+    # ── Fields and wiring ─────────────────────────────────────────────────────
+
     ## @brief Return the fields currently displayed (grows as new fields arrive).
     def get_fields(self) -> list[str]:
         return list(self._value_labels.keys())
@@ -110,21 +133,17 @@ class QtDisplayBoard(QWidget, UiElement):
     def set_wiring(self, wiring):
         self._wiring = wiring
 
-    ## @brief Add a label row for a field on its first sample.
-    def _allocate_row(self, field: str):
-        row = len(self._value_labels)
-        name_label = QLabel(f"{self._labels.get(field) or field}:")
-        self._grid.addWidget(name_label, row, 0)
-        self._name_labels[field] = name_label
-        value_label = QLabel("—")
-        self._grid.addWidget(value_label, row, 1)
-        self._value_labels[field] = value_label
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
 
     ## @brief Return a fresh "Rename.../Subscribe to.../Labels.../Stale After..." QMenu reflecting
     ## current state.
     ## Rebuilt on every call, not cached — see QtPlotTemplate.get_menu() for the rationale.
     def get_menu(self) -> QMenu:
         return self._build_menu()
+
 
     ## @brief Build the menu returned by get_menu().
     def _build_menu(self) -> QMenu:
@@ -143,6 +162,7 @@ class QtDisplayBoard(QWidget, UiElement):
         menu.addAction(act_stale)
         return menu
 
+
     ## @brief Prompt for the seconds without data after which a row blanks (0 = never).
     def _open_stale_dialog(self):
         seconds, ok = QInputDialog.getInt(
@@ -151,6 +171,7 @@ class QtDisplayBoard(QWidget, UiElement):
         if ok and seconds != self._stale_after:
             self._stale_after = seconds
             self.configChanged.emit()
+
 
     ## @brief Edit the display label of every displayed field in one table.
     ## @note Offers the fields currently displayed, not the subscription — same reasoning as
@@ -170,6 +191,7 @@ class QtDisplayBoard(QWidget, UiElement):
             self._name_labels[field].setText(f"{label or field}:")
         self.configChanged.emit()
 
+
     ## @brief Prompt for a new display name.
     def _open_rename_dialog(self):
         text = prompt_new_name(self, self._name)
@@ -177,26 +199,6 @@ class QtDisplayBoard(QWidget, UiElement):
             self._name = text
             self.configChanged.emit()
 
-    ## @brief Read the display name, staleness timeout and per-field labels from this board's
-    ## QSettings group.
-    def load_settings(self, s) -> None:
-        g = self.settings_group
-        self._name = str(s.value(f"{g}/name", self._name))
-        self._stale_after = int(str(s.value(f"{g}/stale_after", self._stale_after)))
-        s.beginGroup(f"{g}/labels")
-        fields = s.childKeys()
-        s.endGroup()
-        self._labels = {field: str(s.value(f"{g}/labels/{field}")) for field in fields}
-
-    ## @brief Write the current display name, staleness timeout and per-field labels to this
-    ## board's QSettings group.
-    def save_settings(self, s) -> None:
-        g = self.settings_group
-        s.setValue(f"{g}/name", self._name)
-        s.setValue(f"{g}/stale_after", self._stale_after)
-        s.remove(f"{g}/labels")
-        for field, label in self._labels.items():
-            s.setValue(f"{g}/labels/{field}", label)
 
     ## @brief Prompt for the set of fields to display, from a checklist of fields active Filters
     ## produce plus whatever is already displayed — same selection source as QtPlotTemplate's
@@ -220,6 +222,7 @@ class QtDisplayBoard(QWidget, UiElement):
         self._clear_display()
         self.subscriptionChanged.emit(dialog.get_selected())
 
+
     ## @brief Remove every row from the grid and forget every field seen so far.
     ## @note Rows are only ever added lazily by _allocate_row(), never removed — without this,
     ## a field dropped from the subscription would sit frozen at its last value forever,
@@ -234,3 +237,30 @@ class QtDisplayBoard(QWidget, UiElement):
         self._value_labels.clear()
         self._name_labels.clear()
         self._last_seen.clear()
+
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
+
+    ## @brief Read the display name, staleness timeout and per-field labels from this board's
+    ## QSettings group.
+    def load_settings(self, s) -> None:
+        g = self.settings_group
+        self._name = str(s.value(f"{g}/name", self._name))
+        self._stale_after = int(str(s.value(f"{g}/stale_after", self._stale_after)))
+        s.beginGroup(f"{g}/labels")
+        fields = s.childKeys()
+        s.endGroup()
+        self._labels = {field: str(s.value(f"{g}/labels/{field}")) for field in fields}
+
+
+    ## @brief Write the current display name, staleness timeout and per-field labels to this
+    ## board's QSettings group.
+    def save_settings(self, s) -> None:
+        g = self.settings_group
+        s.setValue(f"{g}/name", self._name)
+        s.setValue(f"{g}/stale_after", self._stale_after)
+        s.remove(f"{g}/labels")
+        for field, label in self._labels.items():
+            s.setValue(f"{g}/labels/{field}", label)

@@ -16,6 +16,7 @@ from ppc.ui.widgets.menu_dialogs import prompt_new_name
 
 import logging
 
+
 ## @brief Labeled numeric input widget with configurable bounds and live setpoint display.
 ## Emits valueOutput(tag, value) on Enter when the input is valid and differs from the current setpoint.
 ## @note Two tags, deliberately separate: "tag" is what a setpoint is sent under, "feedback_tag"
@@ -68,6 +69,11 @@ class QtInputTemplate(QWidget, UiElement):
         layout.addWidget(self._view)
         self.setLayout(layout)
 
+
+
+
+    # ── Setters ───────────────────────────────────────────────────────────────
+
     ## @brief Set the widget's display name.
     def setName(self, nameIn: str):
         self._name = nameIn
@@ -88,6 +94,11 @@ class QtInputTemplate(QWidget, UiElement):
     def setTag(self, tag: str):
         self._tag = tag
 
+
+
+
+    # ── Fields and wiring ─────────────────────────────────────────────────────
+
     ## @brief Return the tag outgoing setpoints are sent under.
     def get_send_tag(self) -> str | None:
         return self._tag
@@ -101,12 +112,22 @@ class QtInputTemplate(QWidget, UiElement):
     def set_wiring(self, wiring):
         self._wiring = wiring
 
+
+
+
+    # ── Incoming samples ──────────────────────────────────────────────────────
+
     ## @brief Slot: update displayed value when the incoming field matches the feedback tag.
     ## @note timestamp is part of the Protocol's shared signature but unused here — this
     ## widget only ever displays the latest value, it keeps no history.
     def on_field_sample(self, field: str, timestamp: float, value: float):
         if field == self._feedback_tag:
             self.setValue(value)
+
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
 
     ## @brief Return a sysadmin QMenu for runtime reconfiguration of this widget.
     def get_menu(self) -> QMenu:
@@ -126,12 +147,14 @@ class QtInputTemplate(QWidget, UiElement):
         menu.addAction(act_range)
         return menu
 
+
     ## @brief Free text — nothing in the app knows which tags a device accepts.
     def _open_send_tag_dialog(self):
         text, ok = QInputDialog.getText(self, "Set Send Tag", "Send tag:", text=self._tag or "")
         if ok and text and text != self._tag:
             self._tag = text
             self.configChanged.emit()
+
 
     ## @brief Pick from the fields active Filters produce, plus the current one. Editable, since
     ## the Filter for a feedback tag may not exist yet — the widget just stays unwired until it does.
@@ -147,12 +170,14 @@ class QtInputTemplate(QWidget, UiElement):
             self.subscriptionChanged.emit([text])
             self.configChanged.emit()
 
+
     ## @brief Prompt for a new display name.
     def _open_name_dialog(self):
         text = prompt_new_name(self, self._name, title="Set Name", label="Display name:")
         if text:
             self.setName(text)
             self.configChanged.emit()
+
 
     ## @brief Prompt for min and max of the accepted setpoint range.
     def _open_range_dialog(self):
@@ -163,6 +188,11 @@ class QtInputTemplate(QWidget, UiElement):
         if ok:
             self.setBoundaries(min_val, max_val)
             self.configChanged.emit()
+
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
 
     ## @brief Read name/tags/range from this input's QSettings group and apply them.
     def load_settings(self, s) -> None:
@@ -175,6 +205,7 @@ class QtInputTemplate(QWidget, UiElement):
         max_val = float(str(s.value(f"{self.settings_group}/max_val", self._max)))
         self.setBoundaries(min_val, max_val)
 
+
     ## @brief Write current name/tags/range to this input's QSettings group.
     def save_settings(self, s) -> None:
         s.setValue(f"{self.settings_group}/name", self._name)
@@ -182,6 +213,11 @@ class QtInputTemplate(QWidget, UiElement):
         s.setValue(f"{self.settings_group}/feedback_tag", self._feedback_tag or "")
         s.setValue(f"{self.settings_group}/min_val", self._min)
         s.setValue(f"{self.settings_group}/max_val", self._max)
+
+
+
+
+    # ── Sending ───────────────────────────────────────────────────────────────
 
     ## @brief Slot: validate and emit the entered value on Return press.
     ## Silently drops input that fails validation or matches the current setpoint. Valid input

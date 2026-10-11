@@ -34,6 +34,7 @@ AXIS_GAP_PX = 8  ##< Horizontal gap between neighboring right axes.
 def _hex(color: tuple[int, int, int]) -> str:
     return "#{:02x}{:02x}{:02x}".format(*color)
 
+
 ## @brief Scrolling time-series plot rendering. Displays one curve per field over a rolling
 ## time window. Curves are allocated lazily via allocate_curve() — this class has no opinion
 ## on when that happens, the controller decides based on its own buffer/subscription state.
@@ -73,15 +74,26 @@ class PlotView(pg.PlotWidget):
         self._extra_axes: list[tuple[ViewBox, pg.AxisItem]] = []  ##< One (ViewBox, right
         ## axis) per field after the first, in allocation order — see _add_axis().
 
+
+
+
+    # ── Language ──────────────────────────────────────────────────────────────
+
     ## @brief Retranslates the time axis label on runtime language change.
     def changeEvent(self, event):
         if event.type() == QEvent.Type.LanguageChange:
             self._dateAxis.setLabel(self.tr('Time'))
         super().changeEvent(event)
 
+
+
+
+    # ── Curves ────────────────────────────────────────────────────────────────
+
     ## @brief Return the fields currently rendered (grows as allocate_curve() is called).
     def get_fields(self) -> list[str]:
         return list(self._curves.keys())
+
 
     ## @brief Allocate a new curve for a field not yet seen. No-op guard is the caller's job —
     ## calling this twice for the same field creates a second, orphaned curve.
@@ -104,10 +116,12 @@ class PlotView(pg.PlotWidget):
             self.plotItem.legend.addItem(curve, field)
         self._curves[field] = curve
 
+
     ## @brief Push new (times, values) into a field's curve and roll the visible window to `now`.
     def update_curve(self, field: str, times: list, values: list, now: float):
         self._curves[field].setData(times, values)
         self.setXRange(now - self._window_sec, now, padding=0)  # pyright: ignore[reportCallIssue]
+
 
     ## @brief Remove every curve and every extra axis. Buffers/watchdogs are the
     ## controller's own state — this only tears down what this view itself owns.
@@ -141,6 +155,11 @@ class PlotView(pg.PlotWidget):
         left.setLabel("")
         self._axis_of.clear()
         self._curves.clear()
+
+
+
+
+    # ── Axes ──────────────────────────────────────────────────────────────────
 
     ## @brief Create a ViewBox and right axis for one more field, colored like its curve.
     ## The first extra field takes PlotItem's built-in right axis; later ones get a new
@@ -176,6 +195,7 @@ class PlotView(pg.PlotWidget):
         self._sync_extra_views()
         return vb
 
+
     ## @brief PlotItem's grid layout (axes, ViewBox, title).
     ## @note The stub resolves `plotItem.layout` to QGraphicsWidget.layout() — a method — but
     ## PlotItem.__init__() overwrites it with a QGraphicsGridLayout instance attribute.
@@ -183,11 +203,13 @@ class PlotView(pg.PlotWidget):
         assert self.plotItem is not None
         return cast(QGraphicsGridLayout, self.plotItem.layout)
 
+
     ## @brief Draw an axis line and its tick labels in the given color.
     @staticmethod
     def _color_axis(axis: pg.AxisItem, color: tuple[int, int, int]):
         axis.setPen(pg.mkPen(color=color))
         axis.setTextPen(pg.mkPen(color=color))
+
 
     ## @brief Keep every extra ViewBox's screen geometry matched to the main one — pyqtgraph
     ## doesn't do this automatically for a manually added ViewBox, so without this their
@@ -197,6 +219,7 @@ class PlotView(pg.PlotWidget):
         for vb, _ in self._extra_axes:
             vb.setGeometry(self.plotItem.vb.sceneBoundingRect())
             vb.linkedViewChanged(self.plotItem.vb, vb.XAxis)
+
 
     ## @brief Auto-range one field's Y axis, or fix it to [y_min, y_max] plus a small rounded
     ## margin (see padded_bounds()) — pyqtgraph's own padding is replaced, not added to.
@@ -209,6 +232,7 @@ class PlotView(pg.PlotWidget):
             vb.enableAutoRange(axis=ViewBox.YAxis)
         else:
             vb.setYRange(*padded_bounds(y_min, y_max), padding=0)
+
 
     ## @brief Label one field's Y axis, in its curve's color, and its legend entry.
     def set_axis_label(self, field: str, text: str):

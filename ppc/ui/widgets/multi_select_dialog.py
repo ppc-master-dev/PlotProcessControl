@@ -49,10 +49,15 @@ class MultiSelectDialog(QDialog):
         self.setLayout(layout)
 
 
+
+
     ## @brief Return the currently checked items, in list order (not selection order).
     def get_selected(self) -> list[str]:
         items = (self._list.item(i) for i in range(self._list.count()))
         return [item.text() for item in items if item.isSelected()]
+
+
+
 
     ## @brief True once max_selected items are selected.
     def _limit_reached(self) -> bool:

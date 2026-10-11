@@ -71,6 +71,9 @@ class MqttConfigDialog(QDialog):
         layout.addWidget(buttons)
         self.setLayout(layout)
 
+
+
+
     ## @brief Listen on the broker/port currently entered — not the live connection's — for
     ## SCAN_DURATION_MS, then offer what was found. Non-blocking; the dialog stays responsive.
     def _start_scan(self):
@@ -78,6 +81,7 @@ class MqttConfigDialog(QDialog):
         self._scan_button.setText(self.tr("Scanning..."))
         self._scanner.start(self._broker.text(), self._port.value())
         self._scan_timer.start()
+
 
     ## @brief Stop the scan and let the user pick a subscribe filter from the topics seen.
     ## The pick is editable, and only lands in the Subscribe Topic field — a publish target
@@ -102,12 +106,16 @@ class MqttConfigDialog(QDialog):
         if ok and choice:
             self._topic.setText(choice)
 
+
     ## @brief Stop a still-running scan when the dialog closes, whichever way it closes.
     def done(self, result: int):
         if self._scan_timer.isActive():
             self._scan_timer.stop()
             self._scanner.stop()
         super().done(result)
+
+
+
 
     ## @brief Return current dialog values as a dict compatible with MqttConnector.set_settings().
     def get_settings(self) -> dict:

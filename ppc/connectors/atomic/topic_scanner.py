@@ -29,6 +29,9 @@ class TopicScanner:
         self._connected = False
         self._log = logging.getLogger('ppc.mqtt.scan')
 
+
+
+
     ## @brief Start listening. Non-blocking — connect_async() plus paho's own network thread,
     ## so an unreachable broker never stalls the caller's (UI) thread.
     def start(self, broker: str, port: int):
@@ -44,6 +47,7 @@ class TopicScanner:
         self._client.loop_start()
         self._log.info("Topic scan started on %s:%s", broker, port)
 
+
     ## @brief Stop listening and return every topic seen, sorted. Safe to call when idle.
     def stop(self) -> list[str]:
         if self._client is not None:
@@ -53,10 +57,14 @@ class TopicScanner:
         with self._lock:
             return sorted(self._topics)
 
+
     ## @brief Whether the broker accepted the scan's connection — lets the caller tell
     ## "nothing published" apart from "never connected".
     def connected(self) -> bool:
         return self._connected
+
+
+
 
     ## @brief paho callback: subscribe to every topic ("#") once the broker accepts the connection.
     def _on_connect(self, client, userdata, connect_flags, reason_code, properties):
@@ -65,6 +73,7 @@ class TopicScanner:
             return
         self._connected = True
         client.subscribe("#")
+
 
     ## @brief paho callback (network thread): record the message's topic.
     def _on_message(self, client, userdata, msg):

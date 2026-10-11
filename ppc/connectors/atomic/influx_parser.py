@@ -29,9 +29,13 @@ class InfluxParser:
         self._measurement_name = None
         self._log = logging.getLogger('ppc.influx_parser')
 
+
+
+
     ## @brief Returns the measurement name dict from the last parse() call, or None if it failed.
     def get_measurement_name(self):
         return self._measurement_name
+
 
     ## @brief Parse an InfluxDB Line Protocol string into a typed dict.
     ## @param payload Raw MQTT payload string.
@@ -72,6 +76,9 @@ class InfluxParser:
                 self._measurement_name[self._unescape(key)] = self._unescape(value)
         return data_dict
 
+
+
+
     ## @brief Parse the comma-separated field set; malformed fields are dropped and reported in
     ## one warning per line, not one per field.
     def _parse_fields(self, field_set: str, payload: str) -> dict[str, int | float | bool | str]:
@@ -89,6 +96,7 @@ class InfluxParser:
                               ", ".join(map(repr, dropped)), payload)
         return fields
 
+
     ## @brief Convert one raw field value by LP type rules, or None if it matches none of them.
     @staticmethod
     def _parse_value(raw: str) -> int | float | bool | str | None:
@@ -101,6 +109,9 @@ class InfluxParser:
         if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
             return _UNESCAPE.sub(r'\1', raw[1:-1])
         return None
+
+
+
 
     ## @brief Split on sep wherever it is neither backslash-escaped nor inside a quoted string
     ## field value — a string field may contain spaces and commas.
@@ -120,6 +131,7 @@ class InfluxParser:
             i += 1
         parts.append(text[start:])
         return parts
+
 
     ## @brief Remove Line Protocol backslash escapes from a measurement, tag or field name.
     @staticmethod
