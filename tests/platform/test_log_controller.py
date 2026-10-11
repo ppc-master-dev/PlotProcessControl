@@ -118,6 +118,19 @@ def test_cleanup_no_op_when_two_or_fewer_logs_exist(isolated_log_dir):
     assert len(remaining) == 2
 
 
+# ── Startup ────────────────────────────────────────────────────────────────────
+
+## @brief Integration tests import main.py; the logger must only start when the app runs, or
+## every test session writes into the real ~/ppc/log and prunes the user's session logs.
+def test_importing_main_does_not_start_the_logger(isolated_log_dir):
+    import importlib
+    import main
+    importlib.reload(main)
+    assert LogController.__dict__.get('inst') is None
+    assert not (isolated_log_dir / "ppc" / "log").exists()
+    assert logging.getLogger('ppc').handlers == []
+
+
 # ── JsonFormatter ──────────────────────────────────────────────────────────────
 
 def test_json_formatter_produces_valid_json_with_expected_fields():

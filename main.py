@@ -23,9 +23,6 @@ from ppc.platform.log_controller import LogController
 from ppc.platform.app_identity import app_settings
 from ppc.managers.module_manager import ModuleManager
 
-log_logic = LogController()
-logging.getLogger('ppc').debug("Logger init OK")
-
 _translator = QTranslator()
 # Anchored to this file, not the CWD — starting from another directory must not lose the translation
 _TRANSLATIONS_DIR = Path(__file__).resolve().parent / "translations"
@@ -160,6 +157,10 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 if __name__ == "__main__":
+        # Started here, not at import: tests import this module, and LogController would
+        # write into the real ~/ppc/log and prune the user's session logs.
+        LogController()
+        logging.getLogger('ppc').debug("Logger init OK")
         app = QApplication(sys.argv)
         s = app_settings()
         _load_language(cast(str, s.value("app/language", "de")))
