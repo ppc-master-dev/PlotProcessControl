@@ -7,6 +7,7 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  MOSQUITTO_VERSION: "2.1.2"
 
 jobs:
   test:
@@ -23,17 +24,22 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       # The integration fixture finds mosquitto under %ProgramFiles% without PATH, so the
-      # installed directory is all that needs restoring; choco only runs on a cache miss.
+      # installed directory is all that needs restoring; the official installer only runs on a
+      # cache miss. There is no Chocolatey package for mosquitto.
       - name: Restore mosquitto
         id: mosquitto
         uses: actions/cache@v4
         with:
           path: C:\Program Files\mosquitto
-          key: mosquitto-${{ runner.os }}-v1
+          key: mosquitto-${{ runner.os }}-${{ env.MOSQUITTO_VERSION }}
 
       - name: Install mosquitto
         if: steps.mosquitto.outputs.cache-hit != 'true'
-        run: choco install mosquitto -y --no-progress
+        run: |
+          $installer = "$env:RUNNER_TEMP\mosquitto-install.exe"
+          Invoke-WebRequest "https://mosquitto.org/files/binary/win64/mosquitto-$env:MOSQUITTO_VERSION-install-windows-x64.exe" -OutFile $installer
+          Start-Process $installer -ArgumentList "/S" -Wait
+          if (-not (Test-Path "C:\Program Files\mosquitto\mosquitto.exe")) { throw "mosquitto.exe not found after install" }
 
       - name: Install Python dependencies
         run: |
