@@ -48,6 +48,7 @@ class MultiSelectDialog(QDialog):
         layout.addWidget(buttons)
         self.setLayout(layout)
 
+
     ## @brief Return the currently checked items, in list order (not selection order).
     def get_selected(self) -> list[str]:
         items = (self._list.item(i) for i in range(self._list.count()))
@@ -56,6 +57,7 @@ class MultiSelectDialog(QDialog):
     ## @brief True once max_selected items are selected.
     def _limit_reached(self) -> bool:
         return self._max_selected is not None and len(self._list.selectedItems()) >= self._max_selected
+
 
     ## @brief Undo the items just selected if they push the selection past max_selected.
     def _enforce_limit(self):

@@ -15,10 +15,13 @@
 from typing import cast
 from PySide6.QtCore import QSettings
 
+
+
 ## @ingroup platform
 QSETTINGS_ORG = "PlotProcessControl"
 ## @ingroup platform
 QSETTINGS_APP = "DiyPresso"
+
 
 ## @brief Construct a QSettings handle for this application's persisted store.
 ## @note Every caller previously wrote out QSettings(QSETTINGS_ORG, QSETTINGS_APP) itself —
@@ -26,6 +29,7 @@ QSETTINGS_APP = "DiyPresso"
 ## @ingroup platform
 def app_settings() -> QSettings:
     return QSettings(QSETTINGS_ORG, QSETTINGS_APP)
+
 
 ## @brief Read a QSettings value as list[str], normalizing the case where QSettings collapses
 ## a single-entry list back to a plain str on read (a documented QSettings quirk — same normalization
@@ -36,6 +40,7 @@ def settings_list(s: QSettings, key: str, default: list[str]) -> list[str]:
     if isinstance(value, str):
         return [value]
     return list(cast(list, value))
+
 
 ## @brief Read a QSettings array of {"key": str, "type": str} entries (one Manager
 ## group's persisted instance list: which unique instances exist and what type each is).
@@ -49,6 +54,7 @@ def read_instances(s: QSettings, group: str) -> list[dict[str, str]]:
         instances.append({"key": str(s.value("key")), "type": str(s.value("type"))})
     s.endArray()
     return instances
+
 
 ## @brief Write a list of {"key": str, "type": str} entries as a QSettings array.
 ## @note Clears the group first — QSettings arrays don't auto-truncate stale trailing entries

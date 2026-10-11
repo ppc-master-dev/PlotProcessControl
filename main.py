@@ -30,6 +30,7 @@ _translator = QTranslator()
 # Anchored to this file, not the CWD — starting from another directory must not lose the translation
 _TRANSLATIONS_DIR = Path(__file__).resolve().parent / "translations"
 
+
 ## @brief Load and install a .qm translation file for the given locale, persisting the choice.
 ## @param locale Two-letter locale code (e.g. "de", "en", "nl"); maps to `translations/{locale}.qm`
 ## next to main.py.
@@ -119,11 +120,13 @@ class MainWindow(QMainWindow):
     def _on_plot_widget_added(self, widget):
         self._plotLayout.addWidget(widget)
 
+
     ## @brief Insert a live-added input widget before the trailing addStretch() — plain
     ## addWidget() would land it visually below the stretch's empty space instead of
     ## immediately after the last existing input widget.
     def _on_input_widget_added(self, widget):
         self._numericLayout.insertWidget(self._numericLayout.count() - 1, widget)
+
 
     ## @brief Add a live-added Connector's status QLabel to the status bar.
     ## @note Not connected directly to self.statusBar().addPermanentWidget — same
@@ -142,6 +145,7 @@ class MainWindow(QMainWindow):
     def _on_ui_widget_removed(self, widget):
         widget.setParent(None)
         widget.deleteLater()
+
 
     ## @brief Remove a live-removed Connector's status QLabel from the status bar and schedule
     ## its deletion. Unlike _on_ui_widget_removed(), QStatusBar has its own removeWidget() —

@@ -9,6 +9,7 @@ import json
 import datetime
 from pathlib import Path
 
+
 ## @brief Extends logging.Formatter to produce JSON output for the file handler
 ## @ingroup platform
 class JsonFormatter(logging.Formatter):
@@ -24,6 +25,9 @@ class JsonFormatter(logging.Formatter):
         }
         return json.dumps(entry)
 
+
+
+
 ## @brief Singleton logger. Configures the 'ppc' root logger once; keeps the last two session log files.
 ## @ingroup platform
 class LogController:
@@ -33,6 +37,7 @@ class LogController:
         if not hasattr(cls, 'inst'):
             cls.inst = super().__new__(cls)
         return cls.inst
+
 
     ## @brief No-op after the first call — __new__ always returns the same instance, so this
     ## guard keeps handlers from being added twice.
@@ -61,6 +66,7 @@ class LogController:
         self._logger.addHandler(self._file_handler)
 
         self._initialized = True
+
 
     ## @brief Delete all log files except the two most recent ones.
     ## @note Called once during __init__; do not call manually.
