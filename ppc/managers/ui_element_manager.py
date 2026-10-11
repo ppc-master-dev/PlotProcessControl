@@ -64,6 +64,11 @@ class UiElementManager(QObject):
         ## ProcessingManager: every element mock in the test suite's shared fixtures would
         ## otherwise need get_menu() stubbed just to survive __init__.
 
+
+
+
+    # ── Subscription defaults ─────────────────────────────────────────────────
+
     ## @brief The subscription an element starts with: UI_CONFIG's "subscribe" if declared, else
     ## [element.get_field()] — QtInputTemplate's feedback tag already *is* its subscription, a
     ## second copy in UI_CONFIG would only drift. Without this fallback an Input stayed unwired
@@ -76,6 +81,7 @@ class UiElementManager(QObject):
         get_field = getattr(element, 'get_field', None)
         field = get_field() if callable(get_field) else None
         return [field] if isinstance(field, str) and field else None
+
 
     ## @brief Apply a subscription default for one instance key, then let a persisted override
     ## win if one exists.
@@ -92,6 +98,11 @@ class UiElementManager(QObject):
         elif default_subscribe is not None:
             self._subscriptions[key] = list(default_subscribe)
 
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
+
     ## @brief Read every active element's own settings from its own QSettings group and apply
     ## them. Not called from __init__ — ModuleManager calls this explicitly, mirroring
     ## ProcessingManager's load_settings() (external call, not self-invoked at construction).
@@ -100,6 +111,7 @@ class UiElementManager(QObject):
         for e in self._elements.values():
             e.load_settings(s)
 
+
     ## @brief Write every active element's current settings to its own QSettings group.
     ## Called on any single element's configChanged, same "just save everything" approach
     ## ProcessingManager.save_settings() already takes for Processors.
@@ -107,6 +119,11 @@ class UiElementManager(QObject):
         s = app_settings()
         for e in self._elements.values():
             e.save_settings(s)
+
+
+
+
+    # ── Queries ───────────────────────────────────────────────────────────────
 
     ## @brief Return widgets that only consume data (output_type is None).
     def get_plot_widgets(self) -> list:
@@ -120,10 +137,16 @@ class UiElementManager(QObject):
     def get_elements(self) -> dict[str, UiElement]:
         return self._elements
 
+
+
+
+    # ── Subscriptions ─────────────────────────────────────────────────────────
+
     ## @brief Return the connection table: {ui_key: [field_name, ...]}.
     ## Used by Wiring to connect each element to its declared filter source(s).
     def get_subscriptions(self) -> dict[str, list[str]]:
         return self._subscriptions
+
 
     ## @brief Replace a single entry's field list (runtime only, not persisted). Mirrors
     ## Connector's set_settings()/save_settings() split — call save_subscriptions() separately
@@ -131,10 +154,16 @@ class UiElementManager(QObject):
     def set_subscriptions(self, key: str, fields: list[str]):
         self._subscriptions[key] = list(fields)
 
+
     ## @brief Write the current connection table to QSettings.
     def save_subscriptions(self, s: QSettings) -> None:
         for key, fields in self._subscriptions.items():
             s.setValue(f"ui/subscriptions/{key}", fields)
+
+
+
+
+    # ── Live instances ────────────────────────────────────────────────────────
 
     ## @brief Instantiate and register one new UI element instance at runtime — the live
     ## counterpart to the instance list __init__ bootstraps from.
@@ -162,6 +191,7 @@ class UiElementManager(QObject):
         self._refresh_menu()
         return element
 
+
     ## @brief Remove and return one UI element instance by its key — the live
     ## counterpart to dropping it from "ui_elements/instances".
     ## @return The removed instance, or None if no active instance has that key.
@@ -172,6 +202,11 @@ class UiElementManager(QObject):
         self._subscriptions.pop(key, None)
         self._refresh_menu()
         return element
+
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
 
     ## @brief Return the persistent "UI Widget" QMenu — always the same object, so ModuleManager
     ## only ever adds it to "PPC" once — its content can change live after startup.
@@ -184,6 +219,7 @@ class UiElementManager(QObject):
     def retranslate_menu(self):
         self._menu.setTitle(self.tr("UI Widget"))
         self._refresh_menu()
+
 
     ## @brief Rebuild the "UI Widget" menu's content from the current element list. Called at
     ## first collect_menus() and again on every add_instance()/remove_instance() —

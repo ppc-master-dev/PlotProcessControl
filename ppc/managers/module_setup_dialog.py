@@ -61,6 +61,9 @@ class ModuleSetupDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+
+
+
     ## @brief Return the Connector Entry Point keys left checked.
     def get_active_connectors(self) -> list[str]:
         return [k for k, cb in self._conn_checks.items() if cb.isChecked()]

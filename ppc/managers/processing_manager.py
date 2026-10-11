@@ -71,6 +71,11 @@ class ProcessingManager(QObject):
         ## the test suite's shared `manager` fixture to return a real QMenu, not just the ones
         ## that opt into menu-related assertions.
 
+
+
+
+    # ── Settings ──────────────────────────────────────────────────────────────
+
     ## @brief Read every processor's own persisted settings and apply them.
     ## @note Must run before Wiring's first resolve() — a processor's get_field() may change
     ## here (see QtDataFilter), and resolve() connects by whatever get_field() returns at
@@ -81,6 +86,7 @@ class ProcessingManager(QObject):
         for p in self._processors:
             p.load_settings(s)
 
+
     ## @brief Write every processor's current settings to QSettings.
     ## @note Called on any single processor's configChanged, same "just save everything"
     ## approach UiElementManager.save_subscriptions() already uses for subscriptions.
@@ -89,9 +95,10 @@ class ProcessingManager(QObject):
         for p in self._processors:
             p.save_settings(s)
 
-    ## @brief Return all active processor instances, for ModuleManager to wire configChanged.
-    def get_processors(self) -> list:
-        return self._processors
+
+
+
+    # ── Live instances ────────────────────────────────────────────────────────
 
     ## @brief Instantiate and register one new Processor instance at runtime — the live
     ## counterpart to the instance list __init__ bootstraps from.
@@ -111,6 +118,7 @@ class ProcessingManager(QObject):
         self._refresh_menu()
         return p
 
+
     ## @brief Remove and return one Processor instance by its settings key — the live
     ## counterpart to dropping it from "processors/instances".
     ## @return The removed instance, or None if no active instance has that key.
@@ -121,6 +129,11 @@ class ProcessingManager(QObject):
                 self._refresh_menu()
                 return removed
         return None
+
+
+
+
+    # ── Data flow ─────────────────────────────────────────────────────────────
 
     ## @brief Fan out one ContractPayload to every active processor.
     ## @note Guards the bus boundary once here rather than in each processor: a record missing
@@ -139,15 +152,27 @@ class ProcessingManager(QObject):
             except Exception:
                 self._log.exception("processor %r failed on %s", p, data)
 
+
+
+
+    # ── Queries ───────────────────────────────────────────────────────────────
+
+    ## @brief Return all active processor instances, for ModuleManager to wire configChanged.
+    def get_processors(self) -> list:
+        return self._processors
+
+
     ## @brief Return every field name ever seen in a valid ContractPayload, 'time' excluded.
     ## @note Empty until the first record arrives — a Filter's field-selection dialog falls
     ## back to free text when this is empty (nothing to choose from yet).
     def get_known_incoming_fields(self) -> set[str]:
         return set(self._known_fields)
 
+
     ## @brief Return processors that produce a single resolved field (FieldSample or TextSample).
     def get_field_producers(self) -> list:
         return [p for p in self._processors if p.output_type in (FieldSample, TextSample)]
+
 
     ## @brief Return field producers keyed by their declared field name.
     ## Used by Wiring to look up a producer by field when resolving the connection table.
@@ -166,6 +191,11 @@ class ProcessingManager(QObject):
             producers[field] = p
         return producers
 
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
+
     ## @brief Return the persistent "Processing" QMenu — always the same object, so
     ## ModuleManager only ever adds it to "PPC" once — its content can change live after
     ## startup, unlike before.
@@ -173,11 +203,13 @@ class ProcessingManager(QObject):
         self._refresh_menu()
         return [self._menu]
 
+
     ## @brief Re-apply the translated menu title and rebuild the content, whose entries are
     ## created translated on every build — called on a runtime language change.
     def retranslate_menu(self):
         self._menu.setTitle(self.tr("Processing"))
         self._refresh_menu()
+
 
     ## @brief Rebuild the "Processing" menu's content from the current processor list. Called
     ## at construction and again on every add_instance()/remove_instance() — eager, not

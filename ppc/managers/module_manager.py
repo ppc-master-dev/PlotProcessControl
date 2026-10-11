@@ -46,12 +46,16 @@ class ModuleManager(QObject):
 
     plotWidgetAdded  = Signal(object)  ##< A live-added UI element with output_type None —
     ## MainWindow adds it to its plot layout.
+
     inputWidgetAdded = Signal(object)  ##< A live-added UI element with output_type SetPoint —
     ## MainWindow adds it to its input layout.
+
     uiWidgetRemoved  = Signal(object)  ##< A live-removed UI element, either kind —
     ## MainWindow detaches it from whichever layout it was in and schedules deleteLater().
+
     connectorStatusWidgetAdded   = Signal(object)  ##< A live-added Connector's status QLabel —
     ## MainWindow adds it to the status bar as a permanent widget.
+
     connectorStatusWidgetRemoved = Signal(object)  ##< A live-removed Connector's status QLabel —
     ## MainWindow removes it from the status bar and schedules deleteLater().
 
@@ -67,20 +71,33 @@ class ModuleManager(QObject):
         super().__init__(parent)
         self._registry   = ModuleRegistry(parent=self)
         self._registry.check_first_run()
+
         self._connectors = ConnectorManager(parent=self)
+
         self._processing = ProcessingManager(parent=self)
         self._processing.load_settings()
+
         self._ui         = UiElementManager(parent=self)
         self._ui.load_settings()
+
         self._wiring     = Wiring(self._connectors, self._processing, self._ui)
+
         self._registry.set_field_source(self._wiring.get_available_connector_fields)
+
         self._wire()
+
         self._connectors.load_settings()
+
         self._registry.processorAdded.connect(self._on_processor_added)
         self._registry.processorRemoved.connect(self._on_processor_removed)
         self._registry.uiElementAdded.connect(self._on_ui_element_added)
         self._registry.uiElementRemoved.connect(self._on_ui_element_removed)
         self._registry.connectorToggled.connect(self._on_connector_toggled)
+
+
+
+
+    # ── Startup wiring ────────────────────────────────────────────────────────
 
     ## @brief Startup wiring: connector data into the processors, each UI element's and
     ## processor's own signals, then the cross-domain connections via Wiring.
@@ -91,6 +108,7 @@ class ModuleManager(QObject):
         for p in self._processing.get_processors():
             self._wire_processor(p)
         self._wiring.resolve()
+
 
     ## @brief Connect one UI element's subscriptionChanged/configChanged/set_wiring — shared by
     ## the startup loop in _wire() and _on_ui_element_added()'s live-add path.
@@ -105,6 +123,7 @@ class ModuleManager(QObject):
         if set_wiring is not None:
             set_wiring(self._wiring)
 
+
     ## @brief Connect one Processor's configChanged/set_wiring — shared by the startup loop in
     ## _wire() and _on_processor_added()'s live-add path, so both go through one place.
     def _wire_processor(self, p):
@@ -114,6 +133,11 @@ class ModuleManager(QObject):
         set_wiring = getattr(p, 'set_wiring', None)
         if set_wiring is not None:
             set_wiring(self._wiring)
+
+
+
+
+    # ── Live processors ───────────────────────────────────────────────────────
 
     ## @brief Live counterpart to ModuleRegistry's "Add <Processor>..." — instantiate
     ## immediately, wire it in, and fold it into the active Wiring graph. No-op if type_ isn't
@@ -125,6 +149,7 @@ class ModuleManager(QObject):
         self._wire_processor(p)
         self._wiring.reset()
         self._wiring.resolve()
+
 
     ## @brief Live counterpart to removing a Processor instance via the Modules menu.
     ## Disconnects configChanged explicitly rather than relying on GC — the instance may still
@@ -141,6 +166,11 @@ class ModuleManager(QObject):
                 pass
         self._wiring.reset()
         self._wiring.resolve()
+
+
+
+
+    # ── Live UI elements ──────────────────────────────────────────────────────
 
     ## @brief Live counterpart to ModuleRegistry's "Add <UI Element>..." — instantiate
     ## immediately, wire it in, fold it into the active Wiring graph, and tell MainWindow which
@@ -159,6 +189,7 @@ class ModuleManager(QObject):
             self.plotWidgetAdded.emit(w)
         else:
             self.inputWidgetAdded.emit(w)
+
 
     ## @brief Live counterpart to removing a UI Element instance via the Modules menu.
     ## Disconnects subscriptionChanged/configChanged explicitly rather than relying on GC, same
@@ -180,6 +211,11 @@ class ModuleManager(QObject):
         self._wiring.reset()
         self._wiring.resolve()
         self.uiWidgetRemoved.emit(w)
+
+
+
+
+    # ── Live connectors ───────────────────────────────────────────────────────
 
     ## @brief Live counterpart to checking/unchecking a Connector type in the Modules menu.
     ## @note No Wiring.reset()/resolve() here, unlike the other two domains — Wiring never
@@ -205,6 +241,11 @@ class ModuleManager(QObject):
             if w is not None:
                 self.connectorStatusWidgetRemoved.emit(w)
 
+
+
+
+    # ── Re-wiring on changes ──────────────────────────────────────────────────
+
     ## @brief Re-wire after a subscription change (QtPlotTemplate's/QtDisplayBoard's
     ## "Subscribe to...", QtInputTemplate's "Set Feedback Tag...").
     def _on_subscription_changed(self, ui_key: str, fields: list[str]):
@@ -217,6 +258,7 @@ class ModuleManager(QObject):
         self._wiring.reset()
         self._wiring.resolve()
 
+
     ## @brief Re-wire after a Processor's field/bounds change (e.g. QtDataFilter's
     ## "Set Field.../Set Range..."). Saves every processor's settings, not just the one that
     ## changed — same "just persist everything" approach _resolve_after_subscription_change()
@@ -226,12 +268,18 @@ class ModuleManager(QObject):
         self._wiring.reset()
         self._wiring.resolve()
 
+
     ## @brief Save every UI element's settings after one's rename/range/label (or similar
     ## non-wiring-relevant) change. No Wiring reset/resolve needed here, unlike
     ## _on_processor_config_changed() — a name or Y-range change doesn't affect which fields
     ## connect to which element, only the subscription table (handled separately) does.
     def _on_ui_element_config_changed(self):
         self._ui.save_settings()
+
+
+
+
+    # ── Connector control ─────────────────────────────────────────────────────
 
     ## @brief Open every active connector.
     def open(self):
@@ -249,6 +297,11 @@ class ModuleManager(QObject):
     def open_connector_config(self, parent=None):
         self._connectors.open_config_dialog(parent)
 
+
+
+
+    # ── Layout ────────────────────────────────────────────────────────────────
+
     ## @brief Return active plot widgets, for MainWindow's layout.
     def get_plot_widgets(self) -> list:
         return self._ui.get_plot_widgets()
@@ -256,6 +309,11 @@ class ModuleManager(QObject):
     ## @brief Return active input widgets, for MainWindow's layout.
     def get_input_widgets(self) -> list:
         return self._ui.get_input_widgets()
+
+
+
+
+    # ── Menus and status bar ──────────────────────────────────────────────────
 
     ## @brief Return a single "PPC" top-level menu containing all module submenus.
     ## Language stays a separate top-level entry in MainWindow — it is not a PPC domain concern.
@@ -276,6 +334,7 @@ class ModuleManager(QObject):
             ppc.addMenu(m)
         return [ppc]
 
+
     ## @brief Re-apply translated menu titles and rebuild translated entries in every module
     ## menu — called by MainWindow on a runtime language change.
     def retranslate_menus(self) -> None:
@@ -283,6 +342,7 @@ class ModuleManager(QObject):
         self._connectors.retranslate_menu()
         self._processing.retranslate_menu()
         self._ui.retranslate_menu()
+
 
     ## @brief Add each connector's status widget to the given QStatusBar.
     def contribute_to_statusbar(self, statusbar) -> None:

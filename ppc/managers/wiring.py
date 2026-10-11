@@ -9,6 +9,7 @@ from ppc.managers.connector_manager import ConnectorManager
 from ppc.managers.processing_manager import ProcessingManager
 from ppc.managers.ui_element_manager import UiElementManager
 
+
 ## @brief Mediator between ConnectorManager, ProcessingManager and UiElementManager.
 ## resolve() establishes the two cross-domain connections that neither manager owns alone:
 ## - Filter (Processing) → UI element: driven by the subscription table from UiElementManager
@@ -32,6 +33,9 @@ class Wiring:
         self._connections: list[tuple] = []
         self._log = logging.getLogger('ppc.wiring')
 
+
+
+
     ## @brief Disconnect all previously established cross-domain connections.
     def reset(self):
         for signal, slot in self._connections:
@@ -40,6 +44,7 @@ class Wiring:
             except RuntimeError:
                 pass
         self._connections.clear()
+
 
     ## @brief Connect all cross-domain signal paths using the declared subscription table.
     ## @note No-op with a warning if called while connections from a previous resolve() are
@@ -81,6 +86,9 @@ class Wiring:
             w.valueOutput.connect(self._connectors.send)
             self._connections.append((w.valueOutput, self._connectors.send))
 
+
+
+
     ## @brief Return the fields currently produced by active Filters whose output is one of
     ## accepted_samples, sorted for stable dialog ordering — the selection list behind the UI
     ## elements' "Subscribe to..." dialogs.
@@ -91,6 +99,7 @@ class Wiring:
     def get_available_filter_fields(self, accepted_samples: tuple[type, ...]) -> list[str]:
         producers = self._processing.get_producers_by_field()
         return sorted(f for f, p in producers.items() if p.output_type in accepted_samples)
+
 
     ## @brief Return every field name ever seen arriving from a Connector, sorted for stable
     ## dialog ordering — the selection list behind QtDataFilter's "Set Field..." dialog.

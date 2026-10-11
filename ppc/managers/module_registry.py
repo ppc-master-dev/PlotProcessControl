@@ -31,15 +31,20 @@ class ModuleRegistry(QObject):
 
     processorAdded    = Signal(str, str)  ##< (key, type) — emitted after a new Processor
     ## instance is persisted via "Add ...", so ModuleManager can instantiate it live.
+
     processorRemoved  = Signal(str)       ##< (key) — emitted after a Processor instance is
     ## removed via "Remove Processor...", so ModuleManager can tear it down live.
+
     uiElementAdded    = Signal(str, str)  ##< (key, type) — UI Element counterpart to
     ## processorAdded.
+
     uiElementRemoved  = Signal(str)       ##< (key) — UI Element counterpart to processorRemoved.
+
     connectorToggled  = Signal(str, bool) ##< (type, active) — emitted after a Connector
     ## checkbox is toggled, so ModuleManager can instantiate/tear it down live. Connectors are
     ## single-instance-per-type (see check_first_run()'s note), so type doubles as identity —
     ## no separate key like processorAdded/uiElementAdded carry.
+
 
     ## @brief Builds the persistent "Modules" menu and its three domain submenus once;
     ## get_menu() refreshes their contents on every open instead of rebuilding from scratch,
@@ -54,11 +59,13 @@ class ModuleRegistry(QObject):
         ## via set_field_source() — live list of fields arriving from Connectors, offered as a
         ## multi-selection when adding a type with a "field" bootstrap kwarg. None until then.
 
+
     ## @brief Give "Add ..." a live source of incoming field names.
     ## @note Setter, not a constructor param — ModuleManager builds this registry (and runs
     ## check_first_run()) before Wiring exists; it calls this once Wiring is constructed.
     def set_field_source(self, source: Callable[[], list[str]]):
         self._field_source = source
+
 
     ## @brief Show setup dialog if no module selection exists in QSettings.
     ## On cancel: write all available modules as default so the dialog
@@ -87,6 +94,11 @@ class ModuleRegistry(QObject):
         write_instances(s, "processors/instances", [{"key": t, "type": t} for t in proc])
         write_instances(s, "ui_elements/instances", [{"key": t, "type": t} for t in ui])
 
+
+
+
+    # ── Menu ──────────────────────────────────────────────────────────────────
+
     ## @brief Return the persistent "Modules" QMenu, building it (and its three domain
     ## submenus) on first call. Content is (re)populated by _refresh_menu(), connected to
     ## aboutToShow so every reopen reflects the current QSettings/live state — needed so a live
@@ -105,11 +117,13 @@ class ModuleRegistry(QObject):
             self._refresh_menu()
         return self._menu
 
+
     ## @brief Re-apply the translated menu titles on a runtime language change. The entries
     ## themselves are rebuilt translated on every aboutToShow.
     def retranslate_menu(self):
         if self._menu is not None:
             self._set_menu_titles()
+
 
     ## @brief Set the translated titles of "Modules" and its three domain submenus.
     def _set_menu_titles(self):
@@ -119,6 +133,7 @@ class ModuleRegistry(QObject):
         self._conn_menu.setTitle(self.tr("Connectors"))
         self._proc_menu.setTitle(self.tr("Processors"))
         self._ui_menu.setTitle(self.tr("UI Elements"))
+
 
     ## @brief Repopulate the three persistent domain submenus from current QSettings state.
     ## Clears each submenu's actions rather than recreating the QMenu objects themselves —
@@ -153,6 +168,7 @@ class ModuleRegistry(QObject):
                                      self._add_ui_element_instance, self._remove_ui_element_instance,
                                      self.tr("Remove UI Element..."))
 
+
     ## @brief Fill one instance-based domain submenu: a greyed-out row per existing instance
     ## (overview only), an "Add <type>..." action per available type and one "Remove ..."
     ## action covering every instance.
@@ -182,21 +198,10 @@ class ModuleRegistry(QObject):
             lambda checked=False: self._open_remove_dialog(instances_group, remove_label, remove))
         menu.addAction(act_remove)
 
-    ## @brief Let the user pick instances to remove, confirm, then remove each via `remove`.
-    ## Reads the instance list fresh rather than from the menu build — it may have changed since.
-    def _open_remove_dialog(self, instances_group: str, title: str, remove: Callable[[str], None]):
-        keys = [inst["key"] for inst in read_instances(app_settings(), instances_group)]
-        dialog = MultiSelectDialog(title.rstrip("."), "Instances:", keys, [])
-        if not dialog.exec() or not dialog.get_selected():
-            return
-        selected = dialog.get_selected()
-        answer = QMessageBox.question(
-            None, title.rstrip("."),
-            "Remove " + ", ".join(selected) + "?\nTheir settings are deleted as well.")
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        for key in selected:
-            remove(key)
+
+
+
+    # ── Connector types ───────────────────────────────────────────────────────
 
     ## @brief Add or remove one key in a persisted active-module list.
     def _toggle(self, setting_key: str, key: str, checked: bool):
@@ -208,11 +213,17 @@ class ModuleRegistry(QObject):
             active.remove(key)
         s.setValue(setting_key, active)
 
+
     ## @brief Toggle one Connector type — thin wrapper over _toggle(). Emits connectorToggled
     ## so ModuleManager instantiates/tears it down live instead of on next restart.
     def _toggle_connector(self, type_: str, checked: bool):
         self._toggle("modules/connectors", type_, checked)
         self.connectorToggled.emit(type_, checked)
+
+
+
+
+    # ── Adding instances ──────────────────────────────────────────────────────
 
     ## @brief Ask for the new instance key(s), then walk through the type's bootstrap kwargs
     ## (e.g. data_filter's field/min_val/max_val/window/max_delta) one dialog at a time,
@@ -255,6 +266,7 @@ class ModuleRegistry(QObject):
         self._persist_instances(s, instances_group, type_, per_key, values)
         return list(per_key)
 
+
     ## @brief Let the user pick live fields, one new instance per field, keyed "<type>_<field>".
     ## @return Instance key -> its own bootstrap values ({"field": field}); empty if cancelled
     ## or nothing selected.
@@ -275,6 +287,7 @@ class ModuleRegistry(QObject):
             per_key[key] = {"field": field}
         return per_key
 
+
     ## @brief Prompt for one instance name, suggesting the type key (or a free variant of it).
     ## Fallback when no live fields are known yet (nothing received) or the type has no "field".
     ## @return {key: {}}, or empty if cancelled.
@@ -282,6 +295,7 @@ class ModuleRegistry(QObject):
         suggested = type_ if type_ not in taken else self._unique_instance_key(type_, taken)
         key = self._prompt_instance_key(dialog_title, suggested, taken)
         return {} if key is None else {key: {}}
+
 
     ## @brief Prompt for each bootstrap kwarg in turn; see _prompt_bootstrap_value() for the
     ## per-type dialog.
@@ -298,35 +312,6 @@ class ModuleRegistry(QObject):
             values[field_name] = value
         return values
 
-    ## @brief Append the new instances to the persisted list and write each one's bootstrap
-    ## values into its own settings group — shared values first, its own (e.g. "field") on top.
-    @staticmethod
-    def _persist_instances(s, instances_group: str, type_: str, per_key: dict[str, dict], values: dict):
-        instances = read_instances(s, instances_group)
-        instances.extend({"key": key, "type": type_} for key in per_key)
-        write_instances(s, instances_group, instances)
-        for key, own_values in per_key.items():
-            for field_name, value in (values | own_values).items():
-                s.setValue(f"{key}/{field_name}", value)
-
-    ## @brief Add new Processor instance(s) — thin wrapper over _add_instance(). Emits
-    ## processorAdded per instance so ModuleManager instantiates them live instead of on next
-    ## restart.
-    def _add_processor_instance(self, type_: str):
-        for key in self._add_instance("processors/instances", type_, PROCESSOR_CONFIG, "Add Processor"):
-            self.processorAdded.emit(key, type_)
-
-    ## @brief Add a new UI Element instance — thin wrapper over _add_instance(). Emits
-    ## uiElementAdded so ModuleManager instantiates it live instead of on next restart.
-    ## @note Seeds the display name with the instance key unless the type already prompted for
-    ## one (e.g. input_t_set's "name") — otherwise every instance of a type shows the
-    ## constructor default ("Plotmenu" for every plot) and their menus are indistinguishable.
-    def _add_ui_element_instance(self, type_: str):
-        s = app_settings()
-        for key in self._add_instance("ui_elements/instances", type_, UI_CONFIG, "Add UI Element"):
-            if not s.contains(f"{key}/name"):
-                s.setValue(f"{key}/name", key)
-            self.uiElementAdded.emit(key, type_)
 
     ## @brief Prompt for one bootstrap kwarg, choosing the QInputDialog variant by the default
     ## value's type. bool is checked before int — bool is a subclass of int in Python, and a
@@ -359,6 +344,61 @@ class ModuleRegistry(QObject):
             return QInputDialog.getInt(None, title, f"{field_name}:", default, -2_147_483_648, 2_147_483_647)
         return QInputDialog.getText(None, title, f"{field_name}:", text=str(default))
 
+
+    ## @brief Append the new instances to the persisted list and write each one's bootstrap
+    ## values into its own settings group — shared values first, its own (e.g. "field") on top.
+    @staticmethod
+    def _persist_instances(s, instances_group: str, type_: str, per_key: dict[str, dict], values: dict):
+        instances = read_instances(s, instances_group)
+        instances.extend({"key": key, "type": type_} for key in per_key)
+        write_instances(s, instances_group, instances)
+        for key, own_values in per_key.items():
+            for field_name, value in (values | own_values).items():
+                s.setValue(f"{key}/{field_name}", value)
+
+
+    ## @brief Add new Processor instance(s) — thin wrapper over _add_instance(). Emits
+    ## processorAdded per instance so ModuleManager instantiates them live instead of on next
+    ## restart.
+    def _add_processor_instance(self, type_: str):
+        for key in self._add_instance("processors/instances", type_, PROCESSOR_CONFIG, "Add Processor"):
+            self.processorAdded.emit(key, type_)
+
+
+    ## @brief Add a new UI Element instance — thin wrapper over _add_instance(). Emits
+    ## uiElementAdded so ModuleManager instantiates it live instead of on next restart.
+    ## @note Seeds the display name with the instance key unless the type already prompted for
+    ## one (e.g. input_t_set's "name") — otherwise every instance of a type shows the
+    ## constructor default ("Plotmenu" for every plot) and their menus are indistinguishable.
+    def _add_ui_element_instance(self, type_: str):
+        s = app_settings()
+        for key in self._add_instance("ui_elements/instances", type_, UI_CONFIG, "Add UI Element"):
+            if not s.contains(f"{key}/name"):
+                s.setValue(f"{key}/name", key)
+            self.uiElementAdded.emit(key, type_)
+
+
+
+
+    # ── Removing instances ────────────────────────────────────────────────────
+
+    ## @brief Let the user pick instances to remove, confirm, then remove each via `remove`.
+    ## Reads the instance list fresh rather than from the menu build — it may have changed since.
+    def _open_remove_dialog(self, instances_group: str, title: str, remove: Callable[[str], None]):
+        keys = [inst["key"] for inst in read_instances(app_settings(), instances_group)]
+        dialog = MultiSelectDialog(title.rstrip("."), "Instances:", keys, [])
+        if not dialog.exec() or not dialog.get_selected():
+            return
+        selected = dialog.get_selected()
+        answer = QMessageBox.question(
+            None, title.rstrip("."),
+            "Remove " + ", ".join(selected) + "?\nTheir settings are deleted as well.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        for key in selected:
+            remove(key)
+
+
     ## @brief Remove one instance from the given persisted instance list and clear its own
     ## settings group — a removed instance's stale bootstrap values shouldn't resurface if the
     ## same key is ever reused.
@@ -367,6 +407,7 @@ class ModuleRegistry(QObject):
         instances = [inst for inst in read_instances(s, instances_group) if inst["key"] != key]
         write_instances(s, instances_group, instances)
         s.remove(key)
+
 
     ## @brief Remove one Processor instance — thin wrapper over _remove_instance(). Emits
     ## processorRemoved so ModuleManager tears it down live instead of on next restart.
@@ -380,6 +421,11 @@ class ModuleRegistry(QObject):
         self._remove_instance("ui_elements/instances", key)
         self.uiElementRemoved.emit(key)
 
+
+
+
+    # ── Instance names ────────────────────────────────────────────────────────
+
     ## @brief Every name a new instance must not take: instance keys of both domains, every
     ## existing top-level settings group, and every Connector type.
     ## @note An instance key *is* its top-level QSettings group — a key matching another
@@ -392,6 +438,7 @@ class ModuleRegistry(QObject):
         for group in ("processors/instances", "ui_elements/instances"):
             taken |= {inst["key"] for inst in read_instances(s, group)}
         return taken
+
 
     ## @brief Prompt for an instance name until it is valid or the user cancels — a rejected
     ## name is explained and offered again for editing instead of silently aborting the add.
@@ -414,6 +461,7 @@ class ModuleRegistry(QObject):
                 return key
             QMessageBox.warning(None, title, problem)
             text = key
+
 
     ## @brief First free key of the form type_ + "_N", counting N up from 2.
     @staticmethod

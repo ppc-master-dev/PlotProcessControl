@@ -50,6 +50,9 @@ class ModuleLoader:
                 result[ep.name] = cls
         return result
 
+
+
+
     ## @brief Check one class's declared contract against its group's expected contract.
     ## @note getattr with a default on purpose: an Entry Point can name any class, so the
     ## attributes can't be assumed to exist — a missing declaration reads as None.
@@ -68,6 +71,7 @@ class ModuleLoader:
                      name, group, _type_name(input_type), _type_name(output_type),
                      ", ".join(map(_type_name, inputs)), ", ".join(map(_type_name, outputs)))
         return False
+
 
     ## @brief Instantiate the given active keys, passing each key's config dict as kwargs.
     ## @note Keys not found in available(group) are logged and skipped, not raised as an error —
@@ -91,6 +95,7 @@ class ModuleLoader:
             instance._module_key = key
             result.append(instance)
         return result
+
 
     ## @brief Instantiate a list of {"key": instance_id, "type": entry_point_key} entries —
     ## the multi-instance form: several instances can share one type (e.g. two
