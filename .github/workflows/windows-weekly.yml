@@ -1,0 +1,48 @@
+name: Windows weekly
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"  # Mondays 04:00 UTC; scheduled runs use the default branch
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip  # wheels survive between runs — PySide6 alone is >100 MB
+          cache-dependency-path: pyproject.toml
+
+      # The integration fixture finds mosquitto under %ProgramFiles% without PATH, so the
+      # installed directory is all that needs restoring; choco only runs on a cache miss.
+      - name: Restore mosquitto
+        id: mosquitto
+        uses: actions/cache@v4
+        with:
+          path: C:\Program Files\mosquitto
+          key: mosquitto-${{ runner.os }}-v1
+
+      - name: Install mosquitto
+        if: steps.mosquitto.outputs.cache-hit != 'true'
+        run: choco install mosquitto -y --no-progress
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      # No coverage gate here: this job exists to surface Windows-only failures (registry
+      # QSettings, file locks, encodings), and a coverage miss would only hide them.
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest tests/ -v
