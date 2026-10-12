@@ -5,6 +5,10 @@ it answered, what was decided, what was considered instead, and what follows fro
 Records are written once and not rewritten later — when a decision changes, a new record
 supersedes the old one and both stay.
 
+Records 0001–0019 were written together on 2026-10-10, after the fact, from the development
+log and the git history; the date in each record is the date of the decision, not of the
+writing. A record covering a decision made in steps gives each step's date.
+
 The day-to-day development history behind these records is in the git log.
 
 ## Format
