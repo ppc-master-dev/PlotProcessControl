@@ -6,6 +6,7 @@
 ## Modules are in place but unconfigured; the user sets every field via the menus.
 
 import main as main_module
+from ppc.contracts import FieldSample, TextSample
 
 
 def _board(window):
@@ -23,6 +24,7 @@ def test_fresh_install_starts_unwired_and_survives_incoming_data(clean_settings,
     manager._connectors.dataReady.emit({"t_act": 90.0, "boil": "HEATING", "time": 1.0})
 
     assert _board(window).get_fields() == []
+    assert manager._wiring.get_available_filter_fields((FieldSample, TextSample)) == []
 
 
 ## @brief The way a new user gets a value on screen: "Add Filter..." over the live fields, then

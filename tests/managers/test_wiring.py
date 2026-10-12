@@ -198,6 +198,15 @@ def test_get_available_filter_fields_offers_only_accepted_sample_types():
     assert w.get_available_filter_fields((FieldSample, TextSample)) == ["boil", "t_act"]
 
 
+def test_get_available_filter_fields_leaves_out_a_filter_without_a_field():
+    processing = MagicMock()
+    processing.get_producers_by_field.return_value = {
+        "": _make_producer(""), "t_act": _make_producer("t_act")}
+    w = Wiring(MagicMock(), processing, _make_ui(subscriptions={}, elements={}))
+
+    assert w.get_available_filter_fields((FieldSample,)) == ["t_act"]
+
+
 # ── sample type check ───────────────────────────────────────────────────────────
 
 def test_resolve_skips_producer_whose_sample_type_the_element_cannot_show(caplog):

@@ -91,14 +91,15 @@ class Wiring:
 
     ## @brief Return the fields currently produced by active Filters whose output is one of
     ## accepted_samples, sorted for stable dialog ordering — the selection list behind the UI
-    ## elements' "Subscribe to..." dialogs.
+    ## elements' "Subscribe to..." dialogs. A Filter with no field set yet produces nothing to
+    ## subscribe to and is left out.
     ## @param accepted_samples The asking element's own accepted_samples.
     ## @note Pure passthrough to ProcessingManager, which already owns this data via
     ## get_producers_by_field() — Wiring doesn't track it itself, just exposes it at the one
     ## place a UI widget already has a reference to (see set_wiring()).
     def get_available_filter_fields(self, accepted_samples: tuple[type, ...]) -> list[str]:
         producers = self._processing.get_producers_by_field()
-        return sorted(f for f, p in producers.items() if p.output_type in accepted_samples)
+        return sorted(f for f, p in producers.items() if f and p.output_type in accepted_samples)
 
 
     ## @brief Return every field name ever seen arriving from a Connector, sorted for stable
