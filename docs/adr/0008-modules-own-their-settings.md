@@ -8,8 +8,9 @@
 Connector settings were read in `ConnectorManager` by checking the connector's name
 (`if name == "MQTT" … elif name == "Serial"`), while each connector's config dialog wrote the
 same keys on its own: one settings group, two uncoordinated places that read and wrote it. A
-new connector would have needed a change in the manager. UI widgets had no persistence at all
-— a renamed plot or a changed axis range was gone after a restart.
+new connector would have needed a change in the manager. UI widgets had no settings of their
+own — a renamed plot or a changed axis range was gone after a restart; only their subscriptions
+were persisted, by `UiElementManager`.
 
 ## Decision
 
