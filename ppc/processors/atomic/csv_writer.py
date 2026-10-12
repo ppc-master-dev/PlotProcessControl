@@ -44,6 +44,7 @@ class CsvWriter:
             writer = csv.DictWriter(f, fieldnames=columns, restval="")
             if write_header:
                 writer.writeheader()
+                self._columns = columns  # on disk now, even if the row below fails
             writer.writerow(data)
         self._columns = columns
 

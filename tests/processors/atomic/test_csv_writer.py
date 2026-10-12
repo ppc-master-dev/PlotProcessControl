@@ -144,3 +144,19 @@ def test_failed_header_rewrite_removes_its_temp_file(tmp_path, writer, monkeypat
     with pytest.raises(PermissionError):
         writer.write(filepath, {"time": 2.0, "t_act": 91.5})
     assert [p.name for p in tmp_path.iterdir()] == ["test.csv"]
+
+
+## @brief A value csv cannot turn into text — makes writerow() fail after the header is written.
+class _Unprintable:
+    def __str__(self):
+        raise ValueError("unprintable")
+
+
+def test_failed_first_row_does_not_write_the_header_twice(tmp_path, writer):
+    filepath = tmp_path / "test.csv"
+    with pytest.raises(ValueError):
+        writer.write(filepath, {"time": 1.0, "msg": _Unprintable()})
+
+    writer.write(filepath, {"time": 2.0, "msg": "ok"})
+
+    assert _rows(filepath) == [["time", "msg"], ["2.0", "ok"]]
