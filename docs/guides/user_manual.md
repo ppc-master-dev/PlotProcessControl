@@ -232,6 +232,17 @@ delimiter instead.
 Everything set via the menus is saved immediately and restored on the next start. To start
 over completely, close PPC and delete the settings; the Module Setup dialog appears again.
 
+```bat
+:: Windows — optional backup, then delete (restore with: reg import ppc_settings_backup.reg)
+reg export "HKCU\Software\PlotProcessControl\DiyPresso" ppc_settings_backup.reg
+reg delete "HKCU\Software\PlotProcessControl\DiyPresso" /f
+```
+
+```bash
+# Linux — move the file aside (move it back to restore)
+mv ~/.config/PlotProcessControl/DiyPresso.conf ~/.config/PlotProcessControl/DiyPresso.conf.bak
+```
+
 ---
 
 ## 7. Adding and removing modules
