@@ -99,3 +99,9 @@ failed; Serial (9600 baud) prints the same plus NINA firmware, channel and IP.
                  (2.4 GHz only; below about -80 dBm expect drops)
   MQTT row 3     "error <n>": -2 TCP refused/unreachable, -1 timeout,
                  1-5 broker refused (5 = not authorized)
+
+The first WiFi attempt after every boot fails with "FAIL r202" and the second
+one connects (lab network, NINA firmware 3.0.1). A 2 s delay or a scan before
+the first begin() did not change it; the retry covers it. Not yet checked on
+another network, so whether the cause is the NINA firmware or the access point
+is open.
