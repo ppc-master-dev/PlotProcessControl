@@ -6,6 +6,7 @@
 
 import json
 import logging
+import sys
 from pathlib import Path
 
 import pytest
@@ -143,3 +144,25 @@ def test_json_formatter_produces_valid_json_with_expected_fields():
     assert entry["logger"] == "ppc.test"
     assert entry["message"] == "something went wrong: details"
     assert "timestamp" in entry
+
+
+def test_json_formatter_keeps_the_traceback_of_a_logged_exception():
+    try:
+        raise ValueError("bad value")
+    except ValueError:
+        record = logging.LogRecord(
+            name="ppc.test", level=logging.ERROR, pathname=__file__, lineno=1,
+            msg="processor failed", args=(), exc_info=sys.exc_info(),
+        )
+    entry = json.loads(JsonFormatter().format(record))
+    assert entry["message"] == "processor failed"
+    assert entry["exception"].startswith("Traceback")
+    assert entry["exception"].endswith("ValueError: bad value")
+
+
+def test_json_formatter_omits_exception_key_without_one():
+    record = logging.LogRecord(
+        name="ppc.test", level=logging.ERROR, pathname=__file__, lineno=1,
+        msg="plain error", args=(), exc_info=None,
+    )
+    assert "exception" not in json.loads(JsonFormatter().format(record))

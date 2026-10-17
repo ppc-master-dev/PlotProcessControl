@@ -16,6 +16,8 @@ class JsonFormatter(logging.Formatter):
 
     ## @brief Override of logging.Formatter.format() — returns a JSON string instead of
     ## plain text, for the file handler.
+    ## @note A traceback from _log.exception() goes into its own "exception" key; without it
+    ## the file would only say that something failed, never why.
     def format(self, record):
         entry = {
             "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
@@ -23,6 +25,8 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        if record.exc_info:
+            entry["exception"] = self.formatException(record.exc_info)
         return json.dumps(entry)
 
 
