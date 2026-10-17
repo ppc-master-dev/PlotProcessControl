@@ -36,13 +36,17 @@
 #include "RotaryDecoder.h"
 
 // --- Wire protocol — PPC must be configured to match, see README.txt ---------------
-// A fresh PPC install has no publish topic and subscribes to diyPressoOne/#. For the
-// rig, set PPC's publish topic to MQTT_SUB_TOPIC and its subscribe topic to
-// diyPressoOne/state/#. Subscribe and publish must stay disjoint: with PPC still on
-// diyPressoOne/# it receives its own setpoint send back, and the Input widget shows a
-// t_set "confirmed" by the broker loopback even with the rig unplugged.
-#define MQTT_SUB_TOPIC   "diyPressoOne/settings" // PPC's publish topic
-#define MQTT_PUB_PREFIX  "diyPressoOne/state/"   // PpcMqtt appends the MAC in connect()
+// Same topic scheme as the diyPresso One: the rig publishes on
+// diyPressoOne/<MAC>/state and subscribes to diyPressoOne/<MAC>/set (MAC printed on
+// Serial after connecting). A fresh PPC install has no publish topic and subscribes to
+// diyPressoOne/#. For the rig, set PPC's publish topic to diyPressoOne/<MAC>/set and
+// its subscribe topic to diyPressoOne/+/state. Subscribe and publish must stay
+// disjoint: with PPC still on diyPressoOne/# it receives its own setpoint send back,
+// and the Input widget shows a t_set "confirmed" by the broker loopback even with the
+// rig unplugged.
+#define MQTT_TOPIC_PREFIX "diyPressoOne/" // PpcMqtt inserts the MAC in connect()
+#define MQTT_PUB_SUFFIX   "/state"
+#define MQTT_SUB_SUFFIX   "/set"
 #define MEASUREMENT  "machine"
 #define CLIENT_ID    "mkr1010_testrig"
 
@@ -78,7 +82,7 @@
 #define SW_DEBOUNCE_MS      50
 
 WiFiClient         wifiClient;
-PpcMqtt            ppcMqtt(wifiClient, MQTT_PUB_PREFIX, MEASUREMENT);
+PpcMqtt            ppcMqtt(wifiClient, MQTT_TOPIC_PREFIX, MEASUREMENT, MQTT_PUB_SUFFIX);
 InfluxParser       parser;
 RotaryDecoder      encoder;
 LiquidCrystal_I2C  lcd(LCD_I2C_ADDR, LCD_COLS, LCD_ROWS);
@@ -217,7 +221,12 @@ void ensureConnected() {
     }
     if (!ppcMqtt.connected()) {
         connectMqtt();
-        ppcMqtt.subscribe(MQTT_SUB_TOPIC);
+        char subTopic[64];
+        snprintf(subTopic, sizeof(subTopic), "%s%s%s", MQTT_TOPIC_PREFIX, ppcMqtt.macHex(),
+                 MQTT_SUB_SUFFIX);
+        ppcMqtt.subscribe(subTopic);
+        Serial.print("Subscribed to ");
+        Serial.println(subTopic);
     }
 }
 

@@ -10,9 +10,11 @@ topic PPC's MqttConnector publishes SetPoints to and displays the result on an
 LCD — a working round trip here confirms the send path independently of the
 actual machine.
 
-Wire protocol:
-  rig subscribes: diyPressoOne/settings
-  rig publishes:  diyPressoOne/state/<MAC>
+Wire protocol (same topic scheme as the diyPresso One):
+  rig subscribes: diyPressoOne/<MAC>/set
+  rig publishes:  diyPressoOne/<MAC>/state
+  <MAC> is the board's MAC as 12 hex digits, printed on Serial after
+  connecting ("Subscribed to ...").
   t_set  = received from PPC (validates the send path), echoed back on the
            publish topic once accepted
   t_act  = published by this rig, encoder-adjustable (simulates a live sensor
@@ -22,11 +24,13 @@ Wire protocol:
 
 PPC setup (MQTT -> Configure...) — a fresh PPC install has no topics set, so it
 neither receives nor sends anything:
-  Publish Topic:   diyPressoOne/settings
-  Subscribe Topic: diyPressoOne/state/#
-Both are required. Subscribing to diyPressoOne/# instead would also
-match PPC's own publish topic — the broker loops every setpoint straight back,
-and the Input widget shows it as confirmed even with the rig unplugged.
+  Publish Topic:   diyPressoOne/<MAC>/set
+  Subscribe Topic: diyPressoOne/+/state
+Both are required. The subscribe topic also receives a diyPresso One on the
+same broker; the publish topic picks the device. Subscribing to
+diyPressoOne/# instead would also match PPC's own publish topic — the broker
+loops every setpoint straight back, and the Input widget shows it as confirmed
+even with the rig unplugged.
 
 
 Files
@@ -47,8 +51,8 @@ Files
 
 Module limitations
 ------------------
-  - PpcMqtt appends the board's MAC address to its publish topic
-    (hence diyPressoOne/state/<MAC> above).
+  - PpcMqtt builds its publish topic as prefix + MAC + suffix
+    (hence diyPressoOne/<MAC>/state above).
   Full API and remaining limitations: MODULES.txt
 
 

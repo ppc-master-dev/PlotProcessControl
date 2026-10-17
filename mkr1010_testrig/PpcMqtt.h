@@ -9,17 +9,20 @@
 #include "InfluxBuilder.h"
 
 // MQTT client with InfluxDB Line Protocol send support.
-// Wraps ArduinoMqttClient; appends MAC address to the topic on connect()
-// so multiple devices can share the same topic prefix without collision.
+// Wraps ArduinoMqttClient; builds the publish topic as prefix + MAC + suffix on
+// connect(), so multiple devices can share the same topic scheme without collision.
+// Prefix and suffix are stored, not copied — pass string literals.
 class PpcMqtt {
 public:
-    PpcMqtt(Client& network, const char* topic_prefix, const char* measurement);
+    PpcMqtt(Client& network, const char* topic_prefix, const char* measurement,
+            const char* topic_suffix = "");
 
     void setBroker(const char* broker, uint16_t port);
     bool connect(const char* clientId);
     void loop();
     bool connected();
     int  connectError();
+    const char* macHex() const; // 12 hex digits, empty before the first connect()
 
     void write(const char* field, float value);
     void write(const char* field, int32_t value);
@@ -33,8 +36,10 @@ public:
 private:
     MqttClient    _client;
     InfluxBuilder _builder;
-    char          _topic[64]; // prefix + MAC, the MAC is (re)written in connect()
-    size_t        _prefixLen;
+    const char*   _prefix;
+    const char*   _suffix;
+    char          _macHex[13];
+    char          _topic[64]; // prefix + MAC + suffix, rebuilt in connect()
     const char*   _broker;
     uint16_t      _port;
 

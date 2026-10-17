@@ -25,14 +25,19 @@ Sending
 
      WiFiClient wifiClient;
      PpcMqtt mqtt(wifiClient, "mkr/sensor", "machine");
-     //                        ^topic        ^measurement
+     //                        ^topic prefix ^measurement
+
+     // Optional fourth argument: a suffix after the MAC, e.g.
+     PpcMqtt mqtt(wifiClient, "diyPressoOne/", "machine", "/state");
+     // Prefix and suffix are stored, not copied — pass string literals.
 
 2. Connect:
 
      mqtt.setBroker(BROKER, MQTT_PORT);
      mqtt.connect("my_client_id");
-     // The MAC address is appended to the topic automatically,
-     // e.g. "mkr/sensorAABBCCDDEEFF"
+     // The MAC address is inserted between prefix and suffix,
+     // e.g. "mkr/sensorAABBCCDDEEFF" or "diyPressoOne/AABBCCDDEEFF/state".
+     // mqtt.macHex() returns it afterwards, e.g. to build a subscribe topic.
 
 3. Write fields and send:
 

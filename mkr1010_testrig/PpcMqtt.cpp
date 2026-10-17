@@ -3,17 +3,17 @@
 
 #include "PpcMqtt.h"
 #include <WiFiNINA.h>
+#include <stdio.h>
 #include <string.h>
 
 PpcMqtt* PpcMqtt::_self = nullptr;
 
-PpcMqtt::PpcMqtt(Client& network, const char* topic_prefix, const char* measurement)
-    : _client(network), _builder(measurement), _broker(nullptr), _port(1883) {
-    strncpy(_topic, topic_prefix, sizeof(_topic) - 1);
-    _topic[sizeof(_topic) - 1] = '\0';
-    _prefixLen = strlen(_topic);
-    if (_prefixLen > sizeof(_topic) - 13) // leave room for 12 hex digits + terminator
-        _prefixLen = sizeof(_topic) - 13;
+PpcMqtt::PpcMqtt(Client& network, const char* topic_prefix, const char* measurement,
+                 const char* topic_suffix)
+    : _client(network), _builder(measurement), _prefix(topic_prefix), _suffix(topic_suffix),
+      _broker(nullptr), _port(1883) {
+    _macHex[0] = '\0';
+    _topic[0] = '\0';
     _self = this;
     _client.onMessage(PpcMqtt::_msgHandler);
 }
@@ -29,10 +29,14 @@ bool PpcMqtt::connect(const char* clientId) {
 
     byte mac[6];
     WiFi.macAddress(mac);
-    // Written at the prefix end, not appended — connect() runs again on every retry.
-    _mac_to_hex(_topic + _prefixLen, mac);
+    _mac_to_hex(_macHex, mac);
+    snprintf(_topic, sizeof(_topic), "%s%s%s", _prefix, _macHex, _suffix);
 
     return _client.connect(_broker, _port) == 1;
+}
+
+const char* PpcMqtt::macHex() const {
+    return _macHex;
 }
 
 void PpcMqtt::loop() {
