@@ -10,7 +10,7 @@ A PySide6 desktop application for live monitoring and setpoint control of the
 Designed with industrial HMI conventions in mind — scrolling trend display,
 validated setpoint input, and clear signal-loss indication.
 
-![PPC live on a diyPresso: four fields, one coloured axis each, status board below](assets/screenshot.png)
+![PPC live on a diyPresso One during a shot: setpoint and PID inputs on the left, four fields with one coloured axis each, status boards below](assets/screenshot.png)
 <!-- A short GIF showing live data flow is more effective than a static screenshot -->
 
 ## Features
