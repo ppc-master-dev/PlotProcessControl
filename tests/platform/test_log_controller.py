@@ -166,3 +166,22 @@ def test_json_formatter_omits_exception_key_without_one():
         msg="plain error", args=(), exc_info=None,
     )
     assert "exception" not in json.loads(JsonFormatter().format(record))
+
+
+# ── Session log file end to end ────────────────────────────────────────────────
+
+## @brief The traceback has to reach the file a user sends in, not just the formatter's output —
+## logged the way ProcessingManager does it, through a child of the 'ppc' logger.
+def test_session_log_file_keeps_the_traceback_of_a_logged_exception(isolated_log_dir):
+    ctrl = LogController()
+    try:
+        raise ValueError("bad value")
+    except ValueError:
+        logging.getLogger('ppc.processing_manager').exception("processor %r failed", "filter")
+
+    log_file = isolated_log_dir / "ppc" / "log" / (ctrl._session_name + ".log")
+    entries = [json.loads(line) for line in log_file.read_text().splitlines()]
+    entry = next(e for e in entries if e["logger"] == "ppc.processing_manager")
+    assert entry["message"] == "processor 'filter' failed"
+    assert entry["exception"].startswith("Traceback")
+    assert entry["exception"].endswith("ValueError: bad value")
