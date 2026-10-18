@@ -45,6 +45,7 @@ files = [
     "ppc/processors/atomic/csv_writer.py",
     "ppc/processors/atomic/influx_csv_writer.py",
     "ppc/processors/filter/qt_data_filter.py",
+    "ppc/processors/filter/qt_text_filter.py",
     "ppc/processors/csv_writer/qt_csv_writer.py",
     "ppc/managers/connector_manager.py",
     "ppc/managers/processing_manager.py",
@@ -60,12 +61,15 @@ files = [
     "ppc/contracts.py",
     "ppc/ui/abc/ui_element.py",
     "ppc/ui/atomic/field_buffer.py",
+    "ppc/ui/atomic/axis_bounds.py",
     "ppc/ui/widgets/input/input_controller.py",
     "ppc/ui/widgets/input/input_view.py",
     "ppc/ui/widgets/plot/plot_controller.py",
     "ppc/ui/widgets/plot/plot_view.py",
+    "ppc/ui/widgets/plot/axis_dialog.py",
     "ppc/ui/widgets/display_board.py",
     "ppc/ui/widgets/menu_dialogs.py",
+    "ppc/ui/widgets/field_label_dialog.py",
     "ppc/ui/widgets/multi_select_dialog.py",
 ]
 
