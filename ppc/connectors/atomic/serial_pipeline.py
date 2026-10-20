@@ -13,6 +13,10 @@ from ppc.connectors.atomic.pipeline import Pipeline
 ## @ingroup connectors
 class SerialPipeline(Pipeline):
 
+    ## Narrows the base's untyped transport to the concrete controller, so pyright checks the
+    ## protocol-specific send() call and pyreverse draws the Pipeline → Controller link.
+    _transport: SerialController
+
     ## @brief Compose a fresh SerialController into the shared Pipeline base.
     ## @param measurement Forwarded to the shared Pipeline base — see InfluxBuilder's own note.
     def __init__(self, measurement: str):

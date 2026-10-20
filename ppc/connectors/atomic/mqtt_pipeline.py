@@ -13,7 +13,11 @@ from ppc.connectors.atomic.pipeline import Pipeline
 ## @ingroup connectors
 class MqttPipeline(Pipeline):
 
-    ## @param topic         Initial subscribe filter, seeded into the transport. May contain
+    ## Narrows the base's untyped transport to the concrete controller, so pyright checks the
+    ## protocol-specific send() call and pyreverse draws the Pipeline → Controller link.
+    _transport: MqttController
+
+    ## @param topic        Initial subscribe filter, seeded into the transport. May contain
     ## MQTT wildcards. Required, not defaulted — the real default lives in config.py's
     ## CONNECTOR_CONFIG; a second copy here had already drifted out of sync once.
     ## @param publish_topic Initial publish target, seeded into the transport (single source
