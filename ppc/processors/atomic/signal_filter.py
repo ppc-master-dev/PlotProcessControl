@@ -24,7 +24,9 @@ class SignalFilter:
     ## @param window    Number of samples in the moving average window (>= 1).
     ## @param max_delta Maximum allowed absolute change between consecutive accepted values.
     ##                  Pass None to disable outlier rejection.
+    ## @raises ValueError if window < 1.
     def __init__(self, window: int = 5, max_delta: float | None = None):
+        self._check_window(window)
         self._window_size = window
         self._window    = deque(maxlen=window)
         self._max_delta = max_delta
@@ -55,6 +57,13 @@ class SignalFilter:
         assert self._max_delta is not None
         return self._candidate is not None and abs(value - self._candidate) <= self._max_delta
 
+    ## @brief Reject a window that can hold no sample: deque(maxlen=0) drops every append, and
+    ## update() would divide by the empty window's length on every call.
+    @staticmethod
+    def _check_window(window: int):
+        if window < 1:
+            raise ValueError(f"window must be >= 1, got {window}")
+
     ## @brief Reset filter state — clears the window, the outlier baseline and a pending step.
     def reset(self):
         self._window.clear()
@@ -72,7 +81,9 @@ class SignalFilter:
 
     ## @brief Change the moving-average window size. Clears accumulated state — samples taken
     ## at the old window size don't have a well-defined meaning at the new one.
+    ## @raises ValueError if window < 1; the filter keeps its current window and state.
     def set_window(self, window: int):
+        self._check_window(window)
         self._window_size = window
         self._window = deque(maxlen=window)
         self._last = None

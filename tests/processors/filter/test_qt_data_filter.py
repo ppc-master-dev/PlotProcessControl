@@ -164,6 +164,25 @@ def test_save_then_load_settings_roundtrip_keeps_bounds_disabled(filt):
     s.remove("data_filter_test")
 
 
+## @note A stored window of 0 once made the filter fail on every record (ZeroDivisionError in
+## SignalFilter.update()); the profile it came from is not reproducible, the stored value is.
+@pytest.mark.parametrize("stored", [0, -3, "abc"])
+def test_load_settings_keeps_window_and_warns_on_invalid_stored_window(qtbot, stored, caplog):
+    f = QtDataFilter("temperature", min_val=0.0, max_val=100.0, window=3)
+    f._module_key = "data_filter_test"
+    s = app_settings()
+    s.setValue("data_filter_test/window", stored)
+
+    f.load_settings(s)
+
+    assert f._signal_filter.window == 3
+    assert "invalid stored window" in caplog.text
+    with qtbot.waitSignal(f.filterOutput) as sig:
+        f.process({"temperature": 50.0, "time": 1.0})
+    assert sig.args[2] == pytest.approx(50.0)
+    s.remove("data_filter_test")
+
+
 def test_load_settings_keeps_constructor_defaults_when_nothing_persisted(filt):
     s = app_settings()
     s.remove(filt.settings_group)

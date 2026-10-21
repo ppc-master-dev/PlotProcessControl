@@ -98,9 +98,20 @@ class QtDataFilter(QObject, Processor):
         self._field   = str(s.value(f"{g}/field", self._field))
         self._min_val = self._load_optional_float(s, f"{g}/min_val", self._min_val)
         self._max_val = self._load_optional_float(s, f"{g}/max_val", self._max_val)
-        self._signal_filter.set_window(int(str(s.value(f"{g}/window", self._signal_filter.window))))
+        self._load_window(s, f"{g}/window")
         self._signal_filter.set_max_delta(
             self._load_optional_float(s, f"{g}/max_delta", self._signal_filter.max_delta))
+
+
+    ## @brief Apply the stored window size. An invalid stored value (not an integer, or < 1)
+    ## keeps the current window and is logged — failing every record would disable the filter.
+    def _load_window(self, s: QSettings, key: str) -> None:
+        stored = s.value(key, self._signal_filter.window)
+        try:
+            self._signal_filter.set_window(int(str(stored)))
+        except ValueError:
+            self._log.warning("invalid stored window %r for '%s', keeping %d",
+                              stored, self._field, self._signal_filter.window)
 
 
     ## @brief Read an optional float setting; an empty string means None (no bound).

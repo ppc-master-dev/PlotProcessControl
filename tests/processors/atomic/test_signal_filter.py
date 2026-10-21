@@ -111,6 +111,22 @@ def test_set_window_clears_accumulated_state():
     assert result == pytest.approx(100.0)
 
 
+@pytest.mark.parametrize("window", [0, -1])
+def test_window_below_one_is_rejected_at_construction(window):
+    with pytest.raises(ValueError):
+        SignalFilter(window=window)
+
+
+@pytest.mark.parametrize("window", [0, -1])
+def test_set_window_below_one_is_rejected_and_keeps_state(window):
+    f = SignalFilter(window=2)
+    f.update(10.0)
+    with pytest.raises(ValueError):
+        f.set_window(window)
+    assert f.window == 2
+    assert f.update(20.0) == pytest.approx(15.0)
+
+
 def test_set_window_applies_new_size_to_next_samples():
     f = SignalFilter(window=5)
     f.set_window(2)
