@@ -21,10 +21,23 @@ $Pyreverse  = if ($env:PYREVERSE) { $env:PYREVERSE }
 
 # Native tools don't throw on failure; $ErrorActionPreference only covers cmdlets.
 function Invoke-Checked {
+    if (-not (Get-Command $args[0] -ErrorAction SilentlyContinue)) {
+        throw "$($args[0]) not found - see 'Requires' at the top of this script"
+    }
     & $args[0] $args[1..($args.Count - 1)]
     if ($LASTEXITCODE -ne 0) { throw "$($args[0]) failed with exit code $LASTEXITCODE" }
 }
 
+# Started via "Run with PowerShell" the window closes on exit; keep it open so the result
+# stays readable.
+function Wait-AnyKey {
+    Write-Host "Press any key to close..."
+    # ReadKey is not available in every host (e.g. ISE); fall back to Enter.
+    try   { $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown") | Out-Null }
+    catch { Read-Host | Out-Null }
+}
+
+$Failed = $false
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 # Push/Pop instead of Set-Location: the caller's session keeps its working directory.
 Push-Location $ProjectDir
@@ -42,7 +55,16 @@ try {
 
     # pyreverse always writes a package diagram as well; not used.
     Remove-Item -Path (Join-Path $Out "packages_*.dot") -ErrorAction SilentlyContinue
+
+    Write-Host "Diagrams written to $Out" -ForegroundColor Green
+}
+catch {
+    $Failed = $true
+    Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
 }
 finally {
     Pop-Location
+    Wait-AnyKey
 }
+
+if ($Failed) { exit 1 }
