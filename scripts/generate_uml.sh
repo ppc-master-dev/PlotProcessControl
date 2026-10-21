@@ -3,19 +3,25 @@
 # Signal/slot connections are runtime wiring (.connect() calls), not structure, and do not
 # appear in these diagrams.
 #
-# Requires: pyreverse (ships with pylint) and Graphviz `dot` on PATH.
-# Usage:    PYREVERSE=/path/to/pyreverse scripts/generate_uml.sh   (callable from any directory)
-#           PYREVERSE defaults to `pyreverse` on PATH.
+# Requires: pyreverse (ships with pylint, e.g. via `python startup.py --dev`) and Graphviz `dot`
+#           on PATH.
+# Usage:    scripts/generate_uml.sh   (callable from any directory)
+#           pyreverse is taken from $PYREVERSE if set, else from the project's .venv, else from
+#           PATH.
 # Output:   docs/uml/ (created if missing), per subsystem:
 #             classes_<sub>.{dot,svg,png}         overview, class names only
 #             classes_<sub>_detail.{dot,svg,png}  with attributes and methods
 #           The .dot files are the generated source; svg/png are rendered from them unchanged.
 set -euo pipefail
-PYREVERSE="${PYREVERSE:-pyreverse}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 OUT="$PROJECT_DIR/docs/uml"
+
+VENV_TOOL="$PROJECT_DIR/.venv/bin/pyreverse"
+if [[ -z "${PYREVERSE:-}" ]]; then
+    if [[ -x "$VENV_TOOL" ]]; then PYREVERSE="$VENV_TOOL"; else PYREVERSE="pyreverse"; fi
+fi
 
 mkdir -p "$OUT"
 cd "$PROJECT_DIR"
