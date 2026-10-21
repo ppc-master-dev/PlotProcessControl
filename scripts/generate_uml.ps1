@@ -8,7 +8,7 @@
 #           pyreverse is taken from $env:PYREVERSE if set, else from the project's .venv,
 #           else from PATH.
 #           dot is taken from $env:DOT if set, else from PATH, else from the usual Graphviz
-#           install locations (see Find-Dot) - winget and per-user installs do not add it to PATH.
+#           install locations (see Find-Dot) - winget and per-user installs often leave PATH alone.
 # Output:   docs\uml\ (created if missing)
 
 $ErrorActionPreference = "Stop"
@@ -21,8 +21,8 @@ $Pyreverse  = if ($env:PYREVERSE) { $env:PYREVERSE }
               else { "pyreverse" }
 
 # Graphviz installers often leave PATH alone, so a plain "dot" fails on a machine that has it.
-# Order: $env:DOT, PATH, well-known install folders (newest version wins), the Uninstall
-# registry entry. Returns $null if nothing is found.
+# Order: $env:DOT, PATH, well-known install folders (first match in the order listed), the
+# Uninstall registry entry. Returns $null if nothing is found.
 function Find-Dot {
     if ($env:DOT) { return $env:DOT }
 
@@ -41,11 +41,11 @@ function Find-Dot {
     # An unset variable leaves a pattern starting with "\" - skip those.
     $hit = $patterns | Where-Object { $_ -notmatch '^\\' } |
            ForEach-Object { Get-ChildItem -Path $_ -ErrorAction SilentlyContinue } |
-           Sort-Object FullName -Descending | Select-Object -First 1
+           Select-Object -First 1
     if ($hit) { return $hit.FullName }
 
     # Custom install folder: ask the installer's own registry entry. The NSIS installer used by
-    # winget leaves InstallLocation empty, but DisplayIcon points at <install dir>\Uninstall.exe.
+    # winget may leave InstallLocation empty; DisplayIcon then points at <install dir>\Uninstall.exe.
     $uninstall = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
                  "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
                  "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
