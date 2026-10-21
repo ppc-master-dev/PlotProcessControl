@@ -67,14 +67,21 @@ def mqtt_simulator(mqtt_broker):
     sim.disconnect()
 
 
+## @brief A controller that is connected and subscribed. The status callback fires right after
+## subscribe() is sent, not after the broker's SUBACK — a test publishing at that point can beat
+## the subscription and the message is dropped (seen on the Windows runner). The broker registers
+## the subscription before it sends the SUBACK, so waiting for it closes that window.
 @pytest.fixture
 def mqtt_ctrl(mqtt_broker):
-    connected = threading.Event()
+    connected  = threading.Event()
+    subscribed = threading.Event()
     ctrl = MqttController()
     ctrl.set_settings(port=_TEST_PORT, topic=_TEST_TOPIC)
     ctrl.set_status_callback(lambda _name, ok: connected.set() if ok else None)
+    ctrl._client.on_subscribe = lambda *_: subscribed.set()
     ctrl.start_connection()
     assert connected.wait(timeout=3.0), "MqttController could not connect to test broker"
+    assert subscribed.wait(timeout=3.0), "Broker did not acknowledge the subscription"
     yield ctrl
     ctrl.stop_connection()
 
