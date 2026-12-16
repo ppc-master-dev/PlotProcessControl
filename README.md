@@ -155,9 +155,9 @@ Built for the [diyPresso One](https://github.com/diyPresso/diyPresso-One) open h
 
 ## Contributing
 
-Found a bug or have a suggestion?
-[Open an issue](https://github.com/ppc-master-dev/PlotProcessControl/issues).
-Please open an issue before starting significant work so we can discuss direction first.
+**Code freeze until 31 January 2027:** this code is part of a submitted bachelor's thesis
+under assessment, so no changes will be merged before February 2027. Issues are welcome
+in the meantime. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ## License
 

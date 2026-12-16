@@ -4,3 +4,5 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Code freeze until 31 January 2027 (see CONTRIBUTING.md): remove this line afterwards
+    open-pull-requests-limit: 0
